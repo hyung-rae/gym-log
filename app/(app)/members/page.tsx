@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import Loading from "@/app/loading";
 import Link from "next/link";
 import { ErrorNote } from "@/app/error-note";
 import { SubmitButton } from "@/app/submit-button";
@@ -5,7 +7,7 @@ import { requireGym } from "@/lib/gym";
 import { createMember } from "./actions";
 import { STATUS } from "./status";
 
-export default async function MembersPage({ searchParams }: PageProps<"/members">) {
+async function MemberList({ searchParams }: PageProps<"/members">) {
   const { supabase, gymId } = await requireGym();
   const { q } = await searchParams;
   // PostgREST 필터 문법 문자를 제거해 검색어가 필터를 깨지 않게 한다
@@ -62,5 +64,14 @@ export default async function MembersPage({ searchParams }: PageProps<"/members"
         )}
       </ul>
     </div>
+  );
+}
+
+// URL 데이터(params/searchParams)를 Suspense 안에서 읽어야 즉시 내비게이션 셸을 링크끼리 공유한다
+export default function MembersPage(props: PageProps<"/members">) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <MemberList {...props} />
+    </Suspense>
   );
 }

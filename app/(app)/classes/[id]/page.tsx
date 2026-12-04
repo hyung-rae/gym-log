@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import Loading from "@/app/loading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ErrorNote } from "@/app/error-note";
@@ -6,7 +8,7 @@ import { requireGym } from "@/lib/gym";
 import { fmt } from "@/lib/time";
 import { addBooking, deleteClass, removeBooking, setAttended } from "../actions";
 
-export default async function ClassPage({ params, searchParams }: PageProps<"/classes/[id]">) {
+async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">) {
   const { id } = await params;
   const { supabase, gymId } = await requireGym();
   const [{ data: c }, { data: members }] = await Promise.all([
@@ -71,5 +73,14 @@ export default async function ClassPage({ params, searchParams }: PageProps<"/cl
         {!bookings.length && <li className="px-4 py-6 text-center text-neutral-500">예약한 회원이 없습니다.</li>}
       </ul>
     </div>
+  );
+}
+
+// URL 데이터(params/searchParams)를 Suspense 안에서 읽어야 즉시 내비게이션 셸을 링크끼리 공유한다
+export default function ClassPage(props: PageProps<"/classes/[id]">) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <ClassDetail {...props} />
+    </Suspense>
   );
 }

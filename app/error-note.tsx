@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 // Postgres SQLSTATE / Supabase Auth 에러 코드 → 사용자 문구
 const MESSAGES: Record<string, string> = {
   "23502": "필수 항목을 입력해 주세요.",
@@ -17,7 +19,18 @@ const MESSAGES: Record<string, string> = {
   bad_link: "인증 링크가 만료되었거나 잘못되었습니다. 이미 인증했다면 로그인해 보세요.",
 };
 
-export async function ErrorNote({ searchParams }: { searchParams: Promise<{ error?: string | string[] }> }) {
+type Props = { searchParams: Promise<{ error?: string | string[] }> };
+
+// searchParams는 URL마다 다른 값이라 Suspense 밖에서 읽으면 즉시 내비게이션(App Shell 공유)이 깨진다
+export function ErrorNote(props: Props) {
+  return (
+    <Suspense fallback={null}>
+      <Note {...props} />
+    </Suspense>
+  );
+}
+
+async function Note({ searchParams }: Props) {
   const { error } = await searchParams;
   if (!error) return null;
   return (

@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import Loading from "@/app/loading";
 import { notFound } from "next/navigation";
 import { ErrorNote } from "@/app/error-note";
 import { SubmitButton } from "@/app/submit-button";
@@ -7,7 +9,7 @@ import { checkIn } from "../../attendance/actions";
 import { deleteMember, updateMember } from "../actions";
 import { STATUS } from "../status";
 
-export default async function MemberPage({ params, searchParams }: PageProps<"/members/[id]">) {
+async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">) {
   const { id } = await params;
   const { supabase } = await requireGym();
   const [{ data: m }, { data: visits }] = await Promise.all([
@@ -72,5 +74,14 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/m
         </ul>
       </section>
     </div>
+  );
+}
+
+// URL 데이터(params/searchParams)를 Suspense 안에서 읽어야 즉시 내비게이션 셸을 링크끼리 공유한다
+export default function MemberPage(props: PageProps<"/members/[id]">) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <MemberDetail {...props} />
+    </Suspense>
   );
 }
