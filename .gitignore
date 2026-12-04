@@ -43,3 +43,6 @@ next-env.d.ts
 
 # oh-my-claudecode state
 .omc/
+
+# supabase cli local state
+supabase/.temp/
