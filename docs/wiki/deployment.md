@@ -22,6 +22,8 @@
 4. **이메일 인증 템플릿 변경 (권장)** — Authentication > Emails > Confirm signup 의 링크를
    `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email` 로 바꾼다.
    기본 템플릿(PKCE `code`)은 **가입한 브라우저에서만** 인증된다. PC에서 가입하고 휴대폰 메일로 열면 실패 화면이 뜬다.
+   템플릿 Source 편집은 **custom SMTP를 설정해야** 열린다(Authentication > Emails > SMTP Settings). 기본 SMTP는 조직 팀원 주소로만, 시간당 몇 통만 보내므로 실사용 전에는 어차피 필요하다.
+   현재 설정: Gmail SMTP (`smtp.gmail.com:587`, 앱 비밀번호, 하루 약 500통). 도메인이 생기면 Resend 등으로 옮긴다.
 5. (선택) 직원 전용이므로, 아무나 가입하는 것을 막으려면 Authentication > Sign In / Providers에서 가입을 끄고 직원 계정은 대시보드에서 초대한다.
 
 ## Vercel
