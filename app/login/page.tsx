@@ -5,7 +5,7 @@ import { signIn, signUp } from "./actions";
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="mx-auto mt-24 max-w-sm space-y-4 p-6">
-      <h1 className="text-2xl font-bold">Gym Log</h1>
+      <h1 className="text-xl font-bold">Gym Log</h1>
       <ErrorNote searchParams={searchParams} />
       <form className="card space-y-3">
         <label className="label">

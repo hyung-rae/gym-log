@@ -5,12 +5,28 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* 컴팩트 밀도: text-sm을 13px로 (화면 전체가 이 크기를 기본으로 쓴다) */
+@theme {
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.25rem;
+}
+
+/* 컨트롤은 마우스에선 32px, 터치 기기(pointer-coarse)에선 44px 터치 영역 유지 */
 @layer components {
-  .input { @apply w-full rounded-md border border-neutral-300 bg-transparent px-2.5 py-1.5 text-sm dark:border-neutral-700; }
-  .btn { @apply rounded-md bg-neutral-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-neutral-700 dark:bg-white dark:text-black dark:hover:bg-neutral-300; }
-  .btn-ghost { @apply rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800; }
-  .btn-danger { @apply rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950; }
-  .card { @apply rounded-lg border border-neutral-200 p-4 dark:border-neutral-800; }
+  .input { @apply min-h-8 w-full rounded-md border border-neutral-500 bg-transparent px-2.5 py-1 text-sm text-neutral-900 pointer-coarse:min-h-11 dark:text-neutral-100; }
+  .btn { @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md bg-neutral-900 px-3 text-sm font-medium text-white pointer-coarse:min-h-11 hover:bg-neutral-700 dark:bg-white dark:text-black dark:hover:bg-neutral-300; }
+  .btn-ghost { @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3 text-sm pointer-coarse:min-h-11 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-transparent dark:hover:bg-neutral-800; }
+  .btn-danger { @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md border border-red-300 px-3 text-sm text-red-600 pointer-coarse:min-h-11 hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950; }
+  .btn-quiet { @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm text-neutral-600 pointer-coarse:min-h-11 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100; }
+  .card { @apply rounded-lg border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900; }
+  .badge { @apply inline-flex items-center rounded-full px-1.5 py-px text-xs font-medium whitespace-nowrap; }
+  .data-table { @apply w-full text-left text-sm; }
+  .data-table th { @apply border-b border-neutral-200 px-3 py-2 text-xs font-medium whitespace-nowrap text-neutral-500 dark:border-neutral-800; }
+  .data-table td { @apply border-b border-neutral-100 px-3 py-2 dark:border-neutral-800; }
+  .data-table tbody tr { @apply relative hover:bg-neutral-50 dark:hover:bg-neutral-800/50; }
+  .data-table tbody tr:last-child td { @apply border-b-0; }
+  /* 행 전체 클릭: 첫 링크의 ::after가 tr을 덮는다 */
+  .row-link { @apply font-medium after:absolute after:inset-0; }
   button:disabled { @apply cursor-not-allowed opacity-50; }
-  .label { @apply flex flex-col gap-1 text-sm text-neutral-600 dark:text-neutral-400; }
+  .label { @apply flex flex-col gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-400; }
 }

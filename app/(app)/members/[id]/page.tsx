@@ -5,27 +5,40 @@ import { ErrorNote } from "@/app/error-note";
 import { SubmitButton } from "@/app/submit-button";
 import { requireGym } from "@/lib/gym";
 import { fmt } from "@/lib/time";
+import { fmtPhone } from "@/lib/form";
 import { checkIn } from "../../attendance/actions";
 import { deleteMember, updateMember } from "../actions";
-import { STATUS } from "../status";
+import { PageHeader } from "@/app/page-header";
+import { STATUS, STATUS_TONE } from "../status";
 
 async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">) {
   const { id } = await params;
   const { supabase } = await requireGym();
-  const [{ data: m }, { data: visits }] = await Promise.all([
+  const [{ data: m }, { data: visits, count: visitCount }] = await Promise.all([
     supabase.from("members").select("*").eq("id", id).maybeSingle(),
-    supabase.from("attendances").select("id, checked_in_at").eq("member_id", id).order("checked_in_at", { ascending: false }).limit(30),
+    supabase.from("attendances").select("id, checked_in_at", { count: "exact" }).eq("member_id", id).order("checked_in_at", { ascending: false }).limit(30),
   ]);
   if (!m) notFound();
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <h1 className="text-xl font-bold">{m.name}</h1>
-        <form action={checkIn.bind(null, id)} className="ml-auto">
-          <SubmitButton className="btn">출석 체크</SubmitButton>
-        </form>
-      </div>
+      <PageHeader
+        tabTitle={m.name}
+        title={
+          <>
+            {m.name}
+            <span className={`badge ${STATUS_TONE[m.status as keyof typeof STATUS_TONE]}`}>{STATUS[m.status as keyof typeof STATUS]}</span>
+          </>
+        }
+      >
+        {m.status === "active" ? (
+          <form action={checkIn.bind(null, id)}>
+            <SubmitButton className="btn">출석 체크</SubmitButton>
+          </form>
+        ) : (
+          <span className="text-sm text-neutral-500">{STATUS[m.status as keyof typeof STATUS]} 회원은 출석할 수 없습니다</span>
+        )}
+      </PageHeader>
       <ErrorNote searchParams={searchParams} />
 
       <form action={updateMember.bind(null, id)} className="card grid gap-3 sm:grid-cols-2">
@@ -35,7 +48,7 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
         </label>
         <label className="label">
           전화번호
-          <input className="input" name="phone" type="tel" defaultValue={m.phone ?? ""} />
+          <input className="input" name="phone" type="tel" defaultValue={fmtPhone(m.phone)} />
         </label>
         <label className="label">
           상태
@@ -67,7 +80,7 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
       </form>
 
       <section className="card">
-        <h2 className="mb-2 font-semibold">최근 출석 ({visits?.length ?? 0})</h2>
+        <h2 className="mb-2 font-semibold">출석 총 {visitCount ?? 0}회 <span className="text-sm font-normal text-neutral-500">(최근 30건 표시)</span></h2>
         <ul className="space-y-1 text-sm text-neutral-600 dark:text-neutral-400">
           {visits?.map((v) => <li key={v.id}>{fmt(v.checked_in_at)}</li>)}
           {!visits?.length && <li>출석 기록이 없습니다.</li>}

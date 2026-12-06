@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { ErrorNote } from "@/app/error-note";
-import { SubmitButton } from "@/app/submit-button";
+import { FormDrawer } from "@/app/form-drawer";
 import { requireGym } from "@/lib/gym";
 import { fmt, todayStartISO } from "@/lib/time";
 import { createClass } from "./actions";
+import { ClassFields } from "./class-fields";
+import { PageHeader } from "@/app/page-header";
 
 export default async function ClassesPage({ searchParams }: PageProps<"/classes">) {
   const { supabase, gymId } = await requireGym();
@@ -18,54 +20,46 @@ export default async function ClassesPage({ searchParams }: PageProps<"/classes"
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold">수업</h1>
+      <PageHeader title="수업" description="오늘 이후 예정된 수업">
+        <FormDrawer label="수업 등록" title="수업 등록" action={createClass} error={<ErrorNote searchParams={searchParams} />}>
+          <ClassFields />
+        </FormDrawer>
+      </PageHeader>
       <ErrorNote searchParams={searchParams} />
 
-      <details className="card">
-        <summary className="cursor-pointer font-medium">+ 수업 등록</summary>
-        <form action={createClass} className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="label">
-            수업명
-            <input className="input" name="title" required placeholder="예: 스피닝, PT" />
-          </label>
-          <label className="label">
-            강사
-            <input className="input" name="instructor" />
-          </label>
-          <label className="label">
-            시작 시간
-            <input className="input" name="starts_at" type="datetime-local" required />
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="label">
-              시간(분)
-              <input className="input" name="duration_min" type="number" min={1} defaultValue={50} required />
-            </label>
-            <label className="label">
-              정원
-              <input className="input" name="capacity" type="number" min={1} placeholder="제한 없음" />
-            </label>
-          </div>
-          <SubmitButton className="btn sm:col-span-2">등록</SubmitButton>
-        </form>
-      </details>
-
-      <ul className="card divide-y divide-neutral-200 p-0 dark:divide-neutral-800">
-        {classes.map((c) => (
-          <li key={c.id}>
-            <Link href={`/classes/${c.id}`} className="flex gap-3 px-4 py-2.5 text-sm hover:bg-neutral-50 dark:hover:bg-neutral-900">
-              <span className="w-40 shrink-0 text-neutral-500">{fmt(c.starts_at)}</span>
-              <span className="font-medium">{c.title}</span>
-              <span className="text-neutral-500">{c.instructor}</span>
-              <span className="ml-auto text-neutral-500">
-                {c.class_bookings[0]?.count ?? 0}
-                {c.capacity ? `/${c.capacity}` : ""}명
-              </span>
-            </Link>
-          </li>
-        ))}
-        {!classes.length && <li className="px-4 py-6 text-center text-sm text-neutral-500">예정된 수업이 없습니다.</li>}
-      </ul>
+      <div className="card overflow-x-auto p-0">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>일시</th>
+              <th>수업</th>
+              <th className="hidden sm:table-cell">강사</th>
+              <th className="text-right">예약</th>
+            </tr>
+          </thead>
+          <tbody>
+            {classes.map((c) => {
+              const booked = c.class_bookings[0]?.count ?? 0;
+              const full = !!c.capacity && booked >= c.capacity;
+              return (
+                <tr key={c.id}>
+                  <td className="whitespace-nowrap text-neutral-500 tabular-nums">{fmt(c.starts_at, { dateStyle: "short", timeStyle: "short" })}</td>
+                  <td>
+                    <Link href={`/classes/${c.id}`} className="row-link">{c.title}</Link>
+                  </td>
+                  <td className="hidden text-neutral-500 sm:table-cell">{c.instructor}</td>
+                  <td className="whitespace-nowrap text-right tabular-nums">
+                    {full && <span className="badge mr-2 bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">마감</span>}
+                    {booked}
+                    {c.capacity ? `/${c.capacity}` : ""}명
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {!classes.length && <p className="px-4 py-8 text-center text-sm text-neutral-500">예정된 수업이 없습니다. 오른쪽 위 ‘수업 등록’으로 추가하세요.</p>}
+      </div>
     </div>
   );
 }
