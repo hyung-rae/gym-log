@@ -530,3 +530,72 @@ test("회원 연결: 만료·시도 초과·키오스크, 카카오 계정은 �
   for (let i = 0; i < 8; i++) assert.equal(await redeem(M2, "WRONG" + i), "LNK01");
   assert.equal(await redeem(M2, (await one(A, "select public.create_link_code($1) as c", [m])).c), "LNK03");
 });
+
+// 회원 시간표·예약 (PRD 회원용 화면 M3) ---------------------------------
+test("회원 예약: 남은 자리만 보이고, 시작 전·2주 안·유효 이용권·활성 회원만 예약·취소", async () => {
+  const M3 = "00000000-0000-0000-0000-0000000000b3";
+  KAKAO.add(M3);
+  await db.query("insert into auth.users values ($1, null)", [M3]);
+  const me = (await one(A, "insert into members (gym_id, name) values ($1, '예약회원') returning id", [gymA])).id;
+  const other = (await one(A, "insert into members (gym_id, name) values ($1, '다른예약자') returning id", [gymA])).id;
+  assert.equal((await one(M3, "select public.redeem_link_code($1) as r", [(await one(A, "select public.create_link_code($1) as c", [me])).c])).r, "ok");
+
+  const at = (h) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const cls = async (h, cap = null) =>
+    (await one(A, "insert into classes (gym_id, title, instructor, starts_at, capacity) values ($1, '회원수업', '강사', $2, $3) returning id", [gymA, at(h), cap])).id;
+  const book = (c, user = M3) => as(user, "select public.member_book($1)", [c]);
+  const cancel = (c, user = M3) => as(user, "select public.member_cancel($1)", [c]);
+
+  const soon = await cls(24, 2);
+  const past = await cls(-1);
+  const far = await cls(24 * 15);
+  const full = await cls(48, 1);
+  await as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, full, other]);
+  const off = await cls(72);
+  await as(A, "update classes set canceled_at = now() where id = $1", [off]);
+
+  // 이용권이 없으면 MEM03 (직원은 같은 회원을 예약할 수 있다)
+  await assert.rejects(book(soon), { code: "MEM03" });
+  await as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) select $1, $2, '권', d - 1, d + 30 from (select (now() at time zone 'Asia/Seoul')::date d) t", [gymA, me]);
+
+  await book(soon);
+  await book(soon); // 두 번 눌러도 1건
+  assert.equal((await as(A, "select * from class_bookings where class_id = $1", [soon])).length, 1);
+  await assert.rejects(book(past), { code: "CLS09" });
+  await assert.rejects(book(far), { code: "CLS10" });
+  await assert.rejects(book(full), { code: "CLS01" });
+  await assert.rejects(book(off), { code: "CLS03" });
+  await assert.rejects(book(memberB), { code: "42501" }); // 없는 수업 id
+  const clsB = (await one(B, "insert into classes (gym_id, title, starts_at) values ($1, 'B수업', $2) returning id", [gymB, at(24)])).id;
+  await assert.rejects(book(clsB), { code: "42501" }); // 연결되지 않은 체육관
+
+  // 시간표: 인원 수와 내 예약 여부만, 다른 체육관·연결 안 된 계정은 거부
+  const rows = await as(M3, "select * from public.member_classes($1, now() - interval '2 hours', now() + interval '20 days')", [gymA]);
+  const row = (id) => rows.find((r) => r.id === id);
+  assert.deepEqual([row(soon).booked, row(soon).mine, row(full).booked, row(full).mine, row(off).canceled], [1, true, 1, false, true]);
+  assert.deepEqual(Object.keys(row(soon)).sort(), ["booked", "canceled", "capacity", "duration_min", "id", "instructor", "mine", "starts_at", "title"]);
+  await assert.rejects(as(M3, "select * from public.member_classes($1, now(), now() + interval '7 days')", [gymB]), { code: "42501" });
+  await assert.rejects(as(M2, "select * from public.member_classes($1, now(), now() + interval '7 days')", [gymA]), { code: "42501" });
+  await assert.rejects(as(M3, "select * from public.member_classes($1, now(), now() + interval '60 days')", [gymA]), { code: "22023" });
+  await assert.rejects(as(M3, "select * from public.member_classes($1, now() - interval '30 days', now())", [gymA]), { code: "22023" }); // 지난 기록은 M4 member_record로
+  await assert.rejects(as(M3, "select public.my_member($1)", [gymA]), { code: "42501" }); // 헬퍼는 직접 못 부른다
+  assert.equal((await as(M3, "select * from class_bookings")).length, 0); // 테이블은 RLS로 빈 결과
+
+  // 취소: 시작 전까지, 휴강 수업은 CLS03, 이미 시작한 수업은 CLS09. 남의 예약은 그대로
+  await cancel(full);
+  assert.equal((await as(A, "select * from class_bookings where class_id = $1", [full])).length, 1);
+  await cancel(soon);
+  assert.equal((await as(A, "select * from class_bookings where class_id = $1", [soon])).length, 0);
+  await as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, past, me]); // 직원 사후 기록
+  await assert.rejects(cancel(past), { code: "CLS09" });
+  await as(A, "update classes set canceled_at = null where id = $1", [off]);
+  await book(off);
+  await as(A, "update classes set canceled_at = now() where id = $1", [off]);
+  await assert.rejects(cancel(off), { code: "CLS03" });
+
+  // 정지 회원은 MEM01 (이용권이 있어도)
+  await as(A, "update members set status = 'paused' where id = $1", [me]);
+  await assert.rejects(book(soon), { code: "MEM01" });
+  await as(A, "update members set status = 'inactive' where id = $1", [me]);
+  await assert.rejects(book(soon), { code: "MEM01" });
+});

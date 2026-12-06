@@ -48,6 +48,8 @@ gyms ─┬─< gym_staff >── auth.users
 | `create_link_code(member_id)` / `unlink_member(member_id)` | security definer RPC | 그 회원 체육관의 owner/staff만 (`42501`). 연결 코드 발급(이전 코드 삭제) / 연결 해제 |
 | `redeem_link_code(code)` | security definer RPC | 회원이 코드 입력. 결과 코드를 **반환**: `ok`, 없음·만료·사용됨 `LNK01`, 이미 연결 `LNK02`, 시도 초과 `LNK03`(초대 코드와 합산), 카카오 계정이 아니거나 직원·키오스크 `LNK04` |
 | `is_kakao_account()` | 내부 함수 | JWT `app_metadata.provider = 'kakao'`. 회원 계정 판별 (`create_gym`·`redeem_invite`는 거부, `redeem_link_code`는 이것만 허용) |
+| `member_classes(gym_id, from, to)` | security definer RPC | 연결된 회원만. 기간(8일 전부터, 한 번에 31일까지) 수업과 인원 수·내 예약 여부·휴강. 명단은 없음 |
+| `member_book(class_id)` / `member_cancel(class_id)` | security definer RPC | 회원 본인 예약·취소. `MEM01` 상태, `MEM03` 이용권(`has_valid_pass`), `CLS09` 이미 시작, `CLS10` 2주 넘음, 정원·휴강은 기존 트리거 |
 | `my_member_links()` | security definer RPC | 회원 본인의 연결 목록(체육관 이름, 회원 이름, 상태) |
 | `guard_member_user_id()` | 트리거 | `members.user_id`를 직접 insert/update로 바꾸거나 연결된 회원의 `gym_id`를 바꾸는 것 차단 (`42501`) |
 | `kiosk_find(last4)` / `kiosk_check_in(member_id)` | security definer RPC | 키오스크 계정만. 4자리 숫자가 아니면 `KSK01`, 다른 체육관 회원 `KSK02` |

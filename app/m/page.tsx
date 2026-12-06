@@ -3,41 +3,181 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import Loading from "@/app/loading";
 import { Toaster } from "@/app/toaster";
+import { ErrorNote } from "@/app/error-note";
+import { SubmitButton } from "@/app/submit-button";
 import { requireMember } from "@/lib/gym";
+import { addDays, dayStartISO, fmt, kstDay, mondayOf, parseDay } from "@/lib/time";
 import { STATUS, STATUS_TONE } from "@/app/(app)/members/status";
+import { CanceledBadge } from "@/app/(app)/classes/class-fields";
+import { bookClass, cancelClass } from "./actions";
 import { MemberHeader } from "./header";
+import { memberHref, type MemberView } from "./path";
 
-// 회원 홈. 연결된 체육관과 내 상태. 시간표·예약은 회원용 화면 PRD M3에서 이 화면에 붙는다
-async function Home() {
-  const { memberships } = await requireMember();
+type Row = {
+  id: string;
+  title: string;
+  instructor: string | null;
+  starts_at: string;
+  duration_min: number;
+  capacity: number | null;
+  booked: number;
+  canceled: boolean;
+  mine: boolean;
+};
+
+// 남은 자리는 숫자만 (다른 회원 명단은 보이지 않는다)
+function Seats({ c }: { c: Row }) {
+  if (c.canceled) return <CanceledBadge />;
+  if (c.capacity === null) return <span className="text-xs text-neutral-500">자리 여유</span>;
+  const left = c.capacity - c.booked;
+  return left > 0 ? (
+    <span className="text-xs text-neutral-500 tabular-nums">{left}자리 남음</span>
+  ) : (
+    <span className="badge bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">마감</span>
+  );
+}
+
+function ClassItem({ c, view, canBook, nowMs }: { c: Row; view: MemberView; canBook: boolean; nowMs: number }) {
+  const started = Date.parse(c.starts_at) <= nowMs;
+  const full = c.capacity !== null && c.booked >= c.capacity;
+  const time = fmt(c.starts_at, { timeStyle: "short" });
+  const label = `${fmt(c.starts_at, { dateStyle: "short", timeStyle: "short" })} ‘${c.title}’`;
+  return (
+    <li className={`flex items-center gap-3 py-2 ${started ? "opacity-60" : ""}`}>
+      <div className="w-14 shrink-0 text-sm font-medium tabular-nums">{time}</div>
+      <div className="min-w-0 flex-1">
+        <p className={`truncate text-sm font-medium ${c.canceled ? "text-neutral-500 line-through" : ""}`}>{c.title}</p>
+        <p className="flex items-center gap-1.5 text-xs text-neutral-500">
+          {c.instructor && <span className="truncate">{c.instructor}</span>}
+          <span className="tabular-nums">{c.duration_min}분</span>
+          {/* 지난 수업은 남은 자리 대신 표시만 (예약할 수 있는 수업처럼 보이지 않게) */}
+          {started && !c.canceled ? <span>지난 수업</span> : <Seats c={c} />}
+        </p>
+      </div>
+      {/* 시작한 수업은 예약·취소하지 않는다 (DB도 CLS09로 거부) */}
+      {!started && !c.canceled && c.mine && (
+        <form action={cancelClass.bind(null, view, c.id)} className="shrink-0">
+          <SubmitButton className="btn-ghost" aria-label={`${label} 예약 취소`} confirm={`${label} 예약을 취소할까요?`}>
+            예약 취소
+          </SubmitButton>
+        </form>
+      )}
+      {!started && !c.canceled && !c.mine && canBook && !full && (
+        <form action={bookClass.bind(null, view, c.id)} className="shrink-0">
+          <SubmitButton className="btn" aria-label={`${label} 예약`}>
+            예약
+          </SubmitButton>
+        </form>
+      )}
+      {c.mine && (c.canceled || started) && <span className="badge shrink-0 bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">예약함</span>}
+    </li>
+  );
+}
+
+// 회원 홈: 연결된 체육관의 이번 주·다음 주 시간표와 내 예약. PRD: docs/wiki/prd-member-app.md M3
+async function Home({ searchParams }: PageProps<"/m">) {
+  const sp = await searchParams;
+  const { supabase, memberships } = await requireMember();
   if (!memberships.length) redirect("/m/link");
+
+  const me = memberships.find((m) => m.gym_id === sp.gym) ?? memberships[0];
+  const tab = sp.tab === "mine" ? "mine" : "week";
+  // 회원 예약은 2주 앞까지라(member_booking_window) 이번 주·다음 주만 보여 준다
+  const thisMonday = mondayOf(kstDay());
+  const nextMonday = addDays(thisMonday, 7);
+  const week = parseDay(sp.week) === nextMonday ? nextMonday : thisMonday;
+  const view: MemberView = { gym: me.gym_id, tab, week: tab === "week" ? week : null };
+
+  const now = new Date();
+  // 내 예약: 직원이 2주 넘게 앞서 넣은 예약도 보이게 member_classes가 허용하는 31일까지
+  const [from, to] =
+    tab === "week" ? [dayStartISO(week), dayStartISO(addDays(week, 7))] : [now.toISOString(), new Date(now.getTime() + 31 * 86_400_000).toISOString()];
+  const { data, error } = await supabase.rpc("member_classes", { p_gym_id: me.gym_id, p_from: from, p_to: to });
+  if (error) throw error;
+  const rows = tab === "week" ? (data as Row[]) : (data as Row[]).filter((c) => c.mine);
+  const byDay = Map.groupBy(rows, (c) => kstDay(c.starts_at));
+  const canBook = me.status === "active";
+  const tabClass = (on: boolean) => (on ? "btn" : "btn-ghost");
+
   return (
     <main className="mx-auto max-w-sm space-y-3 p-4">
-      {memberships.map((m) => (
-        <section key={m.member_id} className="card space-y-1">
-          <p className="text-xs text-neutral-500">{m.gym_name}</p>
-          <p className="flex items-center gap-2 font-semibold">
-            {m.name} 님<span className={`badge ${STATUS_TONE[m.status]}`}>{STATUS[m.status]}</span>
-          </p>
-          {/* 탈퇴해도 연결은 유지한다 (회원 PRD D-5): 종료 안내만 */}
-          {m.status === "inactive" && <p className="text-sm text-neutral-500">이용이 종료되었습니다.</p>}
-          {m.status === "paused" && <p className="text-sm text-neutral-500">이용이 정지된 상태입니다. 데스크에 문의해 주세요.</p>}
-        </section>
-      ))}
-      <p className="text-sm text-neutral-500">수업 예약은 아직 데스크에서 해 주세요.</p>
-      <Link href="/m/link" className="btn-ghost w-full">
+      {memberships.length > 1 && (
+        <nav aria-label="체육관" className="flex flex-wrap gap-1.5">
+          {memberships.map((m) => (
+            <Link key={m.gym_id} href={memberHref({ gym: m.gym_id, tab, week: null })} aria-current={m.gym_id === me.gym_id ? "true" : undefined} className={tabClass(m.gym_id === me.gym_id)}>
+              {m.gym_name}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      <section className="card space-y-1">
+        <p className="text-xs text-neutral-500">{me.gym_name}</p>
+        <p className="flex items-center gap-2 font-semibold">
+          {me.name} 님<span className={`badge ${STATUS_TONE[me.status]}`}>{STATUS[me.status]}</span>
+        </p>
+        {/* 탈퇴해도 연결은 유지한다 (회원 PRD D-5): 종료 안내만, 예약은 MEM01 */}
+        {me.status === "inactive" && <p className="text-sm text-neutral-500">이용이 종료되었습니다.</p>}
+        {me.status === "paused" && <p className="text-sm text-neutral-500">이용이 정지된 상태입니다. 데스크에 문의해 주세요.</p>}
+      </section>
+
+      <ErrorNote searchParams={searchParams} />
+
+      <nav aria-label="보기" className="grid grid-cols-2 gap-1.5">
+        <Link href={memberHref({ gym: me.gym_id, tab: "week", week: null })} aria-current={tab === "week" ? "true" : undefined} className={tabClass(tab === "week")}>
+          시간표
+        </Link>
+        <Link href={memberHref({ gym: me.gym_id, tab: "mine", week: null })} aria-current={tab === "mine" ? "true" : undefined} className={tabClass(tab === "mine")}>
+          내 예약
+        </Link>
+      </nav>
+
+      {tab === "week" && (
+        <nav aria-label="주" className="flex items-center gap-1.5">
+          <Link href={memberHref({ ...view, week: thisMonday })} aria-current={week === thisMonday ? "true" : undefined} className={week === thisMonday ? "btn-ghost font-semibold" : "btn-quiet"}>
+            이번 주
+          </Link>
+          <Link href={memberHref({ ...view, week: nextMonday })} aria-current={week === nextMonday ? "true" : undefined} className={week === nextMonday ? "btn-ghost font-semibold" : "btn-quiet"}>
+            다음 주
+          </Link>
+          <span className="ml-auto text-xs text-neutral-500 tabular-nums">
+            {fmt(dayStartISO(week), { month: "numeric", day: "numeric" })} ~ {fmt(dayStartISO(addDays(week, 6)), { month: "numeric", day: "numeric" })}
+          </span>
+        </nav>
+      )}
+
+      {rows.length ? (
+        [...byDay].map(([day, list]) => (
+          <section key={day} className="card">
+            <h2 className="text-xs font-medium text-neutral-500">
+              {fmt(dayStartISO(day), { month: "long", day: "numeric", weekday: "short" })}
+              {day === kstDay() && " · 오늘"}
+            </h2>
+            <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+              {list.map((c) => (
+                <ClassItem key={c.id} c={c} view={view} canBook={canBook} nowMs={now.getTime()} />
+              ))}
+            </ul>
+          </section>
+        ))
+      ) : (
+        <p className="card text-sm text-neutral-500">{tab === "week" ? "이 주에는 수업이 없습니다." : "앞으로 예약한 수업이 없습니다."}</p>
+      )}
+
+      <p className="text-xs text-neutral-500">예약은 2주 앞까지, 취소는 수업 시작 전까지 할 수 있습니다.</p>
+      <Link href="/m/link" className="btn-quiet w-full">
         다른 체육관 연결
       </Link>
     </main>
   );
 }
 
-export default function MemberHomePage() {
+export default function MemberHomePage(props: PageProps<"/m">) {
   return (
     <div className="min-h-dvh">
       <MemberHeader />
       <Suspense fallback={<Loading />}>
-        <Home />
+        <Home {...props} />
       </Suspense>
       <Suspense fallback={null}>
         <Toaster />

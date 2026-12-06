@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireMember } from "@/lib/gym";
 import { done, failIf, text } from "@/lib/form";
+import { memberHref, type MemberView } from "./path";
 
 // 카카오 로그인 시작. 이메일 동의는 받지 않는다 (카카오 동의 항목에서 account_email 제외 + Supabase "Allow users without an email").
 // PKCE 검증값이 쿠키로 저장되므로 서버 액션에서 시작해야 콜백(/auth/callback)이 교환할 수 있다
@@ -34,4 +35,21 @@ export async function redeemLinkCode(fd: FormData) {
   failIf(error, "/m/link");
   if (data !== "ok") redirect(`/m/link?error=${encodeURIComponent(String(data))}`);
   done("/m", "linked");
+}
+
+// 예약·취소. 회원·체육관은 RPC가 auth.uid()로 정한다 (classId만 받는다). 규칙 위반은 에러 코드로: MEM01·MEM03·CLS01·CLS03·CLS09·CLS10
+export async function bookClass(view: MemberView, classId: string) {
+  const { supabase } = await requireMember();
+  const back = memberHref(view);
+  const { error } = await supabase.rpc("member_book", { p_class_id: classId });
+  failIf(error, back);
+  done(back, "booked");
+}
+
+export async function cancelClass(view: MemberView, classId: string) {
+  const { supabase } = await requireMember();
+  const back = memberHref(view);
+  const { error } = await supabase.rpc("member_cancel", { p_class_id: classId });
+  failIf(error, back);
+  done(back, "booking_removed");
 }

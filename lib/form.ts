@@ -17,7 +17,7 @@ export function memberFilter(term: string) {
 
 // 성공 알림: 코드만 ?notice=로 넘기고 문구는 app/toaster.tsx의 NOTICES가 정한다 (URL로 문구를 받지 않는 이유는 failIf와 같다)
 export function done(path: string, notice: string): never {
-  redirect(`${path}?notice=${notice}`);
+  redirect(`${path}${path.includes("?") ? "&" : "?"}notice=${notice}`); // 경로에 쿼리가 이미 있으면 & (회원 화면 /m?gym=…)
 }
 
 // 에러는 코드만 ?error=로 넘기고 문구는 app/error-note.tsx가 정한다.
@@ -25,5 +25,5 @@ export function done(path: string, notice: string): never {
 export function failIf(error: { message: string; code?: string } | null, back: string) {
   if (!error) return;
   console.error(back, error);
-  redirect(`${back}?error=${encodeURIComponent(error.code || "unknown")}`);
+  redirect(`${back}${back.includes("?") ? "&" : "?"}error=${encodeURIComponent(error.code || "unknown")}`);
 }

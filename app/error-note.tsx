@@ -18,7 +18,9 @@ const MESSAGES: Record<string, string> = {
   CLS06: "반복 수업은 한 번에 최대 100개까지 만들 수 있습니다. 기간이나 요일을 줄여 주세요.", // create_class_series
   CLS07: "‘이후 수업 모두’ 수정에서는 날짜를 바꿀 수 없습니다. 시각만 바꿀 수 있습니다.", // update_class_series
   CLS08: "반복 수업이 아닙니다. 이 수업만 수정해 주세요.", // update_class_series, set_class_series_canceled
-  MEM01: "활성 회원만 출석할 수 있습니다. 회원 상태를 확인해 주세요.", // check_member_active 트리거
+  CLS09: "이미 시작한 수업은 예약하거나 취소할 수 없습니다.", // member_book, member_cancel
+  CLS10: "수업은 2주 앞까지만 예약할 수 있습니다.", // member_book
+  MEM01: "활성 회원만 출석·예약할 수 있습니다. 회원 상태를 확인해 주세요.", // check_member_active 트리거, member_book
   MEM03: "유효한 이용권이 없습니다. 데스크에 문의해 주세요.", // 셀프 채널(회원 앱) 이용권 검사
   INV01: "초대 코드가 없거나 만료·사용되었습니다. 대표에게 새 코드를 받아 주세요.", // redeem_invite
   INV02: "이미 체육관에 속한 계정입니다. 키오스크는 새 계정으로 가입해 코드를 입력해 주세요.", // redeem_invite
