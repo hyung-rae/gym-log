@@ -4,7 +4,7 @@ import { requireGym } from "@/lib/gym";
 import { fmt, todayStartISO } from "@/lib/time";
 
 export default async function Dashboard() {
-  const { supabase, gymId, gymName } = await requireGym();
+  const { supabase, gymId, gymName, role } = await requireGym();
   const today = todayStartISO();
   const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString();
 
@@ -30,6 +30,8 @@ export default async function Dashboard() {
   return (
     <div className="space-y-4">
       <PageHeader title={gymName} tabTitle="대시보드" description={fmt(new Date().toISOString(), { dateStyle: "full" })}>
+        {/* shortcut: 메뉴(nav)는 디자인 작업과 겹쳐 여기서 들어간다. 설정 메뉴가 생기면 옮긴다 */}
+        {role === "owner" && <Link href="/staff" className="btn-ghost">직원·키오스크</Link>}
         <Link href="/members?new" className="btn-ghost">회원 등록</Link>
         <Link href="/attendance" className="btn">출석 체크</Link>
       </PageHeader>

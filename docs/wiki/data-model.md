@@ -14,7 +14,8 @@ gyms ─┬─< gym_staff >── auth.users
 | 테이블 | 용도 | 핵심 컬럼 / 제약 |
 |---|---|---|
 | `gyms` | 체육관(테넌트) | `name` 비어 있으면 안 됨 |
-| `gym_staff` | 직원 소속 | PK `(gym_id, user_id)`, `role in ('owner','staff')` |
+| `gym_staff` | 직원·키오스크 소속 | PK `(gym_id, user_id)`, `role in ('owner','staff','kiosk')`. 키오스크는 업무 테이블 RLS를 통과하지 못하고 키오스크 RPC만 쓴다 |
+| `gym_invites` | 직원·키오스크 초대 코드 | PK `code`(8자리, 0/O/1/I 제외), `role in ('staff','kiosk')`, 24시간·1회용(`used_at`). owner만 읽기·삭제, 발급·사용은 RPC |
 | `members` | 회원 | `name` 필수, `status in ('active','paused','inactive')`, `unique (gym_id, id)`, `unique (gym_id, phone)` (phone은 숫자만) |
 | `memberships` | 이용권(기간권) | `starts_on ≤ ends_on`, FK `(gym_id, member_id) → members` cascade, 내용 컬럼(`name`, 날짜, `memo`)만 수정 가능. 상태는 저장하지 않고 `lib/membership.ts`에서 계산 |
 | `attendances` | 입장 출석 | FK `(gym_id, member_id) → members` cascade, 활성 회원만 insert 가능 |
@@ -31,13 +32,19 @@ gyms ─┬─< gym_staff >── auth.users
 - **휴강**: 수업은 지우지 않고 `canceled_at`으로 휴강 처리한다. 휴강 수업은 새 예약(`check_class_capacity`), 참석 체크(`check_attend_not_canceled`), 예약 취소(`check_unbook_not_canceled`)가 거부된다(`CLS03`, 참석 해제는 허용). 예약을 비워 수업을 삭제하는 우회를 막기 위해서다. 회원·체육관 삭제의 cascade는 통과. 예약이 있는 수업의 직접 삭제는 `check_class_deletable`이 거부(`CLS04`)하지만, 체육관 삭제 같은 FK cascade는 `pg_trigger_depth() > 1`이라 통과한다.
 - **참석 → 출석**: 예약의 `attended`가 켜지면 `attend_to_checkin`이 그 회원의 수업 날짜(KST)에 출석이 없을 때만 출석 1건을 수업 시작 시각으로 만든다. 참석을 꺼도 출석은 남고, 정지·만료 회원과 **아직 시작 전인 수업**은 출석만 건너뛴다(미래 출석 방지). 처음부터 `attended=true`로 넣은 예약도 같다.
 - **반복 수업**: 등록 시점에 회차를 개별 `classes` 행으로 펼치고 `series_id`로 묶는다. 반복 규칙은 저장하지 않는다. 생성·"이후 모두" 수정·휴강은 RPC 하나(= 문장 하나)라 전부 되거나 전부 안 된다. 시리즈 부모 테이블을 두지 않는 이유: classes를 cascade로 지우면 `check_class_deletable`이 막지 못한다.
+- **역할**: 업무 테이블(`members`·`attendances`·`classes`·`class_bookings`·`memberships`) RLS는 `role in ('owner','staff')`만 통과한다. 키오스크 계정은 `gyms`(이름)와 자기 `gym_staff` 행만 읽고, 출석은 `kiosk_find`·`kiosk_check_in`으로만 한다. 앱에서는 `requireGym()`이 키오스크를 `/kiosk`로 보낸다.
+- **키오스크 출석**: 전화번호 뒷자리 4자리로 찾아 가린 이름(`김*수`)만 돌려준다. 오늘(KST) 이미 출석했으면 새로 만들지 않는다(`already`). 정지·만료는 출석 트리거가 `MEM01`.
 - **시간**: 모든 시각은 `timestamptz`(UTC 저장). 화면·"오늘" 계산은 KST (`lib/time.ts`).
 
 ## 함수
 
 | 함수 | 종류 | 설명 |
 |---|---|---|
-| `create_gym(name)` | security definer RPC | 체육관 + owner 행을 한 번에 생성. 익명 호출 불가 |
+| `create_gym(name)` | security definer RPC | 체육관 + owner 행을 한 번에 생성. 익명·키오스크 계정 호출 불가 |
+| `create_invite(role)` | security definer RPC | owner만. 초대 코드 발급 (아니면 `42501`) |
+| `redeem_invite(code)` | security definer RPC | 아직 어느 체육관에도 속하지 않은 계정만. 성공하면 역할, 실패하면 코드를 **반환**(예외 아님: 틀린 시도 기록이 롤백되지 않게): 없음·만료·사용됨 `INV01`, 이미 소속 `INV02`, 틀린 코드 1시간 10회 초과 `INV03`(`invite_attempts`). 소문자·하이픈 허용 |
+| `gym_staff_list()` / `remove_gym_staff(user_id)` | security definer RPC | owner만. 직원·키오스크 목록(이메일 포함) / 해제(owner는 해제 안 됨) |
+| `kiosk_find(last4)` / `kiosk_check_in(member_id)` | security definer RPC | 키오스크 계정만. 4자리 숫자가 아니면 `KSK01`, 다른 체육관 회원 `KSK02` |
 | `attend_to_checkin()` | 트리거 | 참석 체크 시 그날 출석이 없으면 수업 시각으로 출석 생성 |
 | `create_class_series(...)` | RPC (invoker) | 요일(ISO 1~7)·종료일 또는 횟수로 회차를 KST 시각에 펼쳐 생성, 최대 100개. 조건 오류 `CLS05`, 초과 `CLS06` |
 | `update_class_series(class_id, ...)` | RPC (invoker) | 기준 회차 포함 이후 회차 일괄 수정. 날짜는 회차별 유지·시각만 변경, 날짜 변경 시 `CLS07` |
@@ -57,7 +64,7 @@ Supabase는 public 스키마의 새 테이블·함수에 `anon`/`authenticated` 
 - `anon`: 아무것도 접근 불가. `alter default privileges`로 이후 만드는 테이블도 마찬가지.
 - `authenticated`: `gyms`, `gym_staff`는 읽기만, `members`·`attendances`·`classes`는 CRUD, `class_bookings`는 읽기·추가·삭제 + `attended`만 수정. 실제 범위는 RLS가 제한.
 - **새 테이블은 `authenticated`에 기본 전체 권한이 생긴다** — RLS를 반드시 켜고, 필요하면 권한을 좁힌다.
-- `gym_staff` 쓰기 정책이 없으므로 직원 추가는 아직 `create_gym`으로만 가능 ([로드맵](roadmap.md)).
+- `gym_staff` 쓰기 정책은 없다. 직원·키오스크 추가는 `redeem_invite`, 해제는 `remove_gym_staff`로만.
 
 ## 마이그레이션 규칙
 

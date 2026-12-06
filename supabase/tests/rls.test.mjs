@@ -12,7 +12,7 @@ const db = new PGlite();
 await db.exec(`
   create role anon; create role authenticated;
   create schema auth;
-  create table auth.users (id uuid primary key);
+  create table auth.users (id uuid primary key, email text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth, public to anon, authenticated;
@@ -318,4 +318,93 @@ test("회원 삭제 시 출석·예약·이용권이 함께 지워진다", async
   assert.equal((await as(A, "select * from attendances where member_id = $1", [memberA])).length, 0);
   assert.equal((await as(A, "select * from class_bookings where member_id = $1", [memberA])).length, 0);
   assert.equal((await as(A, "select * from memberships where member_id = $1", [memberA])).length, 0);
+});
+
+// 키오스크·초대 코드 (PRD 회원용 화면 M1) ---------------------------------
+const K = "00000000-0000-0000-0000-0000000000a1"; // gymA 키오스크
+const S = "00000000-0000-0000-0000-0000000000a2"; // gymA 직원
+const X = "00000000-0000-0000-0000-0000000000a3"; // 어디에도 속하지 않은 계정
+await db.query("insert into auth.users values ($1, 'kiosk@a.test'), ($2, 's@a.test'), ($3, 'x@a.test')", [K, S, X]);
+const invite = async (user, role) => (await one(user, "select public.create_invite($1) as code", [role])).code;
+
+test("초대 코드: owner만 발급하고, 새 계정이 1회만 쓰며, 만료·이미 소속이면 거부", async () => {
+  const kcode = await invite(A, "kiosk");
+  assert.match(kcode, /^[A-HJ-NP-Z2-9]{8}$/);
+  const redeem = async (user, code) => (await one(user, "select public.redeem_invite($1) as r", [code])).r;
+  assert.equal(await redeem(B, kcode), "INV02"); // B는 이미 B짐 owner. 코드는 소모되지 않는다
+  assert.equal(await redeem(K, kcode.toLowerCase().replace(/(....)/, "$1-")), "kiosk"); // 소문자·하이픈 허용
+  assert.equal(await redeem(X, kcode), "INV01"); // 1회용
+
+  const scode = await invite(A, "staff");
+  assert.equal(await redeem(S, scode), "staff");
+  assert.equal(await redeem(S, await invite(A, "staff")), "INV02"); // 직원도 두 번째 소속 불가
+  await assert.rejects(as(S, "select public.create_invite('staff')"), { code: "42501" }); // 직원은 발급 불가
+  await assert.rejects(as(K, "select public.create_invite('kiosk')"), { code: "42501" });
+  await assert.rejects(as(A, "select public.create_invite('owner')"), /check constraint/);
+
+  const old = await invite(A, "staff");
+  await db.query("update gym_invites set expires_at = now() - interval '1 minute' where code = $1", [old]);
+  assert.equal(await redeem(X, old), "INV01");
+
+  // 틀린 코드는 1시간에 10번까지: 그 뒤엔 맞는 코드도 거부 (대입 방지)
+  for (let i = 0; i < 8; i++) assert.equal(await redeem(X, "WRONG" + i), "INV01");
+  assert.equal(await redeem(X, await invite(A, "staff")), "INV03");
+
+  // 목록은 owner만, 다른 체육관 코드는 안 보임
+  assert.ok((await as(A, "select code from gym_invites")).length >= 3);
+  assert.equal((await as(S, "select code from gym_invites")).length, 0);
+  assert.equal((await as(B, "select code from gym_invites")).length, 0);
+  const staff = await as(A, "select email, role from public.gym_staff_list()");
+  assert.deepEqual(staff.map((r) => r.role).sort(), ["kiosk", "owner", "staff"]);
+  assert.equal((await as(S, "select * from public.gym_staff_list()")).length, 0);
+});
+
+test("키오스크는 업무 테이블을 읽거나 쓸 수 없고, 직원은 그대로 쓴다", async () => {
+  for (const t of ["members", "attendances", "classes", "class_bookings", "memberships"])
+    assert.equal((await as(K, `select * from ${t}`)).length, 0, t);
+  await assert.rejects(as(K, "insert into members (gym_id, name) values ($1, '몰래')", [gymA]), /row-level security/);
+  await assert.rejects(as(K, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, memberA]), /row-level security/);
+  assert.equal((await one(K, "select name from gyms")).name, "A짐"); // 화면 표시용 체육관 이름만
+  // invoker RPC도 RLS에 막힌다, 체육관 생성도 불가
+  await assert.rejects(
+    as(K, "select public.create_class_series($1, '몰래', null, '2026-12-07', '19:00', array[1], null, 2)", [gymA]),
+    /row-level security/,
+  );
+  await assert.rejects(as(K, "select public.create_gym('키오스크짐')"), { code: "42501" });
+  assert.ok((await as(S, "select * from members")).length > 0);
+});
+
+test("키오스크 출석: 뒷자리로 가린 이름을 찾고, 하루 1건, 정지 회원·다른 체육관은 거부", async () => {
+  const add = async (name, phone, gym = gymA, user = A) =>
+    (await one(user, "insert into members (gym_id, name, phone) values ($1, $2, $3) returning id", [gym, name, phone])).id;
+  const m1 = await add("김민수", "010-1111-7777");
+  const m2 = await add("남궁민수", "01022227777");
+  const paused = await add("박정지", "01033337777");
+  await as(A, "update members set status = 'paused' where id = $1", [paused]);
+  await add("이다른", "01044447777", gymB, B);
+
+  const found = await as(K, "select * from public.kiosk_find('7777')");
+  assert.deepEqual(found.map((r) => r.masked_name), ["김*수", "남**수", "박*지"]); // 다른 체육관 회원 없음, 실명·번호 없음
+  assert.deepEqual(Object.keys(found[0]).sort(), ["masked_name", "member_id"]);
+  assert.equal((await as(K, "select * from public.kiosk_find('0000')")).length, 0);
+  await assert.rejects(as(K, "select * from public.kiosk_find('77a7')"), { code: "KSK01" });
+  await assert.rejects(as(S, "select * from public.kiosk_find('7777')"), { code: "42501" }); // 키오스크 계정만
+  await assert.rejects(as(X, "select * from public.kiosk_find('7777')"), { code: "42501" });
+
+  assert.equal((await one(K, "select public.kiosk_check_in($1) as r", [m1])).r, "checked_in");
+  assert.equal((await one(K, "select public.kiosk_check_in($1) as r", [m1])).r, "already");
+  assert.equal((await as(A, "select * from attendances where member_id = $1", [m1])).length, 1);
+  // 직원이 이미 오늘 출석을 넣었어도 already
+  await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, m2]);
+  assert.equal((await one(K, "select public.kiosk_check_in($1) as r", [m2])).r, "already");
+  await assert.rejects(as(K, "select public.kiosk_check_in($1)", [paused]), { code: "MEM01" });
+  await assert.rejects(as(K, "select public.kiosk_check_in($1)", [memberB]), { code: "KSK02" });
+});
+
+test("owner가 키오스크를 해제하면 더 이상 쓸 수 없고, owner는 해제되지 않는다", async () => {
+  await assert.rejects(as(S, "select public.remove_gym_staff($1)", [K]), { code: "42501" }); // 직원은 해제 불가
+  await as(A, "select public.remove_gym_staff($1)", [A]); // owner 자신은 지워지지 않음
+  assert.equal((await as(A, "select * from public.gym_staff_list() where role = 'owner'")).length, 1);
+  await as(A, "select public.remove_gym_staff($1)", [K]);
+  await assert.rejects(as(K, "select * from public.kiosk_find('7777')"), { code: "42501" });
 });
