@@ -5,6 +5,7 @@ import Loading from "@/app/loading";
 import Link from "next/link";
 import { ErrorNote } from "@/app/error-note";
 import { FormDialog } from "@/app/form-dialog";
+import { ViewSwitch } from "@/app/view-switch";
 import { fmtPhone, memberFilter, searchTerm } from "@/lib/form";
 import { requireGym } from "@/lib/gym";
 import { createMember } from "./actions";
@@ -105,64 +106,95 @@ async function MemberList({ searchParams }: PageProps<"/members">) {
         <button className="btn-ghost shrink-0">검색</button>
       </form>
 
-      <nav aria-label="회원 필터" className="flex gap-1.5 overflow-x-auto">
-        {(Object.keys(FILTERS) as Filter[]).map((f) => (
-          <Link key={f} href={href({ filter: f })} aria-current={f === filter ? "page" : undefined} className={`shrink-0 ${f === filter ? "btn-ghost" : "btn-quiet"}`}>
-            {FILTERS[f]}
-          </Link>
-        ))}
-      </nav>
-
-      <div className="overflow-x-auto">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>이름</th>
-              <th className="hidden sm:table-cell">전화번호</th>
-              <th>상태</th>
-              <th>이용권</th>
-              <th className="hidden sm:table-cell">마지막 방문</th>
-            </tr>
-          </thead>
-          <tbody>
+      <ViewSwitch
+        id="members"
+        toolbar={
+          <nav aria-label="회원 필터" className="flex gap-1.5 overflow-x-auto">
+            {(Object.keys(FILTERS) as Filter[]).map((f) => (
+              <Link key={f} href={href({ filter: f })} aria-current={f === filter ? "page" : undefined} className={`shrink-0 ${f === filter ? "btn-ghost" : "btn-quiet"}`}>
+                {FILTERS[f]}
+              </Link>
+            ))}
+          </nav>
+        }
+        cards={
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {members.map((m) => {
               const pass = passState(m.passes as Pass[], today);
               return (
-                <tr key={m.id}>
-                  <td>
-                    <Link href={`/members/${m.id}`} className="row-link">{m.name}</Link>
-                  </td>
-                  <td className="hidden whitespace-nowrap text-neutral-500 tabular-nums sm:table-cell">{fmtPhone(m.phone)}</td>
-                  <td>
+                <li key={m.id} className="card relative flex flex-col gap-4 transition-shadow hover:shadow-card">
+                  <div className="flex items-start gap-3">
+                    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-brand/10 text-sm font-bold text-brand dark:bg-brand/20 dark:text-brand-light">
+                      {m.name[0]}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <Link href={`/members/${m.id}`} className="row-link block truncate">{m.name}</Link>
+                      <div className="truncate text-xs text-neutral-500 tabular-nums">{fmtPhone(m.phone) || "전화번호 없음"}</div>
+                    </div>
                     <span className={`badge ${STATUS_TONE[m.status as keyof typeof STATUS_TONE]}`}>{STATUS[m.status as keyof typeof STATUS]}</span>
-                  </td>
-                  <td>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
                     <span className={`badge whitespace-nowrap ${PASS_TONE[pass.state]}`}>{passLabel(pass)}</span>
-                  </td>
-                  <td className="hidden whitespace-nowrap text-neutral-500 tabular-nums sm:table-cell">
-                    {m.last_visit_at ? fmt(m.last_visit_at, { dateStyle: "medium" }) : "방문 없음"}
-                  </td>
-                </tr>
+                    <span className="truncate tabular-nums">{m.last_visit_at ? `${fmt(m.last_visit_at, { dateStyle: "medium" })} 방문` : "방문 없음"}</span>
+                  </div>
+                </li>
               );
             })}
-          </tbody>
-        </table>
-        {!members.length && (
-          <p className="px-4 py-8 text-center text-sm text-neutral-500">
-            {term || filter !== "all" ? (
-              <>
-                조건에 맞는 회원이 없습니다.{" "}
-                <Link href="/members" className="font-medium text-brand underline dark:text-brand-light">전체 보기</Link>
-              </>
-            ) : (
-              "아직 등록된 회원이 없습니다. 오른쪽 위 ‘회원 등록’으로 추가하세요."
-            )}
-          </p>
-        )}
-        {members.length === LIMIT && (
-          <p className="border-t border-neutral-100 px-4 py-2 text-center text-xs text-neutral-500 dark:border-neutral-800">{LIMIT}명까지만 표시합니다. 검색으로 좁혀 주세요.</p>
-        )}
-      </div>
+          </ul>
+        }
+        table={
+          <div className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>이름</th>
+                  <th className="hidden sm:table-cell">전화번호</th>
+                  <th>상태</th>
+                  <th>이용권</th>
+                  <th className="hidden sm:table-cell">마지막 방문</th>
+                </tr>
+              </thead>
+              <tbody>
+                {members.map((m) => {
+                  const pass = passState(m.passes as Pass[], today);
+                  return (
+                    <tr key={m.id}>
+                      <td>
+                        <Link href={`/members/${m.id}`} className="row-link">{m.name}</Link>
+                      </td>
+                      <td className="hidden whitespace-nowrap text-neutral-500 tabular-nums sm:table-cell">{fmtPhone(m.phone)}</td>
+                      <td>
+                        <span className={`badge ${STATUS_TONE[m.status as keyof typeof STATUS_TONE]}`}>{STATUS[m.status as keyof typeof STATUS]}</span>
+                      </td>
+                      <td>
+                        <span className={`badge whitespace-nowrap ${PASS_TONE[pass.state]}`}>{passLabel(pass)}</span>
+                      </td>
+                      <td className="hidden whitespace-nowrap text-neutral-500 tabular-nums sm:table-cell">
+                        {m.last_visit_at ? fmt(m.last_visit_at, { dateStyle: "medium" }) : "방문 없음"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        }
+      />
+      {!members.length && (
+        <p className="px-4 py-8 text-center text-sm text-neutral-500">
+          {term || filter !== "all" ? (
+            <>
+              조건에 맞는 회원이 없습니다.{" "}
+              <Link href="/members" className="font-medium text-brand underline dark:text-brand-light">전체 보기</Link>
+            </>
+          ) : (
+            "아직 등록된 회원이 없습니다. 오른쪽 위 ‘회원 등록’으로 추가하세요."
+          )}
+        </p>
+      )}
+      {members.length === LIMIT && (
+        <p className="text-center text-xs text-neutral-500">{LIMIT}명까지만 표시합니다. 검색으로 좁혀 주세요.</p>
+      )}
     </div>
   );
 }
