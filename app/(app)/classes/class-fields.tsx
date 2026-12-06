@@ -1,6 +1,11 @@
 import { isoToLocalInput } from "@/lib/time";
 
-type Values = { title: string; instructor: string | null; starts_at: string; duration_min: number; capacity: number | null };
+// 수업 목록·상세 공통 휴강 표시 (주의 = amber, ui-guidelines 4절)
+export function CanceledBadge() {
+  return <span className="badge bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300">휴강</span>;
+}
+
+type Values ={ title: string; instructor: string | null; starts_at: string; duration_min: number; capacity: number | null };
 
 // 수업 등록·수정 폼이 같은 입력란을 쓴다 (c 없으면 등록)
 export function ClassFields({ c }: { c?: Values }) {

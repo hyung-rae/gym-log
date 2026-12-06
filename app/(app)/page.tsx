@@ -17,6 +17,7 @@ export default async function Dashboard() {
       .eq("gym_id", gymId)
       .gte("starts_at", today)
       .lt("starts_at", tomorrow)
+      .is("canceled_at", null) // 휴강 수업은 오늘 수업에서 뺀다
       .order("starts_at"),
   ]);
 

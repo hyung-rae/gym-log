@@ -1,31 +1,56 @@
+import { Suspense } from "react";
+import Loading from "@/app/loading";
 import Link from "next/link";
 import { ErrorNote } from "@/app/error-note";
 import { FormDrawer } from "@/app/form-drawer";
 import { requireGym } from "@/lib/gym";
 import { fmt, todayStartISO } from "@/lib/time";
 import { createClass } from "./actions";
-import { ClassFields } from "./class-fields";
+import { CanceledBadge, ClassFields } from "./class-fields";
 import { PageHeader } from "@/app/page-header";
 
-export default async function ClassesPage({ searchParams }: PageProps<"/classes">) {
+const PAGE = 50;
+
+async function ClassList({ searchParams }: PageProps<"/classes">) {
+  const sp = await searchParams;
+  const past = sp.view === "past";
+  const n = Math.floor(Number(sp.page));
+  const page = Number.isFinite(n) && n > 0 ? Math.min(n, 10_000) : 1; // Infinity·1e21은 PostgREST range가 거부
   const { supabase, gymId } = await requireGym();
-  const { data: classes, error } = await supabase
+
+  // 기준은 오늘 0시(KST): 오늘 이미 끝난 수업도 "예정"에 남는다
+  const from = (page - 1) * PAGE;
+  let query = supabase
     .from("classes")
-    .select("id, title, instructor, starts_at, duration_min, capacity, class_bookings(count)")
+    .select("id, title, instructor, starts_at, capacity, canceled_at, class_bookings(attended)")
     .eq("gym_id", gymId)
-    .gte("starts_at", todayStartISO())
-    .order("starts_at")
-    .limit(100);
+    .order("starts_at", { ascending: !past })
+    .order("id", { ascending: !past }) // 같은 시각 수업이 페이지 경계에서 중복·누락되지 않게
+    .range(from, from + PAGE); // 하나 더 받아 다음 페이지가 있는지 본다
+  query = past ? query.lt("starts_at", todayStartISO()) : query.gte("starts_at", todayStartISO());
+  const { data, error } = await query;
   if (error) throw error;
+  const classes = data.slice(0, PAGE);
+  const hasNext = data.length > PAGE;
+  const href = (p: number) => `/classes?${past ? "view=past&" : ""}page=${p}`;
 
   return (
     <div className="space-y-4">
-      <PageHeader title="수업" description="오늘 이후 예정된 수업">
+      <PageHeader title="수업" description={past ? "지난 수업 (최근 순)" : "오늘 이후 예정된 수업"}>
         <FormDrawer label="수업 등록" title="수업 등록" action={createClass} error={<ErrorNote searchParams={searchParams} />}>
           <ClassFields />
         </FormDrawer>
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
+
+      <nav aria-label="수업 보기" className="flex gap-1.5">
+        <Link href="/classes" aria-current={past ? undefined : "page"} className={past ? "btn-quiet" : "btn-ghost"}>
+          예정
+        </Link>
+        <Link href="/classes?view=past" aria-current={past ? "page" : undefined} className={past ? "btn-ghost" : "btn-quiet"}>
+          지난 수업
+        </Link>
+      </nav>
 
       <div className="card overflow-x-auto p-0">
         <table className="data-table">
@@ -34,32 +59,62 @@ export default async function ClassesPage({ searchParams }: PageProps<"/classes"
               <th>일시</th>
               <th>수업</th>
               <th className="hidden sm:table-cell">강사</th>
-              <th className="text-right">예약</th>
+              <th className="text-right">{past ? "참석 / 예약" : "예약"}</th>
             </tr>
           </thead>
           <tbody>
             {classes.map((c) => {
-              const booked = c.class_bookings[0]?.count ?? 0;
-              const full = !!c.capacity && booked >= c.capacity;
+              const booked = c.class_bookings.length;
+              const attended = c.class_bookings.filter((b) => b.attended).length;
+              const full = !c.canceled_at && !!c.capacity && booked >= c.capacity;
               return (
                 <tr key={c.id}>
                   <td className="whitespace-nowrap text-neutral-500 tabular-nums">{fmt(c.starts_at, { dateStyle: "short", timeStyle: "short" })}</td>
                   <td>
-                    <Link href={`/classes/${c.id}`} className="row-link">{c.title}</Link>
+                    <span className="flex items-center gap-2">
+                      <Link href={`/classes/${c.id}`} className={`row-link min-w-0 truncate ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>
+                        {c.title}
+                      </Link>
+                      {c.canceled_at && <CanceledBadge />}
+                    </span>
                   </td>
                   <td className="hidden text-neutral-500 sm:table-cell">{c.instructor}</td>
                   <td className="whitespace-nowrap text-right tabular-nums">
                     {full && <span className="badge mr-2 bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">마감</span>}
-                    {booked}
-                    {c.capacity ? `/${c.capacity}` : ""}명
+                    {past ? `${attended} / ${booked}명` : `${booked}${c.capacity ? `/${c.capacity}` : ""}명`}
                   </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
-        {!classes.length && <p className="px-4 py-8 text-center text-sm text-neutral-500">예정된 수업이 없습니다. 오른쪽 위 ‘수업 등록’으로 추가하세요.</p>}
+        {!classes.length && (
+          <p className="px-4 py-8 text-center text-sm text-neutral-500">
+            {page > 1
+              ? "이 페이지에는 수업이 없습니다."
+              : past
+                ? "지난 수업이 없습니다."
+                : "예정된 수업이 없습니다. 오른쪽 위 ‘수업 등록’으로 추가하세요."}
+          </p>
+        )}
       </div>
+
+      {(page > 1 || hasNext) && (
+        <nav aria-label="페이지" className="flex items-center justify-end gap-1.5">
+          <span className="mr-auto text-xs text-neutral-500 tabular-nums">{page}페이지</span>
+          {page > 1 && <Link href={href(page - 1)} className="btn-ghost">이전</Link>}
+          {hasNext && <Link href={href(page + 1)} className="btn-ghost">다음</Link>}
+        </nav>
+      )}
     </div>
+  );
+}
+
+// URL 데이터(params/searchParams)를 Suspense 안에서 읽어야 즉시 내비게이션 셸을 링크끼리 공유한다
+export default function ClassesPage(props: PageProps<"/classes">) {
+  return (
+    <Suspense fallback={<Loading />}>
+      <ClassList {...props} />
+    </Suspense>
   );
 }

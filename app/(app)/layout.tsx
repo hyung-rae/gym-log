@@ -4,6 +4,7 @@ import { requireGym } from "@/lib/gym";
 import { Nav, NavLinks } from "./nav";
 import { Sidebar } from "./sidebar";
 import { TabBar } from "./tabs";
+import { Toaster } from "@/app/toaster";
 
 // 로그인한 계정의 체육관 (서비스 이름 Gym Log 아래 표시)
 function GymChip({ name }: { name: string | null }) {
@@ -89,6 +90,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
       <Suspense fallback={<NavLinks current={null} variant="tab" />}>
         <Nav variant="tab" />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <Toaster />
       </Suspense>
     </div>
   );

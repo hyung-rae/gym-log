@@ -12,6 +12,8 @@ const MESSAGES: Record<string, string> = {
   "42501": "권한이 없습니다.",
   CLS01: "정원이 가득 찼습니다.", // check_class_capacity 트리거
   CLS02: "정원을 현재 예약 인원보다 적게 줄일 수 없습니다.", // check_class_capacity_update 트리거
+  CLS03: "휴강한 수업은 예약 추가·취소나 참석 체크를 할 수 없습니다.", // check_class_capacity, check_attend_not_canceled, check_unbook_not_canceled 트리거
+  CLS04: "예약이 있는 수업은 삭제할 수 없습니다. 휴강으로 처리해 주세요.", // check_class_deletable 트리거
   MEM01: "활성 회원만 출석할 수 있습니다. 회원 상태를 확인해 주세요.", // check_member_active 트리거
   invalid_credentials: "이메일 또는 비밀번호가 올바르지 않습니다.",
   email_not_confirmed: "이메일 인증을 먼저 완료해 주세요.",

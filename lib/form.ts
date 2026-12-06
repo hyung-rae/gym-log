@@ -15,6 +15,11 @@ export function memberFilter(term: string) {
   return `name.ilike.%${term}%` + (digits ? `,phone.like.%${digits}%` : "");
 }
 
+// 성공 알림: 코드만 ?notice=로 넘기고 문구는 app/toaster.tsx의 NOTICES가 정한다 (URL로 문구를 받지 않는 이유는 failIf와 같다)
+export function done(path: string, notice: string): never {
+  redirect(`${path}?notice=${notice}`);
+}
+
 // 에러는 코드만 ?error=로 넘기고 문구는 app/error-note.tsx가 정한다.
 // (프로덕션에서 throw된 서버 에러는 가려지고, URL에 문구를 받으면 피싱 문구를 심을 수 있다)
 export function failIf(error: { message: string; code?: string } | null, back: string) {

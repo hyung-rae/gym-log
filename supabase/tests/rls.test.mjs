@@ -91,6 +91,49 @@ test("수업 정원을 현재 예약 인원보다 줄일 수 없다", async () =
   assert.equal((await one(A, "select title, capacity from classes where id = $1", [cls])).title, "필라테스 A");
 });
 
+test("휴강 수업은 예약·참석 체크가 막히고, 되돌리면 다시 된다", async () => {
+  const cls = (await one(A, "insert into classes (gym_id, title, starts_at) values ($1, '줌바', now()) returning id", [gymA])).id;
+  const m = (await one(A, "insert into members (gym_id, name) values ($1, '휴강테스트') returning id", [gymA])).id;
+  const book = (member) => as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, member]);
+  await book(memberA);
+  await as(A, "update class_bookings set attended = true where class_id = $1", [cls]);
+
+  await as(A, "update classes set canceled_at = now() where id = $1", [cls]);
+  await assert.rejects(book(m), { code: "CLS03" });
+  await assert.rejects(as(A, "update class_bookings set attended = true where class_id = $1", [cls]), { code: "CLS03" });
+  await as(A, "update class_bookings set attended = false where class_id = $1", [cls]); // 해제는 허용
+  await assert.rejects(as(A, "delete from class_bookings where class_id = $1", [cls]), { code: "CLS03" }); // 예약 취소도 불가
+  assert.equal((await as(A, "select * from class_bookings where class_id = $1", [cls])).length, 1); // 기록은 남는다
+
+  await as(A, "update classes set canceled_at = null where id = $1", [cls]);
+  await book(m);
+
+  // 회원 삭제 cascade로 휴강 수업의 예약이 지워지는 것은 허용
+  await as(A, "update classes set canceled_at = now() where id = $1", [cls]);
+  await as(A, "delete from members where id = $1", [m]);
+  assert.equal((await as(A, "select * from class_bookings where member_id = $1", [m])).length, 0);
+});
+
+test("예약이 있는 수업은 삭제할 수 없고, 체육관 삭제는 막지 않는다", async () => {
+  const cls = (await one(A, "insert into classes (gym_id, title, starts_at) values ($1, '복싱', now()) returning id", [gymA])).id;
+  await as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, memberA]);
+  await assert.rejects(as(A, "delete from classes where id = $1", [cls]), { code: "CLS04" });
+
+  await as(A, "delete from class_bookings where class_id = $1", [cls]);
+  await as(A, "delete from classes where id = $1", [cls]); // 예약이 없으면 삭제 가능
+  assert.equal((await as(A, "select * from classes where id = $1", [cls])).length, 0);
+
+  // 체육관 삭제 cascade로 예약 있는 수업이 지워지는 것은 허용
+  const C = "00000000-0000-0000-0000-00000000000c";
+  await db.query("insert into auth.users values ($1)", [C]);
+  const gymC = (await one(C, "select public.create_gym('C짐') as id")).id;
+  const mC = (await one(C, "insert into members (gym_id, name) values ($1, '정우성') returning id", [gymC])).id;
+  const cC = (await one(C, "insert into classes (gym_id, title, starts_at) values ($1, '요가', now()) returning id", [gymC])).id;
+  await as(C, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymC, cC, mC]);
+  await db.query("delete from public.gyms where id = $1", [gymC]);
+  assert.equal((await db.query("select * from public.classes where id = $1", [cC])).rows.length, 0);
+});
+
 test("나중에 추가되는 테이블도 익명에게 열리지 않는다", async () => {
   await db.exec("create table public.later (id int)");
   await assert.rejects(as(null, "select * from later"), /permission denied/);
