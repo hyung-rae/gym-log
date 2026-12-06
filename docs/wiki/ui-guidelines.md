@@ -20,7 +20,7 @@
 
 ## 1. 앱 셸 (손대지 말고 재사용)
 
-[`app/(app)/layout.tsx`](../../app/(app)/layout.tsx)가 모든 로그인 화면을 감싼다.
+[`app/admin/layout.tsx`](../../app/admin/layout.tsx)가 모든 로그인 화면을 감싼다.
 
 | 영역 | 데스크톱 (`lg` 1024px+) | 모바일 |
 |---|---|---|
@@ -30,11 +30,11 @@
 | 경로 줄 | 본문 위 `메뉴 / 상세 제목` (`tabs.tsx` `Breadcrumbs`, 상세 제목은 `PageHeader`가 알린 탭 제목) | 없음 |
 | 본문 | 회색 캔버스(`neutral-100`) 위 흰 카드·표, `max-w-6xl`, 좌우 `px-12` | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
 
-- **메뉴 추가**는 [`nav.tsx`](../../app/(app)/nav.tsx)의 `NAV`에 `{ href, label, icon }` 한 줄. 사이드바·하단 탭·탭 기본 이름이 모두 여기서 나온다. 하단 탭은 4칸이라 5번째 메뉴부터는 모바일 구조를 먼저 정한다.
+- **메뉴 추가**는 [`nav.tsx`](../../app/admin/nav.tsx)의 `NAV`에 `{ href, label, icon }` 한 줄. 사이드바·하단 탭·탭 기본 이름이 모두 여기서 나온다. 하단 탭은 4칸이라 5번째 메뉴부터는 모바일 구조를 먼저 정한다.
 - **owner 전용 설정 메뉴**는 `OWNER_NAV`(지금은 `직원·키오스크`). 사이드바 아래 "설정" 묶음으로 owner에게만 보이고(`layout.tsx` `OwnerNav`), 하단 탭에는 넣지 않는다. 모바일은 대시보드 버튼(`lg:hidden`)으로 들어간다.
 - 페이지 안에서 셸(사이드바·탭 바)을 다시 그리거나 `position: fixed` 요소를 새로 만들지 않는다.
 - **위계(위에 오는 순서)**: 등록 팝업(`FormDialog`, 화면 전체를 덮는 모달) > 토스트 > 탭 줄·사이드바·경로 줄·모바일 상하단 바 > 본문. 모달은 `FormDialog` 하나만 쓰고 새로 만들지 않는다.
-- **셸 밖 화면**(로그인·온보딩)은 가운데 좁은 카드: `<main className="mx-auto mt-24 max-w-sm space-y-4 p-6">` + 제목 `text-xl font-bold` + `.card` 폼.
+- **셸 밖 화면**(로그인·가입·온보딩)은 가운데 좁은 카드: `<main className="mx-auto mt-24 max-w-sm space-y-4 p-6">` + 제목 `text-xl font-bold` + `.card` 폼.
 
 ## 2. 화면 구조
 
@@ -125,7 +125,7 @@
 | `.input` | 텍스트 `input`, `textarea` (높이 40px, `rounded-xl`). 선택·날짜는 아래 컴포넌트를 쓴다 |
 | `.label` | `<label className="label">라벨 <input …/></label>` 형태로 감싼다 |
 | `.card` | 내용 묶음 (흰 둥근 면, 테두리 없음). 표는 자체가 흰 면이라 카드로 감싸지 않는다 (6절) |
-| `.badge` + 톤 | 상태 표시. 회원 상태는 `STATUS_TONE` ([`members/status.ts`](../../app/(app)/members/status.ts)) |
+| `.badge` + 톤 | 상태 표시. 회원 상태는 `STATUS_TONE` ([`members/status.ts`](../../app/admin/members/status.ts)) |
 | `.data-table` / `.row-link` | 목록 표 (아래 6절) |
 | `.side-item` | 어두운 사이드바 안의 메뉴·버튼 (밝은 바탕에서는 쓰지 않는다) |
 
@@ -157,7 +157,7 @@
   - 패널 안 필드는 한 줄에 하나(세로로 쌓기). 짧은 숫자 두 개 정도만 `grid grid-cols-2`.
   - 네이티브 `<dialog>`(`showModal`)로 화면 가운데 열린다: 폭 448px(모바일은 좌우 16px 여백), `rounded-2xl` + 그림자, 화면 전체에 어두운 막(`backdrop:bg-neutral-900/40`). 내용이 길면 팝업 안에서 스크롤된다.
   - 취소·등록 버튼, Esc·배경 클릭 닫기, 포커스 가두기·닫은 뒤 버튼으로 복귀, 첫 입력 포커스, 성공 시 닫기, 실패 시 입력값 유지와 에러 표시는 컴포넌트가 처리한다.
-  - 다른 화면에서 바로 등록 팝업을 열려면 링크에 `?new`(= `openParam`)를 붙인다. 예: 대시보드 `/members?new`.
+  - 다른 화면에서 바로 등록 팝업을 열려면 링크에 `?new`(= `openParam`)를 붙인다. 예: 대시보드 `/admin/members?new`.
 - 기존 항목 수정은 상세 화면 안에서: 카드 안 `grid gap-3 sm:grid-cols-2` 폼, 자주 안 쓰는 수정은 `<details className="card">`로 접어 둔다.
 - 버튼은 `SubmitButton` ([`app/submit-button.tsx`](../../app/submit-button.tsx)): 전송 중 비활성, `confirm="…"`으로 확인 창.
 - 회원을 골라 행동하는 UI(출석, 예약, 앞으로 이용권 배정 등)는 드롭다운이 아니라 **`MemberSearch`** ([`app/member-search.tsx`](../../app/member-search.tsx)).
@@ -222,6 +222,10 @@
 
 - **카카오 로그인 버튼만 예외**: 카카오 디자인 가이드 색(바탕 `#FEE500`, 글자 `rgba(0,0,0,.85)`, 말풍선 심벌)을 `style`로 지정한다 (`app/m/login/page.tsx`). 다른 곳에서 hex 색을 쓰지 않는다.
 - 다른 회원의 이름·명단은 보이지 않는다. 회원에게는 숫자(남은 자리 등)만.
+
+## 15. 랜딩 (`/`)
+
+비로그인 공개 소개 화면 (`app/page.tsx`). 셸 없이 `max-w-5xl` 한 열: 상단 로고 + `관리자 로그인`(`.btn-quiet`), 제목 `text-3xl font-bold` + 설명 `text-sm`, 행동 버튼 `.btn`(체육관 시작하기) + `.btn-ghost`, 기능 `.card` 그리드(`sm:grid-cols-2`, 아이콘 칩 `bg-brand/10`). 새 클래스·색·글자 크기를 더하지 않는다.
 
 ## 체크리스트 (PR 전에)
 

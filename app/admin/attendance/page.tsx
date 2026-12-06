@@ -11,7 +11,7 @@ import { fmt, kstDay, todayStartISO } from "@/lib/time";
 import { passWarning } from "../members/status";
 import { cancelCheckIn, checkIn } from "./actions";
 
-async function Attendance({ searchParams }: PageProps<"/attendance">) {
+async function Attendance({ searchParams }: PageProps<"/admin/attendance">) {
   const { supabase, gymId } = await requireGym();
   const term = searchTerm((await searchParams).q);
   const [{ data: today }, { data: found }] = await Promise.all([
@@ -54,7 +54,7 @@ async function Attendance({ searchParams }: PageProps<"/attendance">) {
             return (
               <li key={a.id} className="flex items-center gap-3 py-1">
                 <span className="text-neutral-500 tabular-nums">{fmt(a.checked_in_at, { timeStyle: "short" })}</span>
-                {m && <Link href={`/members/${m.id}`} className="font-medium hover:underline">{m.name}</Link>}
+                {m && <Link href={`/admin/members/${m.id}`} className="font-medium hover:underline">{m.name}</Link>}
                 <form action={cancelCheckIn.bind(null, a.id)} className="ml-auto">
                   <SubmitButton className="btn-quiet hover:text-red-600" confirm="이 출석 기록을 취소할까요?">
                     취소
@@ -71,7 +71,7 @@ async function Attendance({ searchParams }: PageProps<"/attendance">) {
 }
 
 // URL 데이터(params/searchParams)를 Suspense 안에서 읽어야 즉시 내비게이션 셸을 링크끼리 공유한다
-export default function AttendancePage(props: PageProps<"/attendance">) {
+export default function AttendancePage(props: PageProps<"/admin/attendance">) {
   return (
     <Suspense fallback={<Loading />}>
       <Attendance {...props} />

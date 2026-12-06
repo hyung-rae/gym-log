@@ -6,7 +6,7 @@
 |---|---|
 | 이용권(회원권) | 진행 중 → [PRD: 회원 관리 개선](prd-members.md). 횟수권은 PRD 이후 |
 | 결제 기록 | 이용권 판매 내역 수기 기록 → 이후 PG 연동 |
-| ~~직원 초대~~ | ✅ 2026-12-06 초대 코드 방식, 키오스크 계정 발급과 함께 (`/staff`, [PRD: 회원용 화면](prd-member-app.md) M1) |
+| ~~직원 초대~~ | ✅ 2026-12-06 초대 코드 방식, 키오스크 계정 발급과 함께 (`/admin/staff`, [PRD: 회원용 화면](prd-member-app.md) M1) |
 | 지점 전환 | 여러 체육관 소속 시 선택 gym_id를 쿠키에 저장 (`lib/gym.ts` shortcut) |
 | ~~회원용 화면~~ | ✅ 2026-12-06 키오스크 출석, 카카오 로그인·연결, 시간표·예약·취소, 내 기록 → [PRD: 회원용 화면](prd-member-app.md). 마이그레이션 원격 적용 완료, 카카오 설정은 [배포](deployment.md) 6 |
 | DB 타입 생성 | `supabase gen types typescript` → `createServerClient<Database>` |

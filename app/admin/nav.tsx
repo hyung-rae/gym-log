@@ -5,14 +5,14 @@ import { usePathname } from "next/navigation";
 import { icon, paths } from "@/app/icons";
 
 export const NAV = [
-  { href: "/", label: "대시보드", icon: paths.home },
-  { href: "/members", label: "회원", icon: paths.members },
-  { href: "/attendance", label: "출석", icon: paths.attendance },
-  { href: "/classes", label: "수업", icon: paths.classes },
+  { href: "/admin", label: "대시보드", icon: paths.home },
+  { href: "/admin/members", label: "회원", icon: paths.members },
+  { href: "/admin/attendance", label: "출석", icon: paths.attendance },
+  { href: "/admin/classes", label: "수업", icon: paths.classes },
 ] as const;
 
 // owner만 보는 설정 메뉴 (사이드바 아래 "설정" 묶음). 모바일 하단 탭은 4칸이라 넣지 않고 대시보드 버튼으로 들어간다
-export const OWNER_NAV = [{ href: "/staff", label: "직원·키오스크", icon: paths.staff }] as const;
+export const OWNER_NAV = [{ href: "/admin/staff", label: "직원·키오스크", icon: paths.staff }] as const;
 
 // 탭 기본 이름·경로 줄은 설정 메뉴까지 본다
 export const ALL_NAV = [...NAV, ...OWNER_NAV];
@@ -20,7 +20,7 @@ export const ALL_NAV = [...NAV, ...OWNER_NAV];
 type Item = { href: string; label: string; icon: React.ReactNode };
 
 export const isActive = (current: string | null, href: string) =>
-  current === href || (href !== "/" && !!current?.startsWith(`${href}/`));
+  current === href || (href !== "/admin" && !!current?.startsWith(`${href}/`));
 
 type Variant = "side" | "tab";
 

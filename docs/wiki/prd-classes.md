@@ -3,7 +3,7 @@
 | 항목 | 내용 |
 |---|---|
 | 상태 | 초안, 열린 질문 결정 완료 (2026-12-06) |
-| 범위 | `app/(app)/classes`, 회원 상세의 수업 이력, 관련 DB(`classes`, `class_bookings`) |
+| 범위 | `app/admin/classes`, 회원 상세의 수업 이력, 관련 DB(`classes`, `class_bookings`) |
 | 관련 | [데이터 모델](data-model.md), [로드맵](roadmap.md) |
 
 ## 1. 배경

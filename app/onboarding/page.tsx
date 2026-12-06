@@ -16,7 +16,7 @@ async function leaveIfMember(supabase: Awaited<ReturnType<typeof createClient>>)
   if (auth?.claims && isAnonymousAccount(auth.claims)) redirect("/kiosk/setup");
   const { data, error } = await supabase.from("gym_staff").select("gym_id").limit(1);
   if (error) throw error;
-  if (data.length) redirect("/");
+  if (data.length) redirect("/admin");
 }
 
 async function Guard() {
@@ -30,7 +30,7 @@ async function createGym(fd: FormData) {
   await leaveIfMember(supabase);
   const { error } = await supabase.rpc("create_gym", { gym_name: text(fd, "name") ?? "" });
   failIf(error, "/onboarding");
-  redirect("/");
+  redirect("/admin");
 }
 
 // 직원·키오스크 초대 코드 (owner가 직원·키오스크 화면에서 발급). 역할에 따라 / 또는 /kiosk로 간다
@@ -42,7 +42,7 @@ async function redeemInvite(fd: FormData) {
   const { data, error } = await supabase.rpc("redeem_invite", { p_code: text(fd, "code") ?? "" });
   failIf(error, "/onboarding");
   if (data !== "staff" && data !== "kiosk") redirect(`/onboarding?error=${encodeURIComponent(String(data))}`);
-  redirect(data === "kiosk" ? "/kiosk" : "/");
+  redirect(data === "kiosk" ? "/kiosk" : "/admin");
 }
 
 export default function OnboardingPage({ searchParams }: PageProps<"/onboarding">) {

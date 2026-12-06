@@ -12,7 +12,7 @@ const ROLE = { owner: "대표", staff: "직원", kiosk: "키오스크" } as cons
 type Role = keyof typeof ROLE;
 
 // 직원·키오스크 계정 관리 (owner 전용). PRD: docs/wiki/prd-member-app.md M1
-async function Staff({ searchParams }: PageProps<"/staff">) {
+async function Staff({ searchParams }: PageProps<"/admin/staff">) {
   const { supabase, role } = await requireGym();
   if (role !== "owner")
     return (
@@ -97,7 +97,7 @@ async function Staff({ searchParams }: PageProps<"/staff">) {
   );
 }
 
-export default function StaffPage(props: PageProps<"/staff">) {
+export default function StaffPage(props: PageProps<"/admin/staff">) {
   return (
     <Suspense fallback={<Loading />}>
       <Staff {...props} />

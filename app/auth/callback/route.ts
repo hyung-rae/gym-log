@@ -22,6 +22,6 @@ export async function GET(request: NextRequest) {
   // 대표 가입 인증 → 가입 때 입력한 이름으로 체육관 생성 (create_gym이 카카오·익명 계정은 거부)
   if (!error && !member) await createPendingGym(supabase);
 
-  const to = member ? (error ? "/m/login?error=login_failed" : "/m") : error ? "/login?error=bad_link" : "/";
+  const to = member ? (error ? "/m/login?error=login_failed" : "/m") : error ? "/login?error=bad_link" : "/admin";
   return NextResponse.redirect(new URL(to, request.url));
 }

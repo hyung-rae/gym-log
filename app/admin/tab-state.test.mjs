@@ -5,35 +5,35 @@ import { closeTab, parseTabs, syncTab, EMPTY } from "./tab-state.ts";
 const s = (hrefs, active = "a") => ({ tabs: hrefs.map((href, i) => ({ id: "abc"[i], href })), active, titles: {} });
 
 test("탭이 없으면 현재 경로로 새 탭", () => {
-  const r = syncTab(EMPTY, "/members", "n");
-  assert.deepEqual(r.tabs, [{ id: "n", href: "/members" }]);
+  const r = syncTab(EMPTY, "/admin/members", "n");
+  assert.deepEqual(r.tabs, [{ id: "n", href: "/admin/members" }]);
   assert.equal(r.active, "n");
 });
 
 test("링크 이동은 현재 탭의 경로만 바꾼다", () => {
-  const r = syncTab(s(["/", "/classes"], "b"), "/classes/1", "n");
-  assert.deepEqual(r.tabs.map((t) => t.href), ["/", "/classes/1"]);
-  const same = s(["/"]);
-  assert.equal(syncTab(same, "/", "n"), same); // 변화 없으면 같은 객체 (불필요한 저장 방지)
+  const r = syncTab(s(["/admin", "/admin/classes"], "b"), "/admin/classes/1", "n");
+  assert.deepEqual(r.tabs.map((t) => t.href), ["/admin", "/admin/classes/1"]);
+  const same = s(["/admin"]);
+  assert.equal(syncTab(same, "/admin", "n"), same); // 변화 없으면 같은 객체 (불필요한 저장 방지)
 });
 
 test("현재 탭을 닫으면 오른쪽, 없으면 왼쪽 탭으로 이동", () => {
-  assert.deepEqual(closeTab(s(["/", "/members", "/classes"], "b"), "b", "n"), {
-    state: { ...s(["/", "/classes"], "c"), tabs: [{ id: "a", href: "/" }, { id: "c", href: "/classes" }] },
-    go: "/classes",
+  assert.deepEqual(closeTab(s(["/admin", "/admin/members", "/admin/classes"], "b"), "b", "n"), {
+    state: { ...s(["/admin", "/admin/classes"], "c"), tabs: [{ id: "a", href: "/admin" }, { id: "c", href: "/admin/classes" }] },
+    go: "/admin/classes",
   });
-  const r = closeTab(s(["/", "/members"], "b"), "b", "n");
-  assert.equal(r.go, "/");
+  const r = closeTab(s(["/admin", "/admin/members"], "b"), "b", "n");
+  assert.equal(r.go, "/admin");
   assert.equal(r.state.active, "a");
 });
 
 test("다른 탭을 닫으면 이동하지 않고, 마지막 탭을 닫으면 대시보드 새 탭", () => {
-  const r = closeTab(s(["/", "/members"], "a"), "b", "n");
+  const r = closeTab(s(["/admin", "/admin/members"], "a"), "b", "n");
   assert.equal(r.go, undefined);
   assert.equal(r.state.tabs.length, 1);
-  const last = closeTab(s(["/members"]), "a", "n");
-  assert.deepEqual(last.state.tabs, [{ id: "n", href: "/" }]);
-  assert.equal(last.go, "/");
+  const last = closeTab(s(["/admin/members"]), "a", "n");
+  assert.deepEqual(last.state.tabs, [{ id: "n", href: "/admin" }]);
+  assert.equal(last.go, "/admin");
 });
 
 test("저장값 검증: 내부 경로만 남긴다", () => {

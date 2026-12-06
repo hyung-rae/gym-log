@@ -17,7 +17,7 @@ import { ClassHistory } from "./class-history";
 import { MemberLink } from "./member-link";
 import { PassSection, type Hold } from "./pass-section";
 
-async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">) {
+async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/[id]">) {
   const { id } = await params;
   const { supabase, gymId } = await requireGym();
   const [{ data: m }, { data: visits, count: visitCount }, { data: passes, error: passError }, { count: bookingCount }] = await Promise.all([
@@ -164,7 +164,7 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
 }
 
 // URL 데이터(params/searchParams)를 Suspense 안에서 읽어야 즉시 내비게이션 셸을 링크끼리 공유한다
-export default function MemberPage(props: PageProps<"/members/[id]">) {
+export default function MemberPage(props: PageProps<"/admin/members/[id]">) {
   return (
     <Suspense fallback={<Loading />}>
       <MemberDetail {...props} />

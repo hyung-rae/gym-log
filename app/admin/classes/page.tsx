@@ -15,12 +15,12 @@ import { WeekView } from "./week-view";
 const PAGE = 50;
 
 const VIEWS = [
-  { key: "week", label: "주간", href: "/classes?view=week", description: "주간 시간표" },
-  { key: "upcoming", label: "예정", href: "/classes", description: "오늘 이후 예정된 수업" },
-  { key: "past", label: "지난 수업", href: "/classes?view=past", description: "지난 수업 (최근 순)" },
+  { key: "week", label: "주간", href: "/admin/classes?view=week", description: "주간 시간표" },
+  { key: "upcoming", label: "예정", href: "/admin/classes", description: "오늘 이후 예정된 수업" },
+  { key: "past", label: "지난 수업", href: "/admin/classes?view=past", description: "지난 수업 (최근 순)" },
 ] as const;
 
-async function ClassList({ searchParams }: PageProps<"/classes">) {
+async function ClassList({ searchParams }: PageProps<"/admin/classes">) {
   const sp = await searchParams;
   const view = VIEWS.find((v) => v.key === sp.view) ?? VIEWS[1];
   const n = Math.floor(Number(sp.page));
@@ -74,7 +74,7 @@ async function ListView({ supabase, gymId, past, page, nav }: { supabase: Supaba
   if (error) throw error;
   const classes = data.slice(0, PAGE);
   const hasNext = data.length > PAGE;
-  const href = (p: number) => `/classes?${past ? "view=past&" : ""}page=${p}`;
+  const href = (p: number) => `/admin/classes?${past ? "view=past&" : ""}page=${p}`;
 
   return (
     <>
@@ -95,7 +95,7 @@ async function ListView({ supabase, gymId, past, page, nav }: { supabase: Supaba
                     {c.canceled_at ? <CanceledBadge /> : full && <span className="badge bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">마감</span>}
                   </div>
                   <div className="min-w-0">
-                    <Link href={`/classes/${c.id}`} className={`row-link block truncate text-base ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>
+                    <Link href={`/admin/classes/${c.id}`} className={`row-link block truncate text-base ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>
                       {c.title}
                     </Link>
                     <div className="truncate text-xs text-neutral-500">{c.instructor || "강사 미정"}</div>
@@ -139,7 +139,7 @@ async function ListView({ supabase, gymId, past, page, nav }: { supabase: Supaba
                       <td className="whitespace-nowrap text-neutral-500 tabular-nums">{fmt(c.starts_at, { dateStyle: "short", timeStyle: "short" })}</td>
                       <td>
                         <span className="flex items-center gap-2">
-                          <Link href={`/classes/${c.id}`} className={`row-link min-w-0 truncate ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>
+                          <Link href={`/admin/classes/${c.id}`} className={`row-link min-w-0 truncate ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>
                             {c.title}
                           </Link>
                           {c.canceled_at && <CanceledBadge />}
@@ -179,7 +179,7 @@ async function ListView({ supabase, gymId, past, page, nav }: { supabase: Supaba
 }
 
 // URL 데이터(params/searchParams)를 Suspense 안에서 읽어야 즉시 내비게이션 셸을 링크끼리 공유한다
-export default function ClassesPage(props: PageProps<"/classes">) {
+export default function ClassesPage(props: PageProps<"/admin/classes">) {
   return (
     <Suspense fallback={<Loading />}>
       <ClassList {...props} />

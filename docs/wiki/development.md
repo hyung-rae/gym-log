@@ -22,7 +22,7 @@ npm run dev
 
 1. **마이그레이션** — 테이블, RLS, grant ([데이터 모델](data-model.md#마이그레이션-규칙)).
 2. **DB 테스트** — 다른 체육관에서 읽기·쓰기 불가 테스트 추가.
-3. **서버 액션** — `app/(app)/<기능>/actions.ts`:
+3. **서버 액션** — `app/admin/<기능>/actions.ts`:
    ```ts
    "use server";
    export async function createThing(fd: FormData) {
@@ -35,7 +35,7 @@ npm run dev
    ```
 4. **페이지** — 서버 컴포넌트에서 `requireGym()`으로 조회(목록 쿼리엔 `.eq("gym_id", gymId)`), `<form action={...}>`로 액션 연결, 버튼은 `<SubmitButton>`, `<ErrorNote searchParams={searchParams} />`로 에러 표시.
    화면은 [UI/UX 규칙](ui-guidelines.md)을 따른다 (`PageHeader`, 공통 클래스, 빈·에러 상태).
-5. `app/(app)/nav.tsx`의 `NAV`에 메뉴 추가 (아이콘 포함).
+5. `app/admin/nav.tsx`의 `NAV`에 메뉴 추가 (아이콘 포함).
 
 ## 코드 규칙
 
@@ -46,7 +46,7 @@ npm run dev
 - **서버 액션은 성공하면 `done(경로, 코드)`** 로 끝낸다 (이전 `?error=`가 남지 않고 성공 토스트가 뜬다). 문구는 `app/toaster.tsx`의 `NOTICES`에만 둔다 — `failIf`와 같은 이유.
 - **버튼은 `SubmitButton`.** 전송 중 비활성으로 중복 제출을 막는다. 되돌릴 수 없는 동작은 `confirm="..."` — 하이드레이션 전엔 비활성이라 확인 없이 실행되지 않는다.
 - **`.bind()` 인자는 클라이언트가 조작할 수 있다.** 리다이렉트 경로 같은 값은 bind하지 말고 서버에서 정한다.
-- **클라이언트 컴포넌트는 꼭 필요할 때만.** 지금은 `submit-button.tsx`, `(app)/error.tsx`뿐.
+- **클라이언트 컴포넌트는 꼭 필요할 때만.** 지금은 `submit-button.tsx`, `admin/error.tsx`뿐.
 - 의도적인 단순화에는 `// shortcut: <한계>, <언제 바꿀지>` 주석을 단다. `grep -rn "shortcut:"`으로 기술 부채 목록을 볼 수 있다.
 
 ## Next.js 16 주의점

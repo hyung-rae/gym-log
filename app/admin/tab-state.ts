@@ -28,6 +28,6 @@ export function closeTab(s: TabState, id: string, newId: string): { state: TabSt
   if (i < 0) return { state: s };
   const rest = s.tabs.filter((t) => t.id !== id);
   if (id !== s.active) return { state: { ...s, tabs: rest } };
-  const next = rest[i] ?? rest[i - 1] ?? { id: newId, href: "/" };
+  const next = rest[i] ?? rest[i - 1] ?? { id: newId, href: "/admin" };
   return { state: { ...s, tabs: rest.length ? rest : [next], active: next.id }, go: next.href };
 }

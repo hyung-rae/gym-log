@@ -30,7 +30,7 @@ type Sort = keyof typeof SORTS;
 const pick = <T extends string>(v: unknown, keys: Record<T, string>, fallback: T) =>
   typeof v === "string" && v in keys ? (v as T) : fallback;
 
-async function MemberList({ searchParams }: PageProps<"/members">) {
+async function MemberList({ searchParams }: PageProps<"/admin/members">) {
   const { supabase, gymId } = await requireGym();
   const sp = await searchParams;
   const term = searchTerm(sp.q);
@@ -66,7 +66,7 @@ async function MemberList({ searchParams }: PageProps<"/members">) {
     const so = next.sort ?? sort;
     if (f !== "all") p.set("filter", f);
     if (so !== "name") p.set("sort", so);
-    return p.size ? `/members?${p}` : "/members";
+    return p.size ? `/admin/members?${p}` : "/admin/members";
   };
 
   return (
@@ -128,7 +128,7 @@ async function MemberList({ searchParams }: PageProps<"/members">) {
                       {m.name[0]}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <Link href={`/members/${m.id}`} className="row-link block truncate">{m.name}</Link>
+                      <Link href={`/admin/members/${m.id}`} className="row-link block truncate">{m.name}</Link>
                       <div className="truncate text-xs text-neutral-500 tabular-nums">{fmtPhone(m.phone) || "전화번호 없음"}</div>
                     </div>
                     <span className={`badge ${STATUS_TONE[m.status as keyof typeof STATUS_TONE]}`}>{STATUS[m.status as keyof typeof STATUS]}</span>
@@ -160,7 +160,7 @@ async function MemberList({ searchParams }: PageProps<"/members">) {
                   return (
                     <tr key={m.id}>
                       <td>
-                        <Link href={`/members/${m.id}`} className="row-link">{m.name}</Link>
+                        <Link href={`/admin/members/${m.id}`} className="row-link">{m.name}</Link>
                       </td>
                       <td className="hidden whitespace-nowrap text-neutral-500 tabular-nums sm:table-cell">{fmtPhone(m.phone)}</td>
                       <td>
@@ -185,7 +185,7 @@ async function MemberList({ searchParams }: PageProps<"/members">) {
           {term || filter !== "all" ? (
             <>
               조건에 맞는 회원이 없습니다.{" "}
-              <Link href="/members" className="font-medium text-brand underline dark:text-brand-light">전체 보기</Link>
+              <Link href="/admin/members" className="font-medium text-brand underline dark:text-brand-light">전체 보기</Link>
             </>
           ) : (
             "아직 등록된 회원이 없습니다. 오른쪽 위 ‘회원 등록’으로 추가하세요."
@@ -200,7 +200,7 @@ async function MemberList({ searchParams }: PageProps<"/members">) {
 }
 
 // URL 데이터(params/searchParams)를 Suspense 안에서 읽어야 즉시 내비게이션 셸을 링크끼리 공유한다
-export default function MembersPage(props: PageProps<"/members">) {
+export default function MembersPage(props: PageProps<"/admin/members">) {
   return (
     <Suspense fallback={<Loading />}>
       <MemberList {...props} />

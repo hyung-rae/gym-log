@@ -1,8 +1,8 @@
 import type { Supabase } from "@/lib/supabase/server";
 import { passState, type Pass } from "@/lib/membership";
 import { fmt, kstDay } from "@/lib/time";
-import { PASS_TONE, fmtDay, passLabel } from "@/app/(app)/members/status";
-import { CanceledBadge } from "@/app/(app)/classes/class-fields";
+import { PASS_TONE, fmtDay, passLabel } from "@/app/admin/members/status";
+import { CanceledBadge } from "@/app/admin/classes/class-fields";
 
 type MemberRecord = {
   passes: (Pass & { name: string })[];

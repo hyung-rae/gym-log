@@ -25,8 +25,8 @@
    기본 템플릿(PKCE `code`)은 **가입한 브라우저에서만** 인증된다. PC에서 가입하고 휴대폰 메일로 열면 실패 화면이 뜬다.
    템플릿 Source 편집은 **custom SMTP를 설정해야** 열린다(Authentication > Emails > SMTP Settings). 기본 SMTP는 조직 팀원 주소로만, 시간당 몇 통만 보내므로 실사용 전에는 어차피 필요하다.
    현재 설정: Gmail SMTP (`smtp.gmail.com:587`, 앱 비밀번호, 하루 약 500통). 도메인이 생기면 Resend 등으로 옮긴다.
-5. **익명 로그인 켜기 (키오스크 기기 연결)** — Authentication > Sign In / Providers > **Allow anonymous sign-ins ON**. 입구 태블릿은 `/kiosk`를 열고 `/staff`에서 만든 키오스크 코드만 입력한다(가입 없음). 꺼져 있으면 연결 화면에 `KSK05` 안내가 뜬다. 로컬 `supabase/config.jsonc`도 켜 두었다. 익명 계정은 키오스크 외에는 쓸 수 없게 DB가 막는다.
-5-1. (선택) 이메일 가입을 막으려면 Authentication > Sign In / Providers > Email에서 가입을 끈다. 이때 **카카오 가입은 켜 둔다**(회원 로그인). 직원 계정은 대시보드에서 만들고 `/staff` 초대 코드로 합류.
+5. **익명 로그인 켜기 (키오스크 기기 연결)** — Authentication > Sign In / Providers > **Allow anonymous sign-ins ON**. 입구 태블릿은 `/kiosk`를 열고 `/admin/staff`에서 만든 키오스크 코드만 입력한다(가입 없음). 꺼져 있으면 연결 화면에 `KSK05` 안내가 뜬다. 로컬 `supabase/config.jsonc`도 켜 두었다. 익명 계정은 키오스크 외에는 쓸 수 없게 DB가 막는다.
+5-1. (선택) 이메일 가입을 막으려면 Authentication > Sign In / Providers > Email에서 가입을 끈다. 이때 **카카오 가입은 켜 둔다**(회원 로그인). 직원 계정은 대시보드에서 만들고 `/admin/staff` 초대 코드로 합류.
 6. **카카오 로그인 (회원 화면 `/m`)** — 메뉴 이름은 2026-12 Kakao·Supabase 문서 기준
    - **Kakao Developers** (developers.kakao.com)
      1. 앱 생성. [앱] > [일반] > [앱 기본 정보]의 "앱 대표 도메인"에 서비스 주소.

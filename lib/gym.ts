@@ -75,7 +75,7 @@ export async function requireMember() {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth?.claims) redirect("/m/login");
-  if (!isMemberAccount(auth.claims)) redirect("/");
+  if (!isMemberAccount(auth.claims)) redirect("/admin");
   const { data, error } = await supabase.rpc("my_member_links");
   if (error) throw error;
   return {

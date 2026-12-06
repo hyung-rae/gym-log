@@ -5,7 +5,7 @@ import { StatusPanel } from "@/app/status-panel";
 export default function NotFound() {
   return (
     <StatusPanel title="찾을 수 없습니다" description="삭제되었거나 접근할 수 없는 항목입니다.">
-      <Link href="/" className="btn-ghost">대시보드로</Link>
+      <Link href="/admin" className="btn-ghost">대시보드로</Link>
     </StatusPanel>
   );
 }

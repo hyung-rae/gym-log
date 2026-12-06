@@ -10,11 +10,11 @@ import { fmtPhone, memberFilter, searchTerm } from "@/lib/form";
 import { requireGym } from "@/lib/gym";
 import { fmt, kstDay } from "@/lib/time";
 import { CopyButton } from "@/app/copy-button";
-import { passWarning, STATUS, STATUS_TONE } from "@/app/(app)/members/status";
+import { passWarning, STATUS, STATUS_TONE } from "@/app/admin/members/status";
 import { addBooking, deleteClass, removeBooking, setAllAttended, setAttended, setCanceled, setSeriesCanceled, updateClass } from "../actions";
 import { CanceledBadge, ClassFields } from "../class-fields";
 
-async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">) {
+async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[id]">) {
   const { id } = await params;
   const term = searchTerm((await searchParams).q);
   const { supabase, gymId } = await requireGym();
@@ -174,7 +174,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">)
       <ul className="card divide-y divide-neutral-200 p-0 text-sm dark:divide-neutral-800">
         {bookings.map((b) => (
           <li key={b.member_id} className="flex items-center gap-3 px-4 py-1.5">
-            <Link href={`/members/${b.member_id}`} className="min-w-0 truncate font-medium hover:underline">{b.members.name}</Link>
+            <Link href={`/admin/members/${b.member_id}`} className="min-w-0 truncate font-medium hover:underline">{b.members.name}</Link>
             {/* 정지·만료 회원의 예약은 남기고 표시만 (PRD §8 결정 3). 참석 체크 시 출석은 기록되지 않는다 */}
             {b.members.status !== "active" && (
               <span className={`badge shrink-0 ${STATUS_TONE[b.members.status]}`} title="참석 체크해도 출석은 기록되지 않습니다">
@@ -211,7 +211,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">)
 }
 
 // URL 데이터(params/searchParams)를 Suspense 안에서 읽어야 즉시 내비게이션 셸을 링크끼리 공유한다
-export default function ClassPage(props: PageProps<"/classes/[id]">) {
+export default function ClassPage(props: PageProps<"/admin/classes/[id]">) {
   return (
     <Suspense fallback={<Loading />}>
       <ClassDetail {...props} />

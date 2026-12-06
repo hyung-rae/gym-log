@@ -1,4 +1,4 @@
-import { TabTitle } from "@/app/(app)/tabs";
+import { TabTitle } from "@/app/admin/tabs";
 
 // 모든 화면 공통 제목 영역 (노션 페이지 머리): 아이콘(선택) → 큰 제목(+설명) 왼쪽, 주요 행동 오른쪽. 화면 탭 제목도 여기서 정한다.
 export function PageHeader({

@@ -10,7 +10,7 @@ import { EMPTY, closeTab, parseTabs, syncTab, type Tab, type TabState } from "./
 // 노션식 화면 탭. 탭 = 경로 하나. 사이드바·본문 링크는 현재 탭 안에서 이동하고, 탭 전환은 router.push.
 // 탭 목록은 이 브라우저의 localStorage에 기억한다.
 // shortcut: 경로만 기억해 ?q= 검색어는 탭 전환 시 사라진다. 필요해지면 useSearchParams까지 저장.
-const KEY = "gym-log:tabs";
+const KEY = "gym-log:admin-tabs"; // /admin 이동 전 탭(/, /members…)은 버린다
 let state: TabState | null = null;
 const listeners = new Set<() => void>();
 
@@ -70,7 +70,7 @@ export function TabBar() {
   };
   const add = () => {
     const s = load();
-    const t = { id: newId(), href: "/" };
+    const t = { id: newId(), href: "/admin" };
     save({ ...s, tabs: [...s.tabs, t] });
     open(t);
   };

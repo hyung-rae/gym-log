@@ -49,7 +49,7 @@ const logoutIcon = (
 );
 
 // 데스크톱(lg+): 왼쪽 사이드바(전체 높이) + 오른쪽(화면 탭 줄 → 경로 줄 → 본문). 모바일: 상단 바 + 하단 탭.
-export default function AppLayout({ children }: LayoutProps<"/">) {
+export default function AppLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div className="lg:flex lg:h-dvh lg:flex-col">
       <div className="lg:flex lg:min-h-0 lg:flex-1">

@@ -16,7 +16,7 @@ export async function signIn(fd: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(credentials(fd));
   failIf(error, "/login");
-  redirect("/");
+  redirect("/admin");
 }
 
 // 대표 가입 = 계정 + 체육관 한 번에. 직원 가입(staff=1)은 체육관 없이 → /onboarding에서 초대 코드 (이미 소속이 있으면 INV02)
@@ -38,7 +38,7 @@ export async function signUp(fd: FormData) {
   failIf(error, back);
   if (!data.session) redirect("/signup?sent");
   await createPendingGym(supabase);
-  redirect("/");
+  redirect("/admin");
 }
 
 export async function signOut() {

@@ -27,10 +27,10 @@ export default async function Dashboard() {
   ]);
 
   const stats = [
-    { label: "이용 중 회원", value: members.count ?? 0, unit: "명", href: "/members?filter=using", icon: paths.members },
-    { label: `${SOON_DAYS}일 내 만료`, value: expiring.count ?? 0, unit: "명", href: "/members?filter=soon", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
-    { label: "오늘 출석", value: checkins.count ?? 0, unit: "회", href: "/attendance", icon: paths.attendance },
-    { label: "오늘 수업", value: classes.data?.length ?? 0, unit: "개", href: "/classes", icon: paths.classes },
+    { label: "이용 중 회원", value: members.count ?? 0, unit: "명", href: "/admin/members?filter=using", icon: paths.members },
+    { label: `${SOON_DAYS}일 내 만료`, value: expiring.count ?? 0, unit: "명", href: "/admin/members?filter=soon", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
+    { label: "오늘 출석", value: checkins.count ?? 0, unit: "회", href: "/admin/attendance", icon: paths.attendance },
+    { label: "오늘 수업", value: classes.data?.length ?? 0, unit: "개", href: "/admin/classes", icon: paths.classes },
   ];
 
   return (
@@ -46,9 +46,9 @@ export default async function Dashboard() {
         }
       >
         {/* 데스크톱은 사이드바 "설정" 메뉴로 들어간다. 모바일 하단 탭은 4칸이라 여기 버튼으로 */}
-        {role === "owner" && <Link href="/staff" className="btn-ghost lg:hidden">직원·키오스크</Link>}
-        <Link href="/members?new" className="btn-ghost">회원 등록</Link>
-        <Link href="/attendance" className="btn">출석 체크</Link>
+        {role === "owner" && <Link href="/admin/staff" className="btn-ghost lg:hidden">직원·키오스크</Link>}
+        <Link href="/admin/members?new" className="btn-ghost">회원 등록</Link>
+        <Link href="/admin/attendance" className="btn">출석 체크</Link>
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
@@ -80,7 +80,7 @@ export default async function Dashboard() {
               return (
                 <li key={c.id}>
                   <Link
-                    href={`/classes/${c.id}`}
+                    href={`/admin/classes/${c.id}`}
                     className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2 hover:bg-neutral-50 dark:hover:bg-neutral-800/50"
                   >
                     <time className="w-14 shrink-0 font-semibold tabular-nums">
@@ -113,7 +113,7 @@ export default async function Dashboard() {
         ) : (
           <p className="py-4 text-sm text-neutral-500">
             오늘 예정된 수업이 없습니다.{" "}
-            <Link href="/classes" className="font-medium text-brand underline dark:text-brand-light">수업 추가하기</Link>
+            <Link href="/admin/classes" className="font-medium text-brand underline dark:text-brand-light">수업 추가하기</Link>
           </p>
         )}
       </section>

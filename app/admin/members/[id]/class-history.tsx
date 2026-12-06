@@ -49,7 +49,7 @@ export async function ClassHistory({ supabase, gymId, memberId }: { supabase: Su
             {upcoming.data!.map((c) => (
               <li key={c.id} className="flex items-center gap-2 py-1">
                 <span className="w-32 shrink-0 whitespace-nowrap text-neutral-500 tabular-nums">{when(c.starts_at)}</span>
-                <Link href={`/classes/${c.id}`} className={`min-w-0 truncate font-medium hover:underline ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>
+                <Link href={`/admin/classes/${c.id}`} className={`min-w-0 truncate font-medium hover:underline ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>
                   {c.title}
                 </Link>
                 {c.canceled_at && <CanceledBadge />}
@@ -69,7 +69,7 @@ export async function ClassHistory({ supabase, gymId, memberId }: { supabase: Su
         ) : (
           <p className="text-sm text-neutral-500">
             예정된 예약이 없습니다.{" "}
-            <Link href="/classes" className="underline">
+            <Link href="/admin/classes" className="underline">
               수업 화면
             </Link>
             에서 예약할 수 있습니다.
@@ -85,7 +85,7 @@ export async function ClassHistory({ supabase, gymId, memberId }: { supabase: Su
             {recent.data!.map((c) => (
               <li key={c.id} className="flex items-center gap-2 py-1">
                 <span className="w-32 shrink-0 whitespace-nowrap text-neutral-500 tabular-nums">{when(c.starts_at)}</span>
-                <Link href={`/classes/${c.id}`} className={`min-w-0 truncate hover:underline ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>
+                <Link href={`/admin/classes/${c.id}`} className={`min-w-0 truncate hover:underline ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>
                   {c.title}
                 </Link>
                 <span className="ml-auto shrink-0 text-xs">

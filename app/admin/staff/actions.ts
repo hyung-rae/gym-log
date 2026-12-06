@@ -7,20 +7,20 @@ import { done, failIf } from "@/lib/form";
 export async function createInvite(role: "staff" | "kiosk") {
   const { supabase } = await requireGym();
   const { error } = await supabase.rpc("create_invite", { p_role: role });
-  failIf(error, "/staff");
-  done("/staff", "invite_created");
+  failIf(error, "/admin/staff");
+  done("/admin/staff", "invite_created");
 }
 
 export async function deleteInvite(code: string) {
   const { supabase } = await requireGym();
   const { error } = await supabase.from("gym_invites").delete().eq("code", code);
-  failIf(error, "/staff");
-  done("/staff", "invite_deleted");
+  failIf(error, "/admin/staff");
+  done("/admin/staff", "invite_deleted");
 }
 
 export async function removeStaff(userId: string) {
   const { supabase } = await requireGym();
   const { error } = await supabase.rpc("remove_gym_staff", { p_user_id: userId });
-  failIf(error, "/staff");
-  done("/staff", "staff_removed");
+  failIf(error, "/admin/staff");
+  done("/admin/staff", "staff_removed");
 }

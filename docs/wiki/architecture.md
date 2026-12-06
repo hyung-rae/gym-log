@@ -32,9 +32,10 @@ Postgres RLS ─────── 실제 권한 검사: gym_id ∈ 내 gym_staf
 
 | 단계 | 위치 |
 |---|---|
-| 가입·로그인·로그아웃 | `app/login/actions.ts` (서버 액션) |
+| 가입·로그인·로그아웃 | `app/login/actions.ts` (서버 액션). 로그인 `/login`, 가입 `/signup` |
 | 이메일 인증 링크 처리 | `app/auth/callback/route.ts` (`token_hash` 또는 `code` → 세션) |
-| 체육관 생성 | `app/onboarding/page.tsx` → RPC `create_gym` (생성자 = owner) |
+| 체육관 생성 | 대표 가입(`/signup`)에서 이름을 받아 `user_metadata.gym_name`에 두고, 세션이 생기는 순간(인증 꺼짐: 가입 직후 / 켜짐: 인증 링크 콜백) `createPendingGym()` → RPC `create_gym` (생성자 = owner). 이미 소속이 있으면 건너뛴다 |
+| 직원 가입·합류 | `/signup?staff`(체육관 없이 가입) → `/onboarding`에서 초대 코드. 체육관 생성 실패 시 대비로 `/onboarding`에서 직접 만들 수도 있다 |
 | 세션 갱신 | `proxy.ts` (`getClaims()`), 서버 컴포넌트에서는 쿠키 쓰기 불가 |
 
 직원만 로그인한다. 회원(`members`)은 로그인 계정이 아니라 데이터다.
@@ -64,7 +65,8 @@ app/
   error-note.tsx             ?error= 코드 → 한국어 문구 (문구는 여기서만 정의)
   submit-button.tsx          제출 버튼: 전송 중 비활성, confirm 지원 (유일한 클라이언트 컴포넌트)
   login/, auth/, onboarding/ 인증·체육관 생성
-  (app)/                     로그인 후 화면 (상단 내비 레이아웃)
+  page.tsx                   랜딩 / (공개)
+  admin/                     관리 화면 /admin (로그인 후, 사이드바·탭 레이아웃)
     error.tsx                예상 못 한 에러 화면
     page.tsx                 대시보드
     members/                 회원 목록·상세 + actions.ts

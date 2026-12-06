@@ -25,7 +25,7 @@ gyms ─┬─< gym_staff >── auth.users
 | `classes` | 수업 일정 | `starts_at` 필수, `duration_min > 0`, `capacity > 0` 또는 null(무제한), `canceled_at` null = 정상 / 값 = 휴강, `series_id` 같은 값 = 같은 반복 수업(부모 테이블 없음) |
 | `class_bookings` | 수업 예약·참석 | PK `(class_id, member_id)`, `attended` boolean, 두 복합 FK cascade |
 
-상태 표시 이름은 `app/(app)/members/status.ts` (활성/정지/탈퇴).
+상태 표시 이름은 `app/admin/members/status.ts` (활성/정지/탈퇴).
 
 ## 규칙
 

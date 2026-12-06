@@ -20,13 +20,13 @@ export async function WeekView({ supabase, gymId, week }: { supabase: Supabase; 
   if (error) throw error;
 
   const byDay = Map.groupBy(classes, (c) => kstDay(c.starts_at));
-  const weekHref = (day: string) => `/classes?view=week&week=${day}`;
+  const weekHref = (day: string) => `/admin/classes?view=week&week=${day}`;
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-1.5">
         <Link href={weekHref(addDays(monday, -7))} className="btn-ghost">이전 주</Link>
-        <Link href="/classes?view=week" className="btn-quiet">이번 주</Link>
+        <Link href="/admin/classes?view=week" className="btn-quiet">이번 주</Link>
         <Link href={weekHref(addDays(monday, 7))} className="btn-ghost">다음 주</Link>
         <span className="ml-auto text-xs text-neutral-500 tabular-nums">
           {fmt(dayStartISO(monday), { month: "long", day: "numeric" })} ~ {fmt(dayStartISO(days[6]), { month: "long", day: "numeric" })}
@@ -55,7 +55,7 @@ export async function WeekView({ supabase, gymId, week }: { supabase: Supabase; 
                     return (
                       <li key={c.id}>
                         <Link
-                          href={`/classes/${c.id}`}
+                          href={`/admin/classes/${c.id}`}
                           className="block rounded-md px-1.5 py-1 hover:bg-neutral-50 pointer-coarse:min-h-11 dark:hover:bg-neutral-800/50"
                         >
                           <span className="flex items-center gap-1 text-xs text-neutral-500 tabular-nums">

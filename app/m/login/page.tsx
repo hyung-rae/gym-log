@@ -10,7 +10,7 @@ import { MemberHeader } from "../header";
 // 카카오 로그인 버튼은 카카오 디자인 가이드 색(노랑 바탕·검정 심벌)을 따른다: 브랜드 규칙상 예외 (ui-guidelines 14절)
 const KAKAO = { background: "#FEE500", color: "rgba(0,0,0,0.85)" };
 
-// 이미 로그인했으면 바로 회원 홈으로 (홈 화면 바로가기를 이 주소로 저장한 경우). 직원 계정은 /m에서 다시 /로 간다
+// 이미 로그인했으면 바로 회원 홈으로 (홈 화면 바로가기를 이 주소로 저장한 경우). 직원 계정은 /m에서 다시 /admin으로 간다
 async function SignedInRedirect() {
   const { data } = await (await createClient()).auth.getClaims();
   if (data?.claims) redirect("/m");
