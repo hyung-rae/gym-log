@@ -133,13 +133,14 @@
 
 ## 6. 목록·표
 
-- **화면의 주 목록(회원, 수업 예정·지난)은 카드 그리드(기본) ↔ 표 전환** — `ViewSwitch` ([`app/view-switch.tsx`](../../app/view-switch.tsx)):
+- **화면의 주 목록(회원, 수업 예정·지난, 직원·키오스크)은 카드 그리드(기본) ↔ 표 전환** — `ViewSwitch` ([`app/view-switch.tsx`](../../app/view-switch.tsx)):
   ```tsx
   <ViewSwitch id="members" toolbar={/* 필터 탭 등, 왼쪽 */} cards={<ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">…</ul>} table={<div className="overflow-x-auto"><table className="data-table">…</table></div>} />
   ```
-  - 전환 버튼은 toolbar 줄 오른쪽. 고른 보기는 `id`별로 이 브라우저에 기억한다(localStorage).
+  - 전환 버튼은 toolbar 줄 오른쪽. 고른 보기는 `id`별로 이 브라우저에 기억한다(localStorage). 한 화면에 목록이 여럿이면 같은 `id`를 주어 함께 바뀌게 한다 (직원·키오스크: 각 목록 제목을 toolbar로, `id="staff"`).
+  - 행마다 수정·삭제가 있는 목록(직원·키오스크)은 같은 액션 컴포넌트를 카드 아래(`mt-auto`)와 표 마지막 열(`<div className="min-w-60">`)에 둔다: 왼쪽 `<details>` 수정, 오른쪽 해제·삭제. 이 목록은 상세 화면이 없어 `.row-link`·hover 그림자를 쓰지 않는다.
   - 카드: `<li className="card relative flex flex-col gap-3 transition-shadow hover:shadow-card">` + 제목 링크에 `.row-link`(카드 전체 클릭). 표와 같은 정보를 보이고, 빈 목록·“N개까지만” 안내는 `ViewSwitch` 밖에 한 번만 둔다.
-- **표는 `<table className="data-table">`** — 흰 둥근 면 위에 가로선만 있다. `<div className="overflow-x-auto">`로만 감싸고 `.card`로 감싸지 않는다. 카드 안에 들어가는 짧은 목록(예약자, 오늘 출석, 직원)은 전환 없이 `ul.divide-y`.
+- **표는 `<table className="data-table">`** — 흰 둥근 면 위에 가로선만 있다. `<div className="overflow-x-auto">`로만 감싸고 `.card`로 감싸지 않는다. 카드 안에 들어가는 짧은 목록(예약자, 오늘 출석)은 전환 없이 `ul.divide-y`.
 - 상세로 가는 목록은 첫 열 링크에 `.row-link` → 행 전체가 클릭된다. 행 안에 다른 버튼이 있으면 `row-link`를 쓰지 않는다(버튼이 가려짐).
 - 모바일에서 덜 중요한 열은 `hidden sm:table-cell`로 숨긴다. 이름·핵심 상태는 항상 보인다.
 - 긴 텍스트 열은 `min-w-0 truncate`, 숫자·날짜·전화번호 열은 `whitespace-nowrap`.

@@ -4,6 +4,7 @@ import { ErrorNote } from "@/app/error-note";
 import { PageHeader } from "@/app/page-header";
 import { SubmitButton } from "@/app/submit-button";
 import { FormDialog } from "@/app/form-dialog";
+import { ViewSwitch } from "@/app/view-switch";
 import { requireGym, staffId } from "@/lib/gym";
 import { fmt } from "@/lib/time";
 import { addStaff, approveKiosk, deleteStaff, removeStaff, renameStaff, resetStaffPassword } from "./actions";
@@ -63,107 +64,221 @@ async function Staff({ searchParams }: PageProps<"/admin/staff">) {
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
 
-      <section className="card space-y-2">
-        <h2 className="font-semibold">키오스크 기기 {kiosks.length}대</h2>
+      <section className="space-y-3">
         {kiosks.length ? (
-          <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
-            {kiosks.map((k) => {
-              const label = k.name ?? "이름 없는 기기"; // 이름을 받기 전(예전 초대 코드)에 연결된 기기
-              return (
-                <li key={k.user_id} className="space-y-1 py-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 truncate font-medium">{label}</span>
-                    <span className="text-xs text-neutral-500">
-                      {fmt(k.created_at, { dateStyle: "short" })} 연결 ·{" "}
-                      {k.last_seen_at ? `마지막 출석 ${fmt(k.last_seen_at, { dateStyle: "short", timeStyle: "short" })}` : "출석 기록 없음"}
-                    </span>
-                    <form action={removeStaff.bind(null, k.user_id)} className="ml-auto">
-                      <SubmitButton
-                        className="btn-quiet hover:text-red-600"
-                        confirm={`‘${label}’ 기기를 해제할까요? 이 태블릿은 더 이상 출석을 받을 수 없고, 다시 쓰려면 새로 연결해야 합니다.`}
-                      >
-                        해제
-                      </SubmitButton>
-                    </form>
-                  </div>
-                  <details>
-                    <summary className="btn-quiet w-fit cursor-pointer">이름 변경</summary>
-                    <form action={renameStaff.bind(null, k.user_id)} className="mt-2 flex gap-2">
-                      <input className="input" name="name" defaultValue={k.name ?? ""} required maxLength={40} autoComplete="off" aria-label="기기 이름" />
-                      <SubmitButton className="btn shrink-0">저장</SubmitButton>
-                    </form>
-                  </details>
-                </li>
-              );
-            })}
-          </ul>
+          <ViewSwitch
+            id="staff" // 두 목록이 같은 보기를 쓴다 (한쪽을 바꾸면 함께 바뀐다)
+            toolbar={<h2 className="font-semibold">키오스크 기기 {kiosks.length}대</h2>}
+            cards={
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {kiosks.map((k) => (
+                  <li key={k.user_id} className="card flex flex-col gap-3">
+                    <div className="flex items-start gap-3">
+                      <Avatar label={kioskLabel(k)} />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-medium">{kioskLabel(k)}</div>
+                        <div className="truncate text-xs text-neutral-500 tabular-nums">{fmt(k.created_at, { dateStyle: "medium" })} 연결</div>
+                      </div>
+                    </div>
+                    <div className="text-xs text-neutral-500 tabular-nums">{lastSeen(k)}</div>
+                    <KioskActions k={k} />
+                  </li>
+                ))}
+              </ul>
+            }
+            table={
+              <div className="overflow-x-auto">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>기기 이름</th>
+                      <th className="hidden sm:table-cell">연결일</th>
+                      <th>마지막 출석</th>
+                      <th><span className="sr-only">관리</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {kiosks.map((k) => (
+                      <tr key={k.user_id}>
+                        <td className="whitespace-nowrap font-medium">{kioskLabel(k)}</td>
+                        <td className="hidden whitespace-nowrap text-neutral-500 tabular-nums sm:table-cell">{fmt(k.created_at, { dateStyle: "medium" })}</td>
+                        <td className="whitespace-nowrap text-neutral-500 tabular-nums">
+                          {k.last_seen_at ? fmt(k.last_seen_at, { dateStyle: "short", timeStyle: "short" }) : "기록 없음"}
+                        </td>
+                        <td className="w-0 align-top">
+                          <div className="min-w-60">
+                            <KioskActions k={k} />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            }
+          />
         ) : (
-          <p className="text-sm text-neutral-500">
-            연결된 기기가 없습니다. 입구 태블릿에서 <span className="font-mono">/kiosk</span>를 열고, 화면의 코드를 ‘기기 연결’에 입력해 주세요.
-          </p>
+          <>
+            <h2 className="font-semibold">키오스크 기기 0대</h2>
+            <p className="card text-sm text-neutral-500">
+              연결된 기기가 없습니다. 입구 태블릿에서 <span className="font-mono">/kiosk</span>를 열고, 화면의 코드를 ‘기기 연결’에 입력해 주세요.
+            </p>
+          </>
         )}
       </section>
 
-      <section className="card space-y-2">
-        <h2 className="font-semibold">직원 {staff.length}명</h2>
+      <section className="space-y-3">
         {staff.length ? (
-          <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
-            {staff.map((p) => {
-              const id = staffId(p.email);
-              const label = p.name ?? id ?? p.email ?? "직원";
-              return (
-                <li key={p.user_id} className="space-y-1 py-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 truncate font-medium">{label}</span>
-                    <span className="text-xs text-neutral-500">
-                      {id ? <>아이디 <span className="font-mono">{id}</span></> : p.email} · {fmt(p.created_at, { dateStyle: "short" })} 추가
-                    </span>
-                    {id && !p.password_changed_at && (
-                      <span className="badge bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">초기 비밀번호</span>
-                    )}
-                    {id ? (
-                      <form action={deleteStaff.bind(null, p.user_id)} className="ml-auto">
-                        <SubmitButton
-                          className="btn-quiet hover:text-red-600"
-                          confirm={`‘${label}’ 직원 계정을 삭제할까요? 아이디 ${id}로 더 이상 로그인할 수 없습니다.`}
-                        >
-                          삭제
-                        </SubmitButton>
-                      </form>
-                    ) : (
-                      // 이메일로 합류한 예전 직원: 본인 계정이므로 지우지 않고 체육관 소속만 해제한다
-                      <form action={removeStaff.bind(null, p.user_id)} className="ml-auto">
-                        <SubmitButton className="btn-quiet hover:text-red-600" confirm={`‘${label}’을 이 체육관에서 해제할까요? 더 이상 체육관 데이터를 볼 수 없습니다.`}>
-                          해제
-                        </SubmitButton>
-                      </form>
-                    )}
-                  </div>
-                  {id && (
-                    <details>
-                      <summary className="btn-quiet w-fit cursor-pointer">수정</summary>
-                      <div className="mt-2 space-y-2">
-                        <form action={renameStaff.bind(null, p.user_id)} className="flex gap-2">
-                          <input className="input" name="name" defaultValue={p.name ?? ""} required maxLength={40} autoComplete="off" aria-label="직원 이름" />
-                          <SubmitButton className="btn shrink-0">이름 저장</SubmitButton>
-                        </form>
-                        <form action={resetStaffPassword.bind(null, p.user_id)} className="flex gap-2">
-                          <input className="input" name="password" type="password" required minLength={6} autoComplete="new-password" placeholder="새 비밀번호 (6자 이상)" aria-label="새 비밀번호" />
-                          <SubmitButton className="btn-ghost shrink-0" confirm={`‘${label}’의 비밀번호를 재설정할까요? 지금 비밀번호로는 로그인할 수 없게 됩니다.`}>
-                            비밀번호 재설정
-                          </SubmitButton>
-                        </form>
+          <ViewSwitch
+            id="staff"
+            toolbar={<h2 className="font-semibold">직원 {staff.length}명</h2>}
+            cards={
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {staff.map((p) => (
+                  <li key={p.user_id} className="card flex flex-col gap-3">
+                    <div className="flex items-start gap-3">
+                      <Avatar label={staffLabel(p)} />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-medium">{staffLabel(p)}</div>
+                        <div className="truncate text-xs text-neutral-500">{loginOf(p)}</div>
                       </div>
-                    </details>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                      <PasswordBadge p={p} />
+                    </div>
+                    <div className="text-xs text-neutral-500 tabular-nums">{fmt(p.created_at, { dateStyle: "medium" })} 추가</div>
+                    <StaffActions p={p} />
+                  </li>
+                ))}
+              </ul>
+            }
+            table={
+              <div className="overflow-x-auto">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>이름</th>
+                      <th>아이디</th>
+                      <th className="hidden sm:table-cell">비밀번호</th>
+                      <th className="hidden sm:table-cell">추가일</th>
+                      <th><span className="sr-only">관리</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {staff.map((p) => (
+                      <tr key={p.user_id}>
+                        <td className="whitespace-nowrap font-medium">{staffLabel(p)}</td>
+                        <td className="whitespace-nowrap text-neutral-500">{loginOf(p)}</td>
+                        <td className="hidden sm:table-cell">
+                          <PasswordBadge p={p} />
+                        </td>
+                        <td className="hidden whitespace-nowrap text-neutral-500 tabular-nums sm:table-cell">{fmt(p.created_at, { dateStyle: "medium" })}</td>
+                        <td className="w-0 align-top">
+                          <div className="min-w-60">
+                            <StaffActions p={p} />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            }
+          />
         ) : (
-          <p className="text-sm text-neutral-500">직원이 없습니다. ‘직원 추가’로 아이디와 초기 비밀번호를 만들어 직원에게 알려 주세요.</p>
+          <>
+            <h2 className="font-semibold">직원 0명</h2>
+            <p className="card text-sm text-neutral-500">직원이 없습니다. ‘직원 추가’로 아이디와 초기 비밀번호를 만들어 직원에게 알려 주세요.</p>
+          </>
         )}
       </section>
+    </div>
+  );
+}
+
+const kioskLabel = (k: Row) => k.name ?? "이름 없는 기기"; // 이름을 받기 전(예전 초대 코드)에 연결된 기기
+const staffLabel = (p: Row) => p.name ?? staffId(p.email) ?? p.email ?? "직원";
+const lastSeen = (k: Row) => (k.last_seen_at ? `마지막 출석 ${fmt(k.last_seen_at, { dateStyle: "short", timeStyle: "short" })}` : "출석 기록 없음");
+
+// 대표가 만든 계정은 아이디, 이메일로 합류한 예전 직원은 이메일
+function loginOf(p: Row) {
+  const id = staffId(p.email);
+  return id ? <span className="font-mono">{id}</span> : p.email;
+}
+
+function Avatar({ label }: { label: string }) {
+  return (
+    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-brand/10 text-sm font-bold text-brand dark:bg-brand/20 dark:text-brand-light">
+      {label[0]}
+    </span>
+  );
+}
+
+function PasswordBadge({ p }: { p: Row }) {
+  if (!staffId(p.email)) return null;
+  return p.password_changed_at ? (
+    <span className="badge bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400">변경함</span>
+  ) : (
+    <span className="badge bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">초기 비밀번호</span>
+  );
+}
+
+// 카드 아래와 표 마지막 열에 같은 모양으로 둔다: 왼쪽 접힌 수정, 오른쪽 해제·삭제
+function KioskActions({ k }: { k: Row }) {
+  const label = kioskLabel(k);
+  return (
+    <div className="mt-auto flex items-start gap-2">
+      <details className="min-w-0 flex-1">
+        <summary className="btn-quiet w-fit cursor-pointer">이름 변경</summary>
+        <form action={renameStaff.bind(null, k.user_id)} className="mt-2 flex gap-2">
+          <input className="input" name="name" defaultValue={k.name ?? ""} required maxLength={40} autoComplete="off" aria-label={`${label} 새 이름`} />
+          <SubmitButton className="btn shrink-0">저장</SubmitButton>
+        </form>
+      </details>
+      <form action={removeStaff.bind(null, k.user_id)}>
+        <SubmitButton
+          className="btn-quiet hover:text-red-600"
+          confirm={`‘${label}’ 기기를 해제할까요? 이 태블릿은 더 이상 출석을 받을 수 없고, 다시 쓰려면 새로 연결해야 합니다.`}
+        >
+          해제
+        </SubmitButton>
+      </form>
+    </div>
+  );
+}
+
+function StaffActions({ p }: { p: Row }) {
+  const id = staffId(p.email);
+  const label = staffLabel(p);
+  // 이메일로 합류한 예전 직원: 본인 계정이므로 지우지 않고 체육관 소속만 해제한다
+  if (!id)
+    return (
+      <form action={removeStaff.bind(null, p.user_id)} className="mt-auto flex justify-end">
+        <SubmitButton className="btn-quiet hover:text-red-600" confirm={`‘${label}’을 이 체육관에서 해제할까요? 더 이상 체육관 데이터를 볼 수 없습니다.`}>
+          해제
+        </SubmitButton>
+      </form>
+    );
+  return (
+    <div className="mt-auto flex items-start gap-2">
+      <details className="min-w-0 flex-1">
+        <summary className="btn-quiet w-fit cursor-pointer">수정</summary>
+        <div className="mt-2 space-y-2">
+          <form action={renameStaff.bind(null, p.user_id)} className="flex gap-2">
+            <input className="input" name="name" defaultValue={p.name ?? ""} required maxLength={40} autoComplete="off" aria-label={`${label} 새 이름`} />
+            <SubmitButton className="btn shrink-0">이름 저장</SubmitButton>
+          </form>
+          <form action={resetStaffPassword.bind(null, p.user_id)} className="flex gap-2">
+            <input className="input" name="password" type="password" required minLength={6} autoComplete="new-password" placeholder="새 비밀번호 (6자 이상)" aria-label={`${label} 새 비밀번호`} />
+            <SubmitButton className="btn-ghost shrink-0" confirm={`‘${label}’의 비밀번호를 재설정할까요? 지금 비밀번호로는 로그인할 수 없게 됩니다.`}>
+              재설정
+            </SubmitButton>
+          </form>
+        </div>
+      </details>
+      <form action={deleteStaff.bind(null, p.user_id)}>
+        <SubmitButton className="btn-quiet hover:text-red-600" confirm={`‘${label}’ 직원 계정을 삭제할까요? 아이디 ${id}로 더 이상 로그인할 수 없습니다.`}>
+          삭제
+        </SubmitButton>
+      </form>
     </div>
   );
 }
