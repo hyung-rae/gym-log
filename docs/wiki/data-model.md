@@ -25,14 +25,14 @@ gyms ─┬─< gym_staff >── auth.users
 | `classes` | 수업 일정 | `starts_at` 필수, `duration_min > 0`, `capacity > 0` 또는 null(무제한), `canceled_at` null = 정상 / 값 = 휴강, `series_id` 같은 값 = 같은 반복 수업(부모 테이블 없음) |
 | `class_bookings` | 수업 예약·참석 | PK `(class_id, member_id)`, `attended` boolean, 두 복합 FK cascade |
 
-상태 표시 이름은 `app/(app)/members/status.ts` (활성/정지/만료).
+상태 표시 이름은 `app/(app)/members/status.ts` (활성/정지/탈퇴).
 
 ## 규칙
 
-- **삭제는 cascade.** 회원을 지우면 출석·예약이 함께 지워진다. 화면에서는 `SubmitButton confirm`으로 확인을 받는다.
+- **삭제는 cascade, 단 기록 있는 회원은 삭제 금지.** 출석·이용권·예약 기록이 있는 회원의 직접 삭제는 `check_member_deletable`이 거부한다(`MEM02`, 회원 PRD X-1). 그만둔 회원은 상태를 탈퇴로 바꾼다. 기록 없는 회원(잘못 등록)과 체육관 삭제 cascade는 통과하고, 그때 딸린 행은 cascade로 함께 지워진다. 화면에서는 `SubmitButton confirm`으로 확인을 받는다.
 - **회원**: 전화번호는 트리거 `normalize_member_phone`이 숫자만 남겨 저장(표시는 `fmtPhone`, 검색은 `memberFilter`). 체육관 안에서 중복 불가(`23505`). 정지·탈퇴 회원 출석은 `check_member_active`가 거부(`MEM01`). 상태 표시 이름은 활성/정지/**탈퇴** ("만료"는 이용권에만).
 - **정원**: `class_bookings` insert 트리거 `check_class_capacity`가 수업 행을 `for update`로 잠그고 인원을 센다. 동시 예약에도 정원을 넘지 않는다(초과 시 `CLS01`). 수업 정원을 예약 인원보다 줄이는 update는 `check_class_capacity_update`가 거부(`CLS02`). 예약은 `attended` 컬럼만 update 가능(다른 수업으로 옮겨 정원을 우회하는 것 차단).
-- **휴강**: 수업은 지우지 않고 `canceled_at`으로 휴강 처리한다. 휴강 수업은 새 예약(`check_class_capacity`), 참석 체크(`check_attend_not_canceled`), 예약 취소(`check_unbook_not_canceled`)가 거부된다(`CLS03`, 참석 해제는 허용). 예약을 비워 수업을 삭제하는 우회를 막기 위해서다. 회원·체육관 삭제의 cascade는 통과. 예약이 있는 수업의 직접 삭제는 `check_class_deletable`이 거부(`CLS04`)하지만, 체육관 삭제 같은 FK cascade는 `pg_trigger_depth() > 1`이라 통과한다.
+- **휴강**: 수업은 지우지 않고 `canceled_at`으로 휴강 처리한다. 휴강 수업은 새 예약(`check_class_capacity`), 참석 체크(`check_attend_not_canceled`), 예약 취소(`check_unbook_not_canceled`)가 거부된다(`CLS03`, 참석 해제는 허용). 예약을 비워 수업을 삭제하는 우회를 막기 위해서다. 체육관 삭제의 cascade는 통과(예약 있는 회원의 직접 삭제는 `MEM02`로 먼저 막힌다). 예약이 있는 수업의 직접 삭제는 `check_class_deletable`이 거부(`CLS04`)하지만, 체육관 삭제 같은 FK cascade는 `pg_trigger_depth() > 1`이라 통과한다.
 - **참석 → 출석**: 예약의 `attended`가 켜지면 `attend_to_checkin`이 그 회원의 수업 날짜(KST)에 출석이 없을 때만 출석 1건을 수업 시작 시각으로 만든다. 참석을 꺼도 출석은 남고, 정지·탈퇴 회원과 **아직 시작 전인 수업**은 출석만 건너뛴다(미래 출석 방지). 처음부터 `attended=true`로 넣은 예약도 같다.
 - **반복 수업**: 등록 시점에 회차를 개별 `classes` 행으로 펼치고 `series_id`로 묶는다. 반복 규칙은 저장하지 않는다. 생성·"이후 모두" 수정·휴강은 RPC 하나(= 문장 하나)라 전부 되거나 전부 안 된다. 시리즈 부모 테이블을 두지 않는 이유: classes를 cascade로 지우면 `check_class_deletable`이 막지 못한다.
 - **역할**: 업무 테이블(`members`·`attendances`·`classes`·`class_bookings`·`memberships`) RLS는 `role in ('owner','staff')`만 통과한다. 키오스크 계정은 `gyms`(이름)와 자기 `gym_staff` 행만 읽고, 출석은 `kiosk_find`·`kiosk_check_in`으로만 한다. 앱에서는 `requireGym()`이 키오스크를 `/kiosk`로 보낸다.
@@ -72,6 +72,7 @@ gyms ─┬─< gym_staff >── auth.users
 | `check_attend_not_canceled()` | 트리거 | 휴강 수업 참석 체크 차단 (`CLS03`) |
 | `check_unbook_not_canceled()` | 트리거 | 휴강 수업 예약 취소 차단 (`CLS03`) |
 | `check_class_deletable()` | 트리거 | 예약 있는 수업 직접 삭제 차단 (`CLS04`) |
+| `check_member_deletable()` | 트리거 | 출석·이용권·예약 기록 있는 회원 직접 삭제 차단 (`MEM02`). 체육관 행이 이미 없으면(체육관 삭제 cascade) 통과 |
 
 ## 권한(Grant)
 

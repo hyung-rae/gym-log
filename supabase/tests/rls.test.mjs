@@ -118,10 +118,10 @@ test("휴강 수업은 예약·참석 체크가 막히고, 되돌리면 다시 �
   await as(A, "update classes set canceled_at = null where id = $1", [cls]);
   await book(m);
 
-  // 회원 삭제 cascade로 휴강 수업의 예약이 지워지는 것은 허용
+  // 예약 기록이 있는 회원은 삭제 자체가 막힌다 (회원 PRD X-1, MEM02). 휴강 수업 예약의 cascade 삭제는 체육관 삭제 때만 생긴다
   await as(A, "update classes set canceled_at = now() where id = $1", [cls]);
-  await as(A, "delete from members where id = $1", [m]);
-  assert.equal((await as(A, "select * from class_bookings where member_id = $1", [m])).length, 0);
+  await assert.rejects(as(A, "delete from members where id = $1", [m]), { code: "MEM02" });
+  assert.equal((await as(A, "select * from class_bookings where member_id = $1", [m])).length, 1);
 });
 
 test("예약이 있는 수업은 삭제할 수 없고, 체육관 삭제는 막지 않는다", async () => {
@@ -140,8 +140,9 @@ test("예약이 있는 수업은 삭제할 수 없고, 체육관 삭제는 막�
   const mC = (await one(C, "insert into members (gym_id, name) values ($1, '정우성') returning id", [gymC])).id;
   const cC = (await one(C, "insert into classes (gym_id, title, starts_at) values ($1, '요가', now()) returning id", [gymC])).id;
   await as(C, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymC, cC, mC]);
-  await db.query("delete from public.gyms where id = $1", [gymC]);
+  await db.query("delete from public.gyms where id = $1", [gymC]); // 예약 기록 있는 회원도 함께 지워진다 (MEM02는 직접 삭제만)
   assert.equal((await db.query("select * from public.classes where id = $1", [cC])).rows.length, 0);
+  assert.equal((await db.query("select * from public.members where id = $1", [mC])).rows.length, 0);
 });
 
 // 반복 수업 RPC. args는 이름 붙인 인자 객체
@@ -432,11 +433,34 @@ test("이용권이 없어도 직원 화면에서는 활성 회원 출석이 된�
   await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, m]);
 });
 
-test("회원 삭제 시 출석·예약·이용권이 함께 지워진다", async () => {
-  await as(A, "delete from members where id = $1", [memberA]);
-  assert.equal((await as(A, "select * from attendances where member_id = $1", [memberA])).length, 0);
-  assert.equal((await as(A, "select * from class_bookings where member_id = $1", [memberA])).length, 0);
-  assert.equal((await as(A, "select * from memberships where member_id = $1", [memberA])).length, 0);
+test("기록 있는 회원은 삭제할 수 없고(MEM02, 탈퇴로 유도), 기록 없는 회원은 삭제된다 (회원 PRD X-1·X-2)", async () => {
+  const add = async (name) => (await one(A, "insert into members (gym_id, name) values ($1, $2) returning id", [gymA, name])).id;
+  const del = (id) => as(A, "delete from members where id = $1", [id]);
+  const exists = async (id) => (await as(A, "select 1 from members where id = $1", [id])).length === 1;
+
+  const visited = await add("출석만");
+  await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, visited]);
+  const passed = await add("이용권만");
+  await as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '권', '2026-01-01', '2026-01-31')", [gymA, passed]);
+  const booked = await add("예약만");
+  const cls = (await one(A, "insert into classes (gym_id, title, starts_at) values ($1, '삭제보호', now() + interval '1 day') returning id", [gymA])).id;
+  await as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, booked]);
+  for (const id of [visited, passed, booked, memberA]) {
+    await assert.rejects(del(id), { code: "MEM02" });
+    assert.ok(await exists(id));
+  }
+  await as(A, "update members set status = 'inactive' where id = $1", [visited]); // 대신 탈퇴
+
+  // 잘못 등록한 회원: 기록이 없으면 연결 코드가 있어도 삭제된다
+  const wrong = await add("잘못등록");
+  await one(A, "select public.create_link_code($1) as c", [wrong]);
+  await del(wrong);
+  assert.equal(await exists(wrong), false);
+
+  // 기록을 먼저 지우면 삭제할 수 있다 (이용권 삭제 → 회원 삭제)
+  await as(A, "delete from memberships where member_id = $1", [passed]);
+  await del(passed);
+  assert.equal(await exists(passed), false);
 });
 
 // 키오스크·초대 코드 (PRD 회원용 화면 M1) ---------------------------------

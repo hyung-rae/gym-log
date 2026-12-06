@@ -18,14 +18,17 @@ import { PassSection, type Hold } from "./pass-section";
 async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">) {
   const { id } = await params;
   const { supabase, gymId } = await requireGym();
-  const [{ data: m }, { data: visits, count: visitCount }, { data: passes, error: passError }] = await Promise.all([
+  const [{ data: m }, { data: visits, count: visitCount }, { data: passes, error: passError }, { count: bookingCount }] = await Promise.all([
     supabase.from("members").select("*").eq("id", id).maybeSingle(),
     supabase.from("attendances").select("id, checked_in_at", { count: "exact" }).eq("member_id", id).order("checked_in_at", { ascending: false }).limit(30),
     supabase.from("memberships").select("id, name, starts_on, ends_on, memo, membership_holds(id, starts_on, ends_on)").eq("member_id", id).order("starts_on", { ascending: false }),
+    supabase.from("class_bookings").select("member_id", { count: "exact", head: true }).eq("member_id", id),
   ]);
   if (!m) notFound();
   if (passError) throw passError;
   const today = kstDay();
+  // 삭제 보호 (회원 PRD X-1): 기록이 있으면 삭제 버튼 대신 탈퇴 안내. 실제 차단은 DB 트리거(MEM02)
+  const deletable = !visitCount && !passes.length && !bookingCount;
   const pass = passState(passes, today);
   for (const p of passes) p.membership_holds.sort((a: Hold, b: Hold) => a.starts_on.localeCompare(b.starts_on));
   // 열린 홀딩은 회원당 하나 (start_hold가 회원 행을 잠그고 검사)
@@ -125,14 +128,18 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
         </label>
         <div className="flex gap-2 sm:col-span-2">
           <SubmitButton className="btn">저장</SubmitButton>
-          <SubmitButton
-            className="btn-danger ml-auto"
-            formAction={deleteMember.bind(null, id)}
-            formNoValidate
-            confirm="회원과 출석·수업 예약·이용권 기록이 모두 삭제됩니다. 계속할까요?"
-          >
-            회원 삭제
-          </SubmitButton>
+          {deletable ? (
+            <SubmitButton
+              className="btn-danger ml-auto"
+              formAction={deleteMember.bind(null, id)}
+              formNoValidate
+              confirm={`'${m.name}' 회원을 삭제합니다. 되돌릴 수 없습니다. 계속할까요?`}
+            >
+              회원 삭제
+            </SubmitButton>
+          ) : (
+            <p className="ml-auto self-center text-xs text-neutral-500">기록이 있는 회원은 삭제할 수 없습니다. 그만둔 회원은 상태를 &lsquo;탈퇴&rsquo;로 바꿔 주세요.</p>
+          )}
         </div>
       </form>
 
