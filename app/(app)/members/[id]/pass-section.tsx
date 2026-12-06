@@ -1,24 +1,32 @@
 import { FormDrawer } from "@/app/form-drawer";
 import { SubmitButton } from "@/app/submit-button";
 import { passState, type Pass } from "@/lib/membership";
-import { createMembership, deleteMembership, updateMembership } from "../actions";
+import { createMembership, deleteMembership, endHold, startHold, updateMembership } from "../actions";
 import { fmtDay, PASS_TONE } from "../status";
 
-export type PassRow = Pass & { id: string; name: string; memo: string | null };
+export type Hold = { id: string; starts_on: string; ends_on: string | null }; // ends_on: 해제일, null = 홀딩 중
+export type PassRow = Pass & { id: string; name: string; memo: string | null; membership_holds: Hold[] };
+
+const holdDays = (h: Hold) => Math.round((Date.parse(h.ends_on!) - Date.parse(h.starts_on)) / 86_400_000);
 
 // 이용권 하나의 상태 (회원 전체 상태는 페이지 제목의 배지)
 const ROW_LABEL = { valid: "사용 중", soon: "만료 임박", upcoming: "시작 전", expired: "만료", none: "" } as const;
 
-// 이용권 이력과 추가·수정·삭제. PRD: docs/wiki/prd-members.md M-1·M-2·M-4, P-2
+// 이용권 이력과 추가·수정·삭제, 홀딩. PRD: docs/wiki/prd-members.md M-1·M-2·M-4, P-2, H-1~H-3
+// hold: 열린 홀딩(없으면 null). canHold: 활성 회원이고 오늘 쓸 수 있는 이용권이 있을 때만 시작 폼을 보인다
 export function PassSection({
   memberId,
   passes,
   today,
+  hold,
+  canHold,
   error,
 }: {
   memberId: string;
   passes: PassRow[];
   today: string;
+  hold: Hold | null;
+  canHold: boolean;
   error: React.ReactNode;
 }) {
   return (
@@ -53,6 +61,34 @@ export function PassSection({
           </label>
         </FormDrawer>
       </div>
+
+      {hold ? (
+        <form action={endHold.bind(null, memberId)} className="flex flex-wrap items-end gap-2 rounded-md bg-amber-50 p-3 text-sm dark:bg-amber-950">
+          <p className="mr-auto self-center text-amber-800 dark:text-amber-200">
+            {fmtDay(hold.starts_on)}부터 홀딩 중입니다. 해제하면 멈춘 일수만큼 종료일이 미뤄집니다.
+          </p>
+          <label className="label">
+            해제일 <span className="text-xs text-neutral-500">이날부터 다시 이용</span>
+            <input className="input" name="on" type="date" min={hold.starts_on} max={today} defaultValue={today} required />
+          </label>
+          <SubmitButton className="btn">홀딩 해제</SubmitButton>
+        </form>
+      ) : (
+        canHold && (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-neutral-500">홀딩 시작</summary>
+            <form action={startHold.bind(null, memberId)} className="flex flex-wrap items-end gap-2 pt-2">
+              <label className="label">
+                시작일 <span className="text-xs text-neutral-500">이날부터 이용 안 함</span>
+                <input className="input" name="on" type="date" max={today} defaultValue={today} required />
+              </label>
+              <SubmitButton className="btn-ghost" confirm="홀딩하는 동안 회원 상태가 정지로 바뀌어 출석할 수 없습니다. 계속할까요?">
+                홀딩 시작
+              </SubmitButton>
+            </form>
+          </details>
+        )
+      )}
 
       <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
         {passes.map((p) => {
@@ -100,6 +136,11 @@ export function PassSection({
                 </form>
               </details>
               {p.memo && <p className="pb-1.5 text-xs text-neutral-500">{p.memo}</p>}
+              {p.membership_holds.map((h) => (
+                <p key={h.id} className="pb-1.5 text-xs text-neutral-500 tabular-nums">
+                  홀딩 {fmtDay(h.starts_on)} ~ {h.ends_on ? `${fmtDay(h.ends_on)} 해제 (${holdDays(h)}일 연장)` : "홀딩 중"}
+                </p>
+              ))}
             </li>
           );
         })}

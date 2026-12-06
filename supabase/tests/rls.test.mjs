@@ -379,6 +379,54 @@ test("회원 생년월일·성별: 선택 입력, 정해진 값만 저장", asyn
   await assert.rejects(as(A, ins, [gymA, "생일오류", "1899-12-31", null]), { code: "23514" });
 });
 
+test("홀딩: 시작하면 정지, 해제하면 멈춘 일수만큼 이용권과 이어지는 재등록 이용권이 밀린다", async () => {
+  const today = (await db.query("select public.kst_today()::text as d")).rows[0].d;
+  const day = (n) => new Date(Date.parse(today) + n * 86_400_000).toISOString().slice(0, 10);
+  const m = (await one(A, "insert into members (gym_id, name) values ($1, '홀딩회원') returning id", [gymA])).id;
+  const start = (user, d = null) => one(user, "select public.start_hold($1, $2) as id", [m, d]);
+  const end = (user, d = null) => one(user, "select public.end_hold($1, $2) as days", [m, d]);
+
+  await assert.rejects(start(A), { code: "HLD01" }); // 이용권 없음
+  const addPass = async (a, b) =>
+    (await one(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '권', $3, $4) returning id", [gymA, m, day(a), day(b)])).id;
+  const cur = await addPass(-10, 20);
+  const next = await addPass(21, 50); // 미리 재등록
+  const passes = async () => (await as(A, "select id, starts_on::text s, ends_on::text e from memberships where member_id = $1", [m])).reduce((o, r) => ({ ...o, [r.id]: [r.s, r.e] }), {});
+
+  await assert.rejects(start(A, day(1)), { code: "HLD04" }); // 미래 시작 불가
+  await assert.rejects(start(B), { code: "42501" }); // 다른 체육관
+  await start(A, day(-4)); // 늦게 입력: 4일 전부터 홀딩
+  assert.equal((await one(A, "select status from members where id = $1", [m])).status, "paused");
+  await assert.rejects(start(A), { code: "HLD02" });
+  // 홀딩 전에 열어 둔 수정 폼으로 상태를 덮어쓸 수 없다 (상태는 그대로 두고 다른 정보는 수정 가능)
+  await assert.rejects(as(A, "update members set status = 'active' where id = $1", [m]), { code: "HLD07" });
+  await assert.rejects(as(A, "update members set status = 'inactive' where id = $1", [m]), { code: "HLD07" });
+  await as(A, "update members set status = 'paused', memo = '여행' where id = $1", [m]);
+  await assert.rejects(as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, m]), { code: "MEM01" }); // 홀딩 중 출석 불가
+  await assert.rejects(end(A, day(-5)), { code: "HLD06" }); // 시작일 전 해제 불가
+  await assert.rejects(end(A, day(1)), { code: "HLD06" });
+
+  assert.equal((await end(A)).days, 4);
+  assert.equal((await one(A, "select status from members where id = $1", [m])).status, "active");
+  assert.deepEqual(await passes(), { [cur]: [day(-10), day(24)], [next]: [day(25), day(54)] });
+  await assert.rejects(end(A), { code: "HLD05" });
+
+  // 같은 날 시작·해제 = 0일 (실수로 누른 홀딩 취소), 이력은 이용권별로 남는다
+  await start(A);
+  assert.equal((await end(A)).days, 0);
+  assert.deepEqual(await passes(), { [cur]: [day(-10), day(24)], [next]: [day(25), day(54)] });
+  const holds = await as(A, "select starts_on::text s, ends_on::text e from membership_holds where membership_id = $1 order by starts_on", [cur]);
+  assert.deepEqual(holds.map((h) => [h.s, h.e]), [[day(-4), day(0)], [day(0), day(0)]]);
+
+  // 정지·탈퇴 회원은 홀딩 불가, 홀딩 기록은 RPC로만 바뀌고 다른 체육관에는 안 보인다
+  await as(A, "update members set status = 'inactive' where id = $1", [m]);
+  await assert.rejects(start(A), { code: "HLD03" });
+  await assert.rejects(as(A, "insert into membership_holds (gym_id, membership_id, starts_on) values ($1, $2, $3)", [gymA, cur, today]), /permission denied/);
+  await assert.rejects(as(A, "update membership_holds set ends_on = null where membership_id = $1", [cur]), /permission denied/);
+  assert.equal((await as(B, "select * from membership_holds")).length, 0);
+  await assert.rejects(as(null, "select public.start_hold($1, null)", [m]), /permission denied/);
+});
+
 test("이용권이 없어도 직원 화면에서는 활성 회원 출석이 된다 (PRD D-2 개정: 직원은 경고만)", async () => {
   const m = (await one(A, "insert into members (gym_id, name) values ($1, '이용권없음') returning id", [gymA])).id;
   await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, m]);

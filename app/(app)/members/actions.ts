@@ -69,3 +69,19 @@ export async function deleteMembership(memberId: string, id: string) {
   failIf(error, `/members/${memberId}`);
   done(`/members/${memberId}`, "pass_deleted");
 }
+
+// 홀딩 (PRD docs/wiki/prd-members.md H-1·H-2). 홀딩 기록·이용권 날짜·회원 상태를 한 번에 바꾸므로 RPC로만 한다.
+// on: 홀딩 시작일 / 해제일. 비우면 오늘. 검증(미래 날짜, 유효 이용권 등)은 DB가 HLD01~06으로 거부한다.
+export async function startHold(memberId: string, fd: FormData) {
+  const { supabase } = await requireGym();
+  const { error } = await supabase.rpc("start_hold", { p_member_id: memberId, p_on: text(fd, "on") });
+  failIf(error, `/members/${memberId}`);
+  done(`/members/${memberId}`, "hold_started");
+}
+
+export async function endHold(memberId: string, fd: FormData) {
+  const { supabase } = await requireGym();
+  const { error } = await supabase.rpc("end_hold", { p_member_id: memberId, p_on: text(fd, "on") });
+  failIf(error, `/members/${memberId}`);
+  done(`/members/${memberId}`, "hold_ended");
+}

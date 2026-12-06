@@ -10,6 +10,8 @@ const NOTICES: Record<string, string> = {
   member_deleted: "회원을 삭제했습니다.",
   pass_created: "이용권을 추가했습니다.",
   pass_deleted: "이용권을 삭제했습니다.",
+  hold_started: "홀딩을 시작했습니다. 해제할 때까지 출석할 수 없습니다.",
+  hold_ended: "홀딩을 해제했습니다. 멈춘 일수만큼 이용권 종료일을 미뤘습니다.",
   checked_in: "출석 처리했습니다.",
   checkin_canceled: "출석을 취소했습니다.",
   class_created: "수업을 등록했습니다.",

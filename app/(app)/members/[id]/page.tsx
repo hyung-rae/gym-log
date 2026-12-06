@@ -13,7 +13,7 @@ import { PageHeader } from "@/app/page-header";
 import { fmtDay, GENDER, PASS_TONE, passLabel, STATUS, STATUS_TONE } from "../status";
 import { ClassHistory } from "./class-history";
 import { MemberLink } from "./member-link";
-import { PassSection } from "./pass-section";
+import { PassSection, type Hold } from "./pass-section";
 
 async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">) {
   const { id } = await params;
@@ -21,12 +21,15 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
   const [{ data: m }, { data: visits, count: visitCount }, { data: passes, error: passError }] = await Promise.all([
     supabase.from("members").select("*").eq("id", id).maybeSingle(),
     supabase.from("attendances").select("id, checked_in_at", { count: "exact" }).eq("member_id", id).order("checked_in_at", { ascending: false }).limit(30),
-    supabase.from("memberships").select("id, name, starts_on, ends_on, memo").eq("member_id", id).order("starts_on", { ascending: false }),
+    supabase.from("memberships").select("id, name, starts_on, ends_on, memo, membership_holds(id, starts_on, ends_on)").eq("member_id", id).order("starts_on", { ascending: false }),
   ]);
   if (!m) notFound();
   if (passError) throw passError;
   const today = kstDay();
   const pass = passState(passes, today);
+  for (const p of passes) p.membership_holds.sort((a: Hold, b: Hold) => a.starts_on.localeCompare(b.starts_on));
+  // 열린 홀딩은 회원당 하나 (start_hold가 회원 행을 잠그고 검사)
+  const hold: Hold | null = passes.flatMap((p) => p.membership_holds).find((h: Hold) => !h.ends_on) ?? null;
   // 날짜(KST) 차이 일수: 마지막 방문 "N일 전", 이용권 "D-N"
   const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
   const lastVisit = visits?.[0]?.checked_in_at;
@@ -36,7 +39,7 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
     {
       label: "이용 종료일",
       value: pass.endsOn ? fmtDay(pass.endsOn) : "—",
-      sub: { upcoming: "시작 전", expired: "만료", none: "이용권 없음" }[pass.state as string] ?? (daysLeft === 0 ? "오늘 종료" : `D-${daysLeft}`),
+      sub: hold ? "홀딩 중 · 해제 때 연장" : { upcoming: "시작 전", expired: "만료", none: "이용권 없음" }[pass.state as string] ?? (daysLeft === 0 ? "오늘 종료" : `D-${daysLeft}`),
     },
     { label: "마지막 방문", value: lastVisit ? fmt(lastVisit, { dateStyle: "medium" }) : "—", sub: visitAgo === null ? "방문 없음" : visitAgo === 0 ? "오늘" : `${visitAgo}일 전` },
     { label: "총 출석", value: `${visitCount ?? 0}회`, sub: null },
@@ -60,7 +63,7 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
             <SubmitButton className="btn">출석 체크</SubmitButton>
           </form>
         ) : (
-          <span className="text-sm text-neutral-500">{STATUS[m.status as keyof typeof STATUS]} 회원은 출석할 수 없습니다</span>
+          <span className="text-sm text-neutral-500">{hold ? "홀딩 중인" : STATUS[m.status as keyof typeof STATUS]} 회원은 출석할 수 없습니다</span>
         )}
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
@@ -87,11 +90,19 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
         </label>
         <label className="label">
           상태
-          <select className="input" name="status" defaultValue={m.status}>
-            {Object.entries(STATUS).map(([v, l]) => (
-              <option key={v} value={v}>{l}</option>
-            ))}
-          </select>
+          {/* 홀딩 중에는 상태를 이용권의 '홀딩 해제'로만 바꾼다: 여기서 활성으로 바꾸면 홀딩 기록이 열린 채 남는다 */}
+          {hold ? (
+            <>
+              <input type="hidden" name="status" value={m.status} />
+              <span className="input text-neutral-500">{STATUS[m.status as keyof typeof STATUS]} (홀딩 중 · 이용권에서 해제)</span>
+            </>
+          ) : (
+            <select className="input" name="status" defaultValue={m.status}>
+              {Object.entries(STATUS).map(([v, l]) => (
+                <option key={v} value={v}>{l}</option>
+              ))}
+            </select>
+          )}
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="label">
@@ -125,7 +136,13 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
         </div>
       </form>
 
-      <PassSection memberId={id} passes={passes} today={today} error={<ErrorNote searchParams={searchParams} />} />
+      <PassSection
+        memberId={id}
+        passes={passes}
+        today={today}
+        hold={hold}
+        canHold={m.status === "active" && (pass.state === "valid" || pass.state === "soon")}
+        error={<ErrorNote searchParams={searchParams} />} />
 
       <section className="card">
         <h2 className="mb-2 font-semibold">최근 출석 <span className="text-sm font-normal text-neutral-500">(최근 30건)</span></h2>

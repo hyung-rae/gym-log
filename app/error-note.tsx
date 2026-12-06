@@ -22,6 +22,13 @@ const MESSAGES: Record<string, string> = {
   CLS10: "수업은 2주 앞까지만 예약할 수 있습니다.", // member_book
   MEM01: "활성 회원만 출석·예약할 수 있습니다. 회원 상태를 확인해 주세요.", // check_member_active 트리거, member_book
   MEM03: "유효한 이용권이 없습니다. 데스크에 문의해 주세요.", // 셀프 채널(회원 앱) 이용권 검사
+  HLD01: "홀딩 시작일에 유효한 이용권이 없습니다.", // start_hold
+  HLD02: "이미 홀딩 중입니다.", // start_hold
+  HLD03: "활성 회원만 홀딩할 수 있습니다.", // start_hold
+  HLD04: "홀딩 시작일은 오늘이나 지난 날짜여야 합니다.", // start_hold
+  HLD05: "홀딩 중이 아닙니다.", // end_hold
+  HLD06: "해제일은 홀딩 시작일부터 오늘 사이여야 합니다.", // end_hold
+  HLD07: "홀딩 중인 회원은 상태를 바꿀 수 없습니다. 이용권의 ‘홀딩 해제’를 먼저 눌러 주세요.", // guard_hold_status 트리거
   INV01: "초대 코드가 없거나 만료·사용되었습니다. 대표에게 새 코드를 받아 주세요.", // redeem_invite
   INV02: "이미 체육관에 속한 계정입니다. 키오스크는 새 계정으로 가입해 코드를 입력해 주세요.", // redeem_invite
   INV03: "코드를 너무 많이 틀렸습니다. 1시간 뒤에 다시 시도해 주세요.", // redeem_invite
