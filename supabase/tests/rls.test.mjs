@@ -910,3 +910,29 @@ test("가입 ①단계: 비밀번호까지 정한 이메일만 가입됨(대소�
   assert.equal(await registered("halfway@e.test"), false);
   assert.equal(await registered("nobody@e.test"), false);
 });
+
+// 원격 DB는 새 함수를 authenticated에 자동으로 열지 않는다. 이 하네스는 기본으로 열어 두므로 놓친 grant를 잡지 못한다:
+// 앱이 부르는 RPC마다 마이그레이션에 명시적 grant가 있는지 파일로 확인한다 (다시 만든 함수는 마지막 create 뒤에 grant)
+test("앱이 부르는 RPC는 마지막으로 만든 뒤 authenticated에 grant되어 있다", () => {
+  const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(new URL(f, dir), "utf8"));
+  const sql = files.join("\n");
+  const appFiles = (d) =>
+    readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? appFiles(new URL(`${e.name}/`, d)) : /\.tsx?$/.test(e.name) ? [readFileSync(new URL(e.name, d), "utf8")] : [],
+    );
+  const names = new Set(
+    [...appFiles(new URL("../../app/", import.meta.url)), ...appFiles(new URL("../../lib/", import.meta.url))].flatMap((t) =>
+      [...t.matchAll(/\.rpc\(\s*"(\w+)"/g)].map((m) => m[1]),
+    ),
+  );
+  assert.ok(names.size > 10);
+  for (const n of names) {
+    const created = Math.max(sql.lastIndexOf(`create function public.${n}(`), sql.lastIndexOf(`create or replace function public.${n}(`));
+    const dropped = sql.lastIndexOf(`drop function public.${n}(`);
+    const granted = [...sql.matchAll(new RegExp(`grant execute on function public\\.${n}\\([^)]*\\) to [^;]*authenticated`, "g"))].map((m) => m.index);
+    assert.ok(created >= 0, `${n}: 함수가 없다`);
+    // create or replace는 권한을 유지하므로, 마지막 drop(있으면) 뒤에 grant가 있으면 된다
+    assert.ok(granted.some((i) => i > Math.max(dropped, sql.indexOf(`function public.${n}(`))), `${n}: authenticated grant 없음`);
+  }
+});
+
