@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { signOut } from "@/app/login/actions";
 import { requireGym } from "@/lib/gym";
-import { Nav, NavLinks } from "./nav";
+import { Nav, NavLinks, OWNER_NAV } from "./nav";
 import { Sidebar } from "./sidebar";
 import { Breadcrumbs, TabBar } from "./tabs";
 import { Toaster } from "@/app/toaster";
@@ -21,6 +21,18 @@ function GymChip({ name }: { name: string | null }) {
         {name?.[0]}
       </span>
       <span className="truncate group-data-[collapsed]:hidden">{name}</span>
+    </div>
+  );
+}
+
+// owner에게만 사이드바 "설정" 묶음 (직원·키오스크). 권한 자체는 /staff 페이지·RPC가 다시 확인한다
+async function OwnerNav() {
+  const { role } = await requireGym();
+  if (role !== "owner") return null;
+  return (
+    <div className="mt-4 space-y-1">
+      <p className="px-2 text-xs font-medium text-neutral-400 group-data-[collapsed]:hidden">설정</p>
+      <Nav variant="side" items={OWNER_NAV} label="설정 메뉴" />
     </div>
   );
 }
@@ -59,6 +71,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         >
           <Suspense fallback={<NavLinks current={null} variant="side" />}>
             <Nav variant="side" />
+          </Suspense>
+          <Suspense fallback={null}>
+            <OwnerNav />
           </Suspense>
         </Sidebar>
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
-import { NAV, isActive } from "./nav";
+import { ALL_NAV, isActive } from "./nav";
 import { icon } from "@/app/icons";
 import { EMPTY, closeTab, parseTabs, syncTab, type Tab, type TabState } from "./tab-state";
 
@@ -42,7 +42,7 @@ const subscribe = (l: () => void) => {
   };
 };
 const newId = () => Math.random().toString(36).slice(2, 10);
-const fallbackTitle = (href: string) => NAV.find((n) => isActive(href, n.href))?.label ?? "새 탭";
+const fallbackTitle = (href: string) => ALL_NAV.find((n) => isActive(href, n.href))?.label ?? "새 탭";
 
 // 페이지가 자기 탭 제목을 알린다 (PageHeader가 렌더)
 export function TabTitle({ title }: { title: string }) {
@@ -150,7 +150,7 @@ export function TabBar() {
 export function Breadcrumbs() {
   const pathname = usePathname();
   const { titles } = useSyncExternalStore(subscribe, load, () => EMPTY);
-  const section = NAV.find((n) => isActive(pathname, n.href));
+  const section = ALL_NAV.find((n) => isActive(pathname, n.href));
   const detail = section && pathname !== section.href ? titles[pathname] : undefined;
   return (
     <nav aria-label="현재 위치" className="hidden h-11 shrink-0 items-center gap-0.5 px-3 text-sm text-neutral-600 lg:flex dark:text-neutral-400">

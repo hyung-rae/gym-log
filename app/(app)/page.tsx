@@ -45,8 +45,8 @@ export default async function Dashboard() {
           </span>
         }
       >
-        {/* shortcut: 메뉴(nav)는 디자인 작업과 겹쳐 여기서 들어간다. 설정 메뉴가 생기면 옮긴다 */}
-        {role === "owner" && <Link href="/staff" className="btn-ghost">직원·키오스크</Link>}
+        {/* 데스크톱은 사이드바 "설정" 메뉴로 들어간다. 모바일 하단 탭은 4칸이라 여기 버튼으로 */}
+        {role === "owner" && <Link href="/staff" className="btn-ghost lg:hidden">직원·키오스크</Link>}
         <Link href="/members?new" className="btn-ghost">회원 등록</Link>
         <Link href="/attendance" className="btn">출석 체크</Link>
       </PageHeader>
