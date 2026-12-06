@@ -44,5 +44,8 @@ next-env.d.ts
 # oh-my-claudecode state
 .omc/
 
+# Claude 앱 로컬 설정 (미리보기 launch.json, settings.local.json 등)
+.claude/
+
 # supabase cli local state
 supabase/.temp/
