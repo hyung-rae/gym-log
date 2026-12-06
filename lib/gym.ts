@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 // 회원 계정 = 카카오로 로그인한 계정. 직원·키오스크는 이메일 계정이다 (PRD 회원용 화면 M2).
 // shortcut: 직원이 카카오로 로그인하는 경우는 지원하지 않는다. 필요해지면 계정 종류를 별도 표로 둔다.
 export const isMemberAccount = (claims: JwtPayload) => claims.app_metadata?.provider === "kakao";
+// 키오스크 기기 = 익명 로그인 계정 (기기 연결 코드, /kiosk/setup). 키오스크 외에는 아무 데도 합류하지 못한다 (DB redeem_invite·create_gym)
+export const isAnonymousAccount = (claims: JwtPayload) => claims.is_anonymous === true;
 
 // 모든 페이지·서버 액션의 진입점: 로그인 직원(owner/staff) + 소속 체육관. 키오스크 계정은 /kiosk로.
 // 나중에 AI 에이전트 도구도 이 함수로 같은 세션·같은 RLS 범위에서 CRUD하면 된다.
@@ -25,7 +27,7 @@ export async function requireGym() {
   // 조회 실패를 "소속 없음"으로 착각해 체육관을 새로 만들게 하지 않도록
   if (error) throw error;
   // 회원 계정은 절대 체육관 만들기(/onboarding)로 가지 않는다
-  if (!staff) redirect(isMemberAccount(auth.claims) ? "/m" : "/onboarding");
+  if (!staff) redirect(isMemberAccount(auth.claims) ? "/m" : isAnonymousAccount(auth.claims) ? "/kiosk/setup" : "/onboarding");
   // 업무 테이블 RLS도 owner/staff만 통과시키지만(20261206000700_kiosk.sql), 빈 화면 대신 키오스크 화면으로 보낸다
   if (staff.role === "kiosk") redirect("/kiosk");
 
@@ -41,7 +43,7 @@ export async function requireGym() {
 export async function requireKiosk() {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
-  if (!auth?.claims) redirect("/login");
+  if (!auth?.claims) redirect("/kiosk/setup");
   const { data: staff, error } = await supabase
     .from("gym_staff")
     .select("role, gyms(name)")
@@ -50,7 +52,8 @@ export async function requireKiosk() {
     .limit(1)
     .maybeSingle();
   if (error) throw error;
-  if (staff?.role !== "kiosk") redirect(staff ? "/" : isMemberAccount(auth.claims) ? "/m" : "/onboarding");
+  // 직원 계정·연결이 끊긴 기기(owner가 해제)는 기기 연결 화면으로 (직원이 태블릿을 키오스크로 바꾸는 길). 회원·소속 없음은 각자 화면
+  if (staff?.role !== "kiosk") redirect(staff || isAnonymousAccount(auth.claims) ? "/kiosk/setup" : isMemberAccount(auth.claims) ? "/m" : "/onboarding");
   return { supabase, gymName: (staff.gyms as unknown as { name: string } | null)?.name ?? "" };
 }
 

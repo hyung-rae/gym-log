@@ -32,7 +32,7 @@ async function Staff({ searchParams }: PageProps<"/staff">) {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="직원·키오스크" description="초대 코드로 직원과 입구 출석 키오스크 계정을 추가합니다">
+      <PageHeader title="직원·키오스크" description="입구 출석 키오스크 기기를 연결하고, 직원을 초대합니다">
         <form action={createInvite.bind(null, "kiosk")}>
           <SubmitButton className="btn">키오스크 코드 만들기</SubmitButton>
         </form>
@@ -45,7 +45,7 @@ async function Staff({ searchParams }: PageProps<"/staff">) {
       <section className="card space-y-2">
         <h2 className="font-semibold">사용 가능한 초대 코드</h2>
         <p className="text-xs text-neutral-500">
-          새 계정으로 회원가입한 뒤 첫 화면의 ‘초대 코드’에 입력합니다. 24시간 동안 한 번만 쓸 수 있습니다. 키오스크는 입구 태블릿에서 가입하세요.
+          키오스크: 입구 태블릿에서 <span className="font-mono">/kiosk</span> 주소를 열고 코드를 입력합니다(가입 없음). 직원: 새 계정으로 회원가입한 뒤 첫 화면의 ‘초대 코드’에 입력합니다. 24시간 동안 한 번만 쓸 수 있습니다.
         </p>
         {invites.data.length ? (
           <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
@@ -75,14 +75,15 @@ async function Staff({ searchParams }: PageProps<"/staff">) {
         <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
           {people.map((p) => (
             <li key={p.user_id} className="flex flex-wrap items-center gap-2 py-1">
-              <span className="min-w-0 truncate font-medium">{p.email ?? "(이메일 없음)"}</span>
+              {/* 기기 연결 코드로 붙은 키오스크는 익명 계정이라 이메일이 없다 */}
+              <span className="min-w-0 truncate font-medium">{p.email ?? (p.role === "kiosk" ? "키오스크 기기" : "(이메일 없음)")}</span>
               <span className="badge bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">{ROLE[p.role]}</span>
               <span className="text-xs text-neutral-500">{fmt(p.created_at, { dateStyle: "short" })} 합류</span>
               {p.role !== "owner" && (
                 <form action={removeStaff.bind(null, p.user_id)} className="ml-auto">
                   <SubmitButton
                     className="btn-quiet hover:text-red-600"
-                    confirm={`${p.email ?? "이 계정"}(${ROLE[p.role]})을 해제할까요? 이 계정은 더 이상 체육관 데이터에 접근할 수 없습니다.`}
+                    confirm={`${p.email ?? (p.role === "kiosk" ? "이 키오스크 기기" : "이 계정")}(${ROLE[p.role]})을 해제할까요? 더 이상 체육관 데이터에 접근할 수 없습니다.`}
                   >
                     해제
                   </SubmitButton>

@@ -1,16 +1,19 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ErrorNote } from "@/app/error-note";
 import { SubmitButton } from "@/app/submit-button";
 import { createClient } from "@/lib/supabase/server";
 import { failIf, text } from "@/lib/form";
-import { isMemberAccount } from "@/lib/gym";
+import { isAnonymousAccount, isMemberAccount } from "@/lib/gym";
 
 // 이미 체육관에 속한 계정(직원·키오스크 포함)은 여기서 아무것도 하지 않고 각자 화면으로. create_gym은 DB에서도 키오스크를 막는다
 async function leaveIfMember(supabase: Awaited<ReturnType<typeof createClient>>) {
   // 카카오 회원 계정은 체육관을 만들거나 직원으로 합류하지 않는다 → 회원 화면으로
   const { data: auth } = await supabase.auth.getClaims();
   if (auth?.claims && isMemberAccount(auth.claims)) redirect("/m");
+  // 키오스크 기기(익명 계정)는 체육관을 만들지 않는다 → 기기 연결 화면으로
+  if (auth?.claims && isAnonymousAccount(auth.claims)) redirect("/kiosk/setup");
   const { data, error } = await supabase.from("gym_staff").select("gym_id").limit(1);
   if (error) throw error;
   if (data.length) redirect("/");
@@ -60,7 +63,7 @@ export default function OnboardingPage({ searchParams }: PageProps<"/onboarding"
       </form>
       <form action={redeemInvite} className="card space-y-3">
         <p className="text-sm font-medium">초대 코드가 있나요?</p>
-        <p className="text-xs text-neutral-500">체육관 대표에게 받은 직원·키오스크 코드를 입력하면 그 체육관에 합류합니다.</p>
+        <p className="text-xs text-neutral-500">체육관 대표에게 받은 직원 코드를 입력하면 그 체육관에 합류합니다. 입구 태블릿은 가입 없이 <Link href="/kiosk/setup" className="underline">키오스크 기기 연결</Link>에서 코드를 입력하세요.</p>
         <label className="label">
           초대 코드
           <input className="input font-mono uppercase tracking-widest" name="code" required autoComplete="off" maxLength={12} placeholder="ABCD2345" />

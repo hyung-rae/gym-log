@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { signOut } from "@/app/login/actions";
 import { SubmitButton } from "@/app/submit-button";
 import { requireKiosk } from "@/lib/gym";
 import { Kiosk } from "./kiosk";
+import { kioskSignOut } from "./actions";
 
 export const metadata: Metadata = { title: "출석 키오스크" };
 
@@ -14,9 +14,9 @@ async function KioskScreen() {
     <>
       <header className="flex items-center justify-between px-6 py-4">
         <span className="text-lg font-semibold">{gymName} 출석</span>
-        <form action={signOut}>
-          <SubmitButton className="btn-quiet" confirm="키오스크에서 로그아웃할까요? 다시 쓰려면 키오스크 계정으로 로그인해야 합니다.">
-            로그아웃
+        <form action={kioskSignOut}>
+          <SubmitButton className="btn-quiet" confirm="이 기기의 키오스크 연결을 끊을까요?">
+            연결 끊기
           </SubmitButton>
         </form>
       </header>

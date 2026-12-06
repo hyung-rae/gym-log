@@ -31,9 +31,15 @@ await db.exec(`insert into auth.users values ('${A}'), ('${B}')`);
 
 // 카카오로 로그인한 회원 계정 (JWT app_metadata.provider = 'kakao'). 나머지는 이메일 계정
 const KAKAO = new Set();
+// 익명 로그인 계정 (키오스크 기기, JWT is_anonymous = true)
+const ANON = new Set();
 // 지정한 사용자로 쿼리 실행 (null = 익명)
 async function as(user, sql, params) {
-  const claims = JSON.stringify({ sub: user, app_metadata: { provider: KAKAO.has(user) ? "kakao" : "email" } });
+  const claims = JSON.stringify({
+    sub: user,
+    is_anonymous: ANON.has(user),
+    app_metadata: { provider: KAKAO.has(user) ? "kakao" : ANON.has(user) ? "anonymous" : "email" },
+  });
   await db.exec(
     user
       ? `set role authenticated; set request.jwt.claim.sub = '${user}'; set request.jwt.claims = '${claims}'`
@@ -783,4 +789,41 @@ test("회원 앱 홀딩: 연결 목록에 홀딩 시작일이 나오고, 홀딩 
   await as(A, "select public.end_hold($1, null)", [me]);
   assert.deepEqual(await link(), { status: "active", hold: null });
   await as(M5, "select public.member_book($1)", [c]);
+});
+
+// 키오스크 기기 연결 코드 (익명 로그인) ---------------------------------
+test("키오스크 기기: 익명 계정은 키오스크 코드로만 합류하고, 체육관을 만들지 못하며, 연결을 스스로 끊는다", async () => {
+  const D1 = "00000000-0000-0000-0000-0000000000d1";
+  const D2 = "00000000-0000-0000-0000-0000000000d2";
+  ANON.add(D1);
+  ANON.add(D2);
+  await db.query("insert into auth.users values ($1, null), ($2, null)", [D1, D2]);
+  const redeem = async (user, code) => (await one(user, "select public.redeem_invite($1) as r", [code])).r;
+
+  // 직원 코드는 익명 계정이 쓸 수 없고, 코드도 소모되지 않는다
+  const staffCode = (await one(A, "select public.create_invite('staff') as c")).c;
+  const tries = async () => (await db.query("select count(*)::int as n from invite_attempts where user_id = $1", [D2])).rows[0].n;
+  assert.equal(await redeem(D2, staffCode), "INV04");
+  assert.equal((await one(A, "select used_at from gym_invites where code = $1", [staffCode])).used_at, null);
+  assert.equal(await tries(), 0); // 맞는 코드라 틀린 시도로 세지 않는다
+  await assert.rejects(as(D2, "select public.create_gym('몰래짐')"), { code: "42501" });
+  await assert.rejects(as(D2, "select public.create_invite('kiosk')"), { code: "42501" });
+  assert.equal((await one(D2, "select public.redeem_link_code('ABCD2345') as r")).r, "LNK04"); // 회원 연결도 안 된다
+
+  // 키오스크 코드는 그대로 합류 → 키오스크 RPC 사용 가능, 업무 테이블은 못 읽음
+  const kioskCode = (await one(A, "select public.create_invite('kiosk') as c")).c;
+  assert.equal(await redeem(D1, kioskCode.toLowerCase()), "kiosk");
+  assert.deepEqual(await as(D1, "select role from gym_staff"), [{ role: "kiosk" }]);
+  assert.ok(Array.isArray(await as(D1, "select * from public.kiosk_find('1234')")));
+  assert.equal((await as(D1, "select * from members")).length, 0);
+
+  // 연결 끊기: 익명 기기는 자기 행을 지운다, 이메일 키오스크 계정(K)과 직원은 그대로
+  await as(D1, "select public.leave_kiosk()");
+  assert.equal((await as(D1, "select * from gym_staff")).length, 0);
+  const before = (await as(K, "select * from gym_staff")).length;
+  await as(K, "select public.leave_kiosk()");
+  await as(A, "select public.leave_kiosk()");
+  assert.equal((await as(K, "select * from gym_staff")).length, before);
+  assert.equal((await as(A, "select role from gym_staff where gym_id = $1", [gymA]))[0].role, "owner");
+  await assert.rejects(as(D1, "select public.is_anonymous_account()"), /permission denied/);
 });

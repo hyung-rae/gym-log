@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ErrorNote } from "@/app/error-note";
 import { SubmitButton } from "@/app/submit-button";
 import { signIn, signUp } from "./actions";
@@ -21,6 +22,10 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <SubmitButton className="btn-ghost flex-1" formAction={signUp}>회원가입</SubmitButton>
         </div>
       </form>
+      {/* 입구 태블릿은 가입 없이 키오스크 코드로 연결 */}
+      <Link href="/kiosk/setup" className="btn-quiet w-full">
+        키오스크 기기 연결
+      </Link>
     </main>
   );
 }

@@ -45,7 +45,9 @@ gyms ─┬─< gym_staff >── auth.users
 |---|---|---|
 | `create_gym(name)` | security definer RPC | 체육관 + owner 행을 한 번에 생성. 익명·키오스크 계정 호출 불가 |
 | `create_invite(role)` | security definer RPC | owner만. 초대 코드 발급 (아니면 `42501`) |
-| `redeem_invite(code)` | security definer RPC | 아직 어느 체육관에도 속하지 않은 계정만. 성공하면 역할, 실패하면 코드를 **반환**(예외 아님: 틀린 시도 기록이 롤백되지 않게): 없음·만료·사용됨 `INV01`, 이미 소속 `INV02`, 틀린 코드 1시간 10회 초과 `INV03`(`invite_attempts`). 소문자·하이픈 허용 |
+| `redeem_invite(code)` | security definer RPC | 아직 어느 체육관에도 속하지 않은 계정만. 성공하면 역할, 실패하면 코드를 **반환**(예외 아님: 틀린 시도 기록이 롤백되지 않게): 없음·만료·사용됨 `INV01`, 이미 소속 `INV02`, 틀린 코드 1시간 10회 초과 `INV03`(`invite_attempts`). 소문자·하이픈 허용. 익명 계정(키오스크 기기)은 키오스크 코드만: 직원 코드면 소모하지 않고 `INV04` |
+| `is_anonymous_account()` | 내부 함수 | JWT `is_anonymous`. 키오스크 기기 계정 판별 (`create_gym` 거부, `redeem_invite`는 키오스크 코드만) |
+| `leave_kiosk()` | security definer RPC | 익명 키오스크 기기가 자기 `gym_staff` 행을 지운다 (연결 끊기). 이메일 계정은 그대로 |
 | `gym_staff_list()` / `remove_gym_staff(user_id)` | security definer RPC | owner만. 직원·키오스크 목록(이메일 포함) / 해제(owner는 해제 안 됨) |
 | `create_link_code(member_id)` / `unlink_member(member_id)` | security definer RPC | 그 회원 체육관의 owner/staff만 (`42501`). 연결 코드 발급(이전 코드 삭제) / 연결 해제 |
 | `redeem_link_code(code)` | security definer RPC | 회원이 코드 입력. 결과 코드를 **반환**: `ok`, 없음·만료·사용됨 `LNK01`, 이미 연결 `LNK02`, 시도 초과 `LNK03`(초대 코드와 합산), 카카오 계정이 아니거나 직원·키오스크 `LNK04` |
