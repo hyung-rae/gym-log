@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { requireGym } from "@/lib/gym";
 import { failIf, text } from "@/lib/form";
+import { passEnd } from "@/lib/membership";
 
 const fields = (fd: FormData) => ({
   name: text(fd, "name"),
@@ -35,4 +36,35 @@ export async function deleteMember(id: string) {
   const { error } = await supabase.from("members").delete().eq("id", id);
   failIf(error, `/members/${id}`);
   redirect("/members");
+}
+
+// 이용권 (PRD docs/prd/members.md M-1·M-4). 개월 수를 고르면 종료일을 계산하고, 아니면 입력한 종료일을 쓴다.
+// 날짜 자체의 검증(2/31 등)은 DB date 형변환이 한다(22008).
+const passFields = (fd: FormData) => {
+  const starts_on = text(fd, "starts_on");
+  const months = Number(text(fd, "months"));
+  const calc = starts_on && /^\d{4}-\d{2}-\d{2}$/.test(starts_on) && Number.isInteger(months) && months > 0 && months <= 36;
+  return { name: text(fd, "name"), starts_on, ends_on: calc ? passEnd(starts_on, months) : text(fd, "ends_on"), memo: text(fd, "memo") };
+};
+
+export async function createMembership(memberId: string, fd: FormData) {
+  const { supabase, gymId } = await requireGym();
+  const { error } = await supabase.from("memberships").insert({ gym_id: gymId, member_id: memberId, ...passFields(fd) });
+  failIf(error, `/members/${memberId}`);
+  redirect(`/members/${memberId}`);
+}
+
+// member_id 조건: bind된 memberId가 실제 이용권 주인과 다르면 아무것도 바뀌지 않는다
+export async function updateMembership(memberId: string, id: string, fd: FormData) {
+  const { supabase } = await requireGym();
+  const { error } = await supabase.from("memberships").update(passFields(fd)).eq("id", id).eq("member_id", memberId);
+  failIf(error, `/members/${memberId}`);
+  redirect(`/members/${memberId}`);
+}
+
+export async function deleteMembership(memberId: string, id: string) {
+  const { supabase } = await requireGym();
+  const { error } = await supabase.from("memberships").delete().eq("id", id).eq("member_id", memberId);
+  failIf(error, `/members/${memberId}`);
+  redirect(`/members/${memberId}`);
 }

@@ -14,5 +14,8 @@ export function localInputToISO(v: string | null) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-export const fmt = (iso: string, opts: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" }) =>
+// localInputToISO의 역: 수정 폼 datetime-local 기본값 (KST 고정 오프셋 가정은 위와 같음)
+export const isoToLocalInput = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(0, 16);
+
+export const fmt =(iso: string, opts: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" }) =>
   new Date(iso).toLocaleString("ko-KR", { timeZone: TZ, ...opts });

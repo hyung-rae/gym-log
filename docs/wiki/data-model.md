@@ -15,8 +15,9 @@ gyms ─┬─< gym_staff >── auth.users
 |---|---|---|
 | `gyms` | 체육관(테넌트) | `name` 비어 있으면 안 됨 |
 | `gym_staff` | 직원 소속 | PK `(gym_id, user_id)`, `role in ('owner','staff')` |
-| `members` | 회원 | `name` 필수, `status in ('active','paused','inactive')`, `unique (gym_id, id)` |
-| `attendances` | 입장 출석 | FK `(gym_id, member_id) → members` cascade |
+| `members` | 회원 | `name` 필수, `status in ('active','paused','inactive')`, `unique (gym_id, id)`, `unique (gym_id, phone)` (phone은 숫자만) |
+| `memberships` | 이용권(기간권) | `starts_on ≤ ends_on`, FK `(gym_id, member_id) → members` cascade, 내용 컬럼(`name`, 날짜, `memo`)만 수정 가능. 상태는 저장하지 않고 `lib/membership.ts`에서 계산 |
+| `attendances` | 입장 출석 | FK `(gym_id, member_id) → members` cascade, 활성 회원만 insert 가능 |
 | `classes` | 수업 일정 | `starts_at` 필수, `duration_min > 0`, `capacity > 0` 또는 null(무제한) |
 | `class_bookings` | 수업 예약·참석 | PK `(class_id, member_id)`, `attended` boolean, 두 복합 FK cascade |
 
@@ -25,7 +26,8 @@ gyms ─┬─< gym_staff >── auth.users
 ## 규칙
 
 - **삭제는 cascade.** 회원을 지우면 출석·예약이 함께 지워진다. 화면에서는 `SubmitButton confirm`으로 확인을 받는다.
-- **정원**: `class_bookings` insert 트리거 `check_class_capacity`가 수업 행을 `for update`로 잠그고 인원을 센다. 동시 예약에도 정원을 넘지 않는다. 예약은 `attended` 컬럼만 update 가능(다른 수업으로 옮겨 정원을 우회하는 것 차단).
+- **회원**: 전화번호는 트리거 `normalize_member_phone`이 숫자만 남겨 저장(표시는 `fmtPhone`, 검색은 `memberFilter`). 체육관 안에서 중복 불가(`23505`). 정지·만료 회원 출석은 `check_member_active`가 거부(`MEM01`).
+- **정원**: `class_bookings` insert 트리거 `check_class_capacity`가 수업 행을 `for update`로 잠그고 인원을 센다. 동시 예약에도 정원을 넘지 않는다(초과 시 `CLS01`). 수업 정원을 예약 인원보다 줄이는 update는 `check_class_capacity_update`가 거부(`CLS02`). 예약은 `attended` 컬럼만 update 가능(다른 수업으로 옮겨 정원을 우회하는 것 차단).
 - **시간**: 모든 시각은 `timestamptz`(UTC 저장). 화면·"오늘" 계산은 KST (`lib/time.ts`).
 
 ## 함수
@@ -33,7 +35,10 @@ gyms ─┬─< gym_staff >── auth.users
 | 함수 | 종류 | 설명 |
 |---|---|---|
 | `create_gym(name)` | security definer RPC | 체육관 + owner 행을 한 번에 생성. 익명 호출 불가 |
-| `check_class_capacity()` | 트리거 | 정원 초과 예약 차단 |
+| `check_member_active()` | 트리거 | 정지·만료 회원 출석 차단 (`MEM01`) |
+| `normalize_member_phone()` | 트리거 | 회원 전화번호를 숫자만 남겨 저장 |
+| `check_class_capacity()` | 트리거 | 정원 초과 예약 차단 (`CLS01`) |
+| `check_class_capacity_update()` | 트리거 | 정원을 현재 예약 인원보다 줄이는 수정 차단 (`CLS02`) |
 
 ## 권한(Grant)
 

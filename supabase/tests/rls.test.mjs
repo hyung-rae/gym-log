@@ -71,7 +71,7 @@ test("수업 정원을 넘겨 예약할 수 없다", async () => {
   const cls = (await one(A, "insert into classes (gym_id, title, starts_at, capacity) values ($1, '스피닝', now(), 1) returning id", [gymA])).id;
   const m2 = (await one(A, "insert into members (gym_id, name) values ($1, '박민수') returning id", [gymA])).id;
   await as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, memberA]);
-  await assert.rejects(as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, m2]), /정원이 가득/);
+  await assert.rejects(as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, m2]), { code: "CLS01" });
 
   // 다른 수업 예약의 class_id를 바꿔 정원을 우회할 수 없다 (참석 여부만 수정 가능)
   const open = (await one(A, "insert into classes (gym_id, title, starts_at) values ($1, '요가', now()) returning id", [gymA])).id;
@@ -80,13 +80,62 @@ test("수업 정원을 넘겨 예약할 수 없다", async () => {
   await as(A, "update class_bookings set attended = true where class_id = $1", [open]);
 });
 
+test("수업 정원을 현재 예약 인원보다 줄일 수 없다", async () => {
+  const cls = (await one(A, "insert into classes (gym_id, title, starts_at, capacity) values ($1, '필라테스', now(), 3) returning id", [gymA])).id;
+  const m3 = (await one(A, "insert into members (gym_id, name) values ($1, '최지우') returning id", [gymA])).id;
+  for (const m of [memberA, m3]) await as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, m]);
+
+  await assert.rejects(as(A, "update classes set capacity = 1 where id = $1", [cls]), { code: "CLS02" });
+  await as(A, "update classes set capacity = 2, title = '필라테스 A' where id = $1", [cls]); // 예약 인원과 같으면 허용
+  await as(A, "update classes set capacity = null where id = $1", [cls]); // 무제한
+  assert.equal((await one(A, "select title, capacity from classes where id = $1", [cls])).title, "필라테스 A");
+});
+
 test("나중에 추가되는 테이블도 익명에게 열리지 않는다", async () => {
   await db.exec("create table public.later (id int)");
   await assert.rejects(as(null, "select * from later"), /permission denied/);
 });
 
-test("회원 삭제 시 출석·예약이 함께 지워진다", async () => {
+test("정지·만료 회원은 출석할 수 없다", async () => {
+  const m = (await one(A, "insert into members (gym_id, name, status) values ($1, '정지회원', 'paused') returning id", [gymA])).id;
+  await assert.rejects(as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, m]), /활성 회원만/);
+});
+
+test("전화번호는 숫자만 저장되고 체육관 안에서 중복될 수 없다", async () => {
+  const m = await one(A, "insert into members (gym_id, name, phone) values ($1, '최지우', '010-1111-2222') returning phone", [gymA]);
+  assert.equal(m.phone, "01011112222");
+  assert.equal((await one(A, "insert into members (gym_id, name, phone) values ($1, '번호없음', ' - ') returning phone", [gymA])).phone, null);
+  await assert.rejects(as(A, "insert into members (gym_id, name, phone) values ($1, '중복', '01011112222')", [gymA]), /duplicate key/);
+  await as(B, "insert into members (gym_id, name, phone) values ($1, '다른짐', '01011112222')", [gymB]); // 다른 체육관은 허용
+});
+
+test("이용권: 다른 체육관 회원에게 만들 수 없고, 다른 체육관 이용권은 보이지 않는다", async () => {
+  const ins = "insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '3개월권', '2026-12-01', '2027-02-28') returning id";
+  await assert.rejects(as(A, ins, [gymA, memberB]), /foreign key/);
+  await assert.rejects(as(A, ins, [gymB, memberB]), /row-level security/);
+  await as(B, ins, [gymB, memberB]);
+  assert.equal((await as(A, "select * from memberships where member_id = $1", [memberB])).length, 0);
+  await as(A, "delete from memberships where member_id = $1", [memberB]);
+  assert.equal((await as(B, "select * from memberships where member_id = $1", [memberB])).length, 1);
+});
+
+test("이용권: 종료일이 시작일보다 빠를 수 없고, 다른 회원으로 옮길 수 없다", async () => {
+  const ins = "insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '1개월권', $3, $4) returning id";
+  await assert.rejects(as(A, ins, [gymA, memberA, "2026-12-10", "2026-12-09"]), { code: "23514" });
+  const id = (await one(A, ins, [gymA, memberA, "2026-12-10", "2026-12-10"])).id; // 하루짜리는 허용
+  const other = (await one(A, "insert into members (gym_id, name) values ($1, '이동대상') returning id", [gymA])).id;
+  await assert.rejects(as(A, "update memberships set member_id = $1 where id = $2", [other, id]), /permission denied/);
+  await as(A, "update memberships set ends_on = '2027-01-09', memo = '연장' where id = $1", [id]);
+});
+
+test("이용권이 없어도 활성 회원은 출석할 수 있다 (경고만, PRD D-2)", async () => {
+  const m = (await one(A, "insert into members (gym_id, name) values ($1, '이용권없음') returning id", [gymA])).id;
+  await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, m]);
+});
+
+test("회원 삭제 시 출석·예약·이용권이 함께 지워진다", async () => {
   await as(A, "delete from members where id = $1", [memberA]);
   assert.equal((await as(A, "select * from attendances where member_id = $1", [memberA])).length, 0);
   assert.equal((await as(A, "select * from class_bookings where member_id = $1", [memberA])).length, 0);
+  assert.equal((await as(A, "select * from memberships where member_id = $1", [memberA])).length, 0);
 });

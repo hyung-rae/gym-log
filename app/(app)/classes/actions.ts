@@ -19,6 +19,22 @@ export async function createClass(fd: FormData) {
   redirect("/classes");
 }
 
+export async function updateClass(id: string, fd: FormData) {
+  const { supabase } = await requireGym();
+  const { error } = await supabase
+    .from("classes")
+    .update({
+      title: text(fd, "title"),
+      instructor: text(fd, "instructor"),
+      starts_at: localInputToISO(text(fd, "starts_at")),
+      duration_min: text(fd, "duration_min"),
+      capacity: text(fd, "capacity"), // 빈 값 = 무제한. 예약 인원보다 작으면 트리거가 거부(CLS02)
+    })
+    .eq("id", id);
+  failIf(error, `/classes/${id}`);
+  redirect(`/classes/${id}`);
+}
+
 export async function deleteClass(id: string) {
   const { supabase } = await requireGym();
   const { error } = await supabase.from("classes").delete().eq("id", id);
