@@ -6,7 +6,10 @@ import { signIn } from "./actions";
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <main className="mx-auto mt-24 max-w-sm space-y-4 p-6">
-      <h1 className="text-xl font-bold">Gym Log</h1>
+      <div>
+        <h1 className="text-xl font-bold">관리자 로그인</h1>
+        <p className="text-sm text-neutral-500">체육관 대표와 직원이 로그인합니다</p>
+      </div>
       <ErrorNote searchParams={searchParams} />
       <form action={signIn} className="card space-y-3">
         <label className="label">
@@ -21,9 +24,15 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
         <SubmitButton className="btn w-full">로그인</SubmitButton>
       </form>
       <p className="text-center text-sm text-neutral-500">
-        계정이 없나요?{" "}
+        체육관을 처음 등록하나요?{" "}
         <Link href="/signup" className="font-medium text-brand underline dark:text-brand-light">
-          회원가입
+          체육관 시작하기
+        </Link>
+      </p>
+      <p className="text-center text-sm text-neutral-500">
+        체육관 회원이신가요?{" "}
+        <Link href="/m/login" className="underline">
+          회원 로그인
         </Link>
       </p>
       {/* 입구 태블릿은 가입 없이 키오스크 코드로 연결 */}
