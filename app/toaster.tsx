@@ -22,6 +22,9 @@ const NOTICES: Record<string, string> = {
   invite_created: "초대 코드를 만들었습니다.",
   invite_deleted: "초대 코드를 삭제했습니다.",
   staff_removed: "해제했습니다.",
+  linked: "체육관과 연결했습니다.",
+  link_code_created: "연결 코드를 만들었습니다.",
+  unlinked: "연결을 해제했습니다.",
 };
 
 // 화면 오른쪽 아래(모바일은 하단 탭 위) 성공 알림. 4초 뒤 사라진다. 모든 레이어보다 위(시스템 UI).

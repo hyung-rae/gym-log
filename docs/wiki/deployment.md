@@ -18,13 +18,21 @@
    - Supabase CLI: `supabase link --project-ref <ref>` 후 `supabase db push`
 3. Authentication > URL Configuration
    - Site URL: 프로덕션 주소
-   - Redirect URLs: `http://localhost:3000/auth/callback`, `https://<도메인>/auth/callback`, 프리뷰 배포를 쓰면 `https://*-<팀>.vercel.app/auth/callback`
+   - Redirect URLs: `http://localhost:3000/auth/callback**`, `https://<도메인>/auth/callback**`, 프리뷰 배포를 쓰면 `https://*-<팀>.vercel.app/auth/callback**`
+     (끝의 `**`: 회원 카카오 로그인은 `/auth/callback?next=/m`으로 돌아오므로 쿼리까지 허용)
 4. **이메일 인증 템플릿 변경 (권장)** — Authentication > Emails > Confirm signup 의 링크를
    `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email` 로 바꾼다.
    기본 템플릿(PKCE `code`)은 **가입한 브라우저에서만** 인증된다. PC에서 가입하고 휴대폰 메일로 열면 실패 화면이 뜬다.
    템플릿 Source 편집은 **custom SMTP를 설정해야** 열린다(Authentication > Emails > SMTP Settings). 기본 SMTP는 조직 팀원 주소로만, 시간당 몇 통만 보내므로 실사용 전에는 어차피 필요하다.
    현재 설정: Gmail SMTP (`smtp.gmail.com:587`, 앱 비밀번호, 하루 약 500통). 도메인이 생기면 Resend 등으로 옮긴다.
-5. (선택) 직원 전용이므로, 아무나 가입하는 것을 막으려면 Authentication > Sign In / Providers에서 가입을 끄고 직원 계정은 대시보드에서 초대한다.
+5. (선택) 이메일 가입을 막으려면 Authentication > Sign In / Providers > Email에서 가입을 끈다. 이때 **카카오 가입은 켜 둔다**(회원 로그인). 직원·키오스크 계정은 대시보드에서 만들고 `/staff` 초대 코드로 합류.
+6. **카카오 로그인 (회원 화면 `/m`)**
+   - Kakao Developers: 앱 생성 → 플랫폼 키의 **REST API 키**(= Client ID), **카카오 로그인 Client Secret** 활성화 후 코드 복사(= Client Secret).
+   - 카카오 로그인 사용 설정 **ON**, Redirect URI에 `https://<project-ref>.supabase.co/auth/v1/callback` 등록.
+   - 동의 항목: `profile_nickname`, `profile_image` 둘 다 설정. **`account_email`은 비즈 앱만 받을 수 있으므로 넣지 않는다.**
+   - ⚠️ 첫 배포 전 실제 카카오 로그인 1회로 확인: Supabase가 기본으로 요청하는 동의 항목이 앱에 설정되지 않았으면 카카오가 `KOE205`를 낸다. 나면 오류 메시지의 동의 항목을 추가하거나 비즈 앱으로 전환.
+   - Supabase > Authentication > Sign In / Providers > Kakao: Enabled, Client ID·Secret 입력, **Allow users without an email ON**.
+   - 카카오로 로그인한 계정은 회원 계정으로만 쓰인다 (`lib/gym.ts`의 `isMemberAccount`): 체육관 만들기·직원 초대 코드로 가지 않는다.
 
 ## Vercel
 

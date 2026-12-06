@@ -11,6 +11,7 @@ import { deleteMember, updateMember } from "../actions";
 import { PageHeader } from "@/app/page-header";
 import { STATUS, STATUS_TONE } from "../status";
 import { ClassHistory } from "./class-history";
+import { MemberLink } from "./member-link";
 
 async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">) {
   const { id } = await params;
@@ -87,6 +88,10 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
           {!visits?.length && <li>출석 기록이 없습니다.</li>}
         </ul>
       </section>
+
+      <Suspense fallback={<ListSkeleton rows={2} />}>
+        <MemberLink supabase={supabase} memberId={id} linked={!!m.user_id} />
+      </Suspense>
 
       <Suspense fallback={<ListSkeleton rows={3} />}>
         <ClassHistory supabase={supabase} gymId={gymId} memberId={id} />

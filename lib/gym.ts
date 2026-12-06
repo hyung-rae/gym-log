@@ -1,6 +1,11 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import type { JwtPayload } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+
+// 회원 계정 = 카카오로 로그인한 계정. 직원·키오스크는 이메일 계정이다 (PRD 회원용 화면 M2).
+// shortcut: 직원이 카카오로 로그인하는 경우는 지원하지 않는다. 필요해지면 계정 종류를 별도 표로 둔다.
+export const isMemberAccount = (claims: JwtPayload) => claims.app_metadata?.provider === "kakao";
 
 // 모든 페이지·서버 액션의 진입점: 로그인 직원(owner/staff) + 소속 체육관. 키오스크 계정은 /kiosk로.
 // 나중에 AI 에이전트 도구도 이 함수로 같은 세션·같은 RLS 범위에서 CRUD하면 된다.
@@ -19,7 +24,8 @@ export async function requireGym() {
     .maybeSingle();
   // 조회 실패를 "소속 없음"으로 착각해 체육관을 새로 만들게 하지 않도록
   if (error) throw error;
-  if (!staff) redirect("/onboarding");
+  // 회원 계정은 절대 체육관 만들기(/onboarding)로 가지 않는다
+  if (!staff) redirect(isMemberAccount(auth.claims) ? "/m" : "/onboarding");
   // 업무 테이블 RLS도 owner/staff만 통과시키지만(20261206000700_kiosk.sql), 빈 화면 대신 키오스크 화면으로 보낸다
   if (staff.role === "kiosk") redirect("/kiosk");
 
@@ -44,6 +50,21 @@ export async function requireKiosk() {
     .limit(1)
     .maybeSingle();
   if (error) throw error;
-  if (staff?.role !== "kiosk") redirect(staff ? "/" : "/onboarding");
+  if (staff?.role !== "kiosk") redirect(staff ? "/" : isMemberAccount(auth.claims) ? "/m" : "/onboarding");
   return { supabase, gymName: (staff.gyms as unknown as { name: string } | null)?.name ?? "" };
+}
+
+// 회원 화면(/m) 진입점: 카카오 회원 계정만. 직원·키오스크 계정은 각자 화면으로.
+// 연결 목록은 RPC로만 (회원은 members 테이블을 읽을 수 없다)
+export async function requireMember() {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  if (!auth?.claims) redirect("/m/login");
+  if (!isMemberAccount(auth.claims)) redirect("/");
+  const { data, error } = await supabase.rpc("my_member_links");
+  if (error) throw error;
+  return {
+    supabase,
+    memberships: data as { gym_id: string; gym_name: string; member_id: string; name: string; status: "active" | "paused" | "inactive" }[],
+  };
 }

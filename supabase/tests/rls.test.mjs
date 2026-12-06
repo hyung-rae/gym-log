@@ -15,6 +15,8 @@ await db.exec(`
   create table auth.users (id uuid primary key, email text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create function auth.jwt() returns jsonb language sql stable as
+    $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
   grant usage on schema auth, public to anon, authenticated;
   -- Supabase 기본값: public에 새로 만든 테이블·함수는 anon/authenticated에 전체 권한
   alter default privileges in schema public grant all on tables to anon, authenticated;
@@ -26,9 +28,16 @@ const A = "00000000-0000-0000-0000-00000000000a";
 const B = "00000000-0000-0000-0000-00000000000b";
 await db.exec(`insert into auth.users values ('${A}'), ('${B}')`);
 
+// 카카오로 로그인한 회원 계정 (JWT app_metadata.provider = 'kakao'). 나머지는 이메일 계정
+const KAKAO = new Set();
 // 지정한 사용자로 쿼리 실행 (null = 익명)
 async function as(user, sql, params) {
-  await db.exec(user ? `set role authenticated; set request.jwt.claim.sub = '${user}'` : `set role anon; reset request.jwt.claim.sub`);
+  const claims = JSON.stringify({ sub: user, app_metadata: { provider: KAKAO.has(user) ? "kakao" : "email" } });
+  await db.exec(
+    user
+      ? `set role authenticated; set request.jwt.claim.sub = '${user}'; set request.jwt.claims = '${claims}'`
+      : `set role anon; reset request.jwt.claim.sub; reset request.jwt.claims`,
+  );
   try {
     return (await db.query(sql, params)).rows;
   } finally {
@@ -324,10 +333,11 @@ test("회원 삭제 시 출석·예약·이용권이 함께 지워진다", async
 const K = "00000000-0000-0000-0000-0000000000a1"; // gymA 키오스크
 const S = "00000000-0000-0000-0000-0000000000a2"; // gymA 직원
 const X = "00000000-0000-0000-0000-0000000000a3"; // 어디에도 속하지 않은 계정
-await db.query("insert into auth.users values ($1, 'kiosk@a.test'), ($2, 's@a.test'), ($3, 'x@a.test')", [K, S, X]);
 const invite = async (user, role) => (await one(user, "select public.create_invite($1) as code", [role])).code;
 
 test("초대 코드: owner만 발급하고, 새 계정이 1회만 쓰며, 만료·이미 소속이면 거부", async () => {
+  // 테스트 안에서 넣는다: 최상위 await는 앞 테스트(역할 전환 중)와 겹칠 수 있다
+  await db.query("insert into auth.users values ($1, 'kiosk@a.test'), ($2, 's@a.test'), ($3, 'x@a.test')", [K, S, X]);
   const kcode = await invite(A, "kiosk");
   assert.match(kcode, /^[A-HJ-NP-Z2-9]{8}$/);
   const redeem = async (user, code) => (await one(user, "select public.redeem_invite($1) as r", [code])).r;
@@ -407,4 +417,76 @@ test("owner가 키오스크를 해제하면 더 이상 쓸 수 없고, owner는 
   assert.equal((await as(A, "select * from public.gym_staff_list() where role = 'owner'")).length, 1);
   await as(A, "select public.remove_gym_staff($1)", [K]);
   await assert.rejects(as(K, "select * from public.kiosk_find('7777')"), { code: "42501" });
+});
+
+// 회원 연결 (PRD 회원용 화면 M2) ----------------------------------------
+const M1 = "00000000-0000-0000-0000-0000000000b1"; // 카카오 회원 계정
+const M2 = "00000000-0000-0000-0000-0000000000b2";
+KAKAO.add(M1).add(M2);
+
+test("회원 연결: 직원이 코드 발급, 회원이 1회 사용, 본인 정보만 보이고 업무 테이블은 못 읽는다", async () => {
+  // 테스트 안에서 넣는다: 최상위 await는 앞 테스트(역할 전환 중)와 겹칠 수 있다
+  await db.query("insert into auth.users values ($1, null), ($2, null)", [M1, M2]); // 이메일 없는 카카오 계정
+  const m = (await one(A, "insert into members (gym_id, name, phone) values ($1, '연결회원', '01055550001') returning id", [gymA])).id;
+  const code = async (user, member) => (await one(user, "select public.create_link_code($1) as c", [member])).c;
+  const redeem = async (user, c) => (await one(user, "select public.redeem_link_code($1) as r", [c])).r;
+
+  await assert.rejects(as(B, "select public.create_link_code($1)", [m]), { code: "42501" }); // 다른 체육관 직원
+  const first = await code(S, m); // 직원도 발급 가능
+  const c = await code(A, m); // 다시 발급하면 이전 코드는 무효
+  assert.match(c, /^[A-HJ-NP-Z2-9]{8}$/);
+  assert.equal(await redeem(M1, first), "LNK01");
+  assert.equal((await as(A, "select code from member_link_codes where member_id = $1", [m])).length, 1);
+  assert.equal((await as(B, "select code from member_link_codes")).length, 0);
+
+  assert.equal(await redeem(S, c), "LNK04"); // 직원 계정은 회원 연결 불가
+  assert.equal(await redeem(X, c), "LNK04"); // 소속 없는 이메일 계정도 불가 (회원 = 카카오 계정)
+  assert.equal(await redeem(M1, c.toLowerCase()), "ok");
+  assert.equal(await redeem(M2, c), "LNK01"); // 1회용
+  assert.deepEqual(
+    (await as(M1, "select gym_name, name, status from public.my_member_links()")).map((r) => [r.gym_name, r.name, r.status]),
+    [["A짐", "연결회원", "active"]],
+  );
+  assert.equal((await as(M2, "select * from public.my_member_links()")).length, 0);
+  for (const t of ["members", "attendances", "classes", "class_bookings", "memberships", "member_link_codes"])
+    assert.equal((await as(M1, `select * from ${t}`)).length, 0, t);
+
+  // 같은 체육관 다른 회원에 같은 계정 → LNK02 (이미 연결된 회원에는 코드 발급 자체가 안 됨: 아래)
+  const other = (await one(A, "insert into members (gym_id, name) values ($1, '다른회원') returning id", [gymA])).id;
+  assert.equal(await redeem(M1, await code(A, other)), "LNK02");
+
+  // 직원이 user_id를 직접 바꿀 수 없다 (연결은 코드로만)
+  await assert.rejects(as(A, "update members set user_id = $2 where id = $1", [other, M2]), { code: "42501" });
+  await assert.rejects(as(A, "insert into members (gym_id, name, user_id) values ($1, '직접', $2)", [gymA, M2]), { code: "42501" });
+  await as(A, "update members set memo = '메모' where id = $1", [m]); // 다른 컬럼 수정은 그대로
+
+  await assert.rejects(as(A, "select public.create_link_code($1)", [m]), { code: "LNK02" }); // 연결된 회원엔 발급 안 함
+  await assert.rejects(as(A, "select public.random_code()"), /permission denied/);
+
+  // 해제: 다른 체육관 직원은 불가, 같은 체육관 직원은 가능
+  await assert.rejects(as(B, "select public.unlink_member($1)", [m]), { code: "42501" });
+  await as(S, "select public.unlink_member($1)", [m]);
+  assert.equal((await as(M1, "select * from public.my_member_links()")).length, 0);
+});
+
+test("회원 연결: 만료·시도 초과·키오스크, 카카오 계정은 체육관 생성·직원 합류 불가", async () => {
+  const m = (await one(A, "insert into members (gym_id, name) values ($1, '만료테스트') returning id", [gymA])).id;
+  const redeem = async (user, c) => (await one(user, "select public.redeem_link_code($1) as r", [c])).r;
+  const c = (await one(A, "select public.create_link_code($1) as c", [m])).c;
+  await db.query("update member_link_codes set expires_at = now() - interval '1 second' where code = $1", [c]);
+  assert.equal(await redeem(M2, c), "LNK01"); // 만료
+
+  // 해제되지 않은 키오스크도 코드 발급 불가
+  const K2 = "00000000-0000-0000-0000-0000000000a4";
+  await db.query("insert into auth.users values ($1, 'kiosk2@a.test')", [K2]);
+  await as(K2, "select public.redeem_invite($1)", [(await one(A, "select public.create_invite('kiosk') as c")).c]);
+  await assert.rejects(as(K2, "select public.create_link_code($1)", [m]), { code: "42501" });
+
+  // 카카오 계정은 체육관을 만들거나 초대 코드로 합류할 수 없다
+  await assert.rejects(as(M2, "select public.create_gym('회원짐')"), { code: "42501" });
+  await assert.rejects(as(M2, "select public.redeem_invite($1)", [(await one(A, "select public.create_invite('staff') as c")).c]), { code: "42501" });
+
+  // 틀린 코드는 초대 코드와 합쳐 1시간 10회: M2는 앞에서 2번 틀렸다
+  for (let i = 0; i < 8; i++) assert.equal(await redeem(M2, "WRONG" + i), "LNK01");
+  assert.equal(await redeem(M2, (await one(A, "select public.create_link_code($1) as c", [m])).c), "LNK03");
 });

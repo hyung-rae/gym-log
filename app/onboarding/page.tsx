@@ -4,9 +4,13 @@ import { ErrorNote } from "@/app/error-note";
 import { SubmitButton } from "@/app/submit-button";
 import { createClient } from "@/lib/supabase/server";
 import { failIf, text } from "@/lib/form";
+import { isMemberAccount } from "@/lib/gym";
 
 // 이미 체육관에 속한 계정(직원·키오스크 포함)은 여기서 아무것도 하지 않고 각자 화면으로. create_gym은 DB에서도 키오스크를 막는다
 async function leaveIfMember(supabase: Awaited<ReturnType<typeof createClient>>) {
+  // 카카오 회원 계정은 체육관을 만들거나 직원으로 합류하지 않는다 → 회원 화면으로
+  const { data: auth } = await supabase.auth.getClaims();
+  if (auth?.claims && isMemberAccount(auth.claims)) redirect("/m");
   const { data, error } = await supabase.from("gym_staff").select("gym_id").limit(1);
   if (error) throw error;
   if (data.length) redirect("/");

@@ -22,6 +22,11 @@ const MESSAGES: Record<string, string> = {
   INV01: "초대 코드가 없거나 만료·사용되었습니다. 대표에게 새 코드를 받아 주세요.", // redeem_invite
   INV02: "이미 체육관에 속한 계정입니다. 키오스크는 새 계정으로 가입해 코드를 입력해 주세요.", // redeem_invite
   INV03: "코드를 너무 많이 틀렸습니다. 1시간 뒤에 다시 시도해 주세요.", // redeem_invite
+  LNK01: "연결 코드가 없거나 만료·사용되었습니다. 데스크에서 새 코드를 받아 주세요.", // redeem_link_code
+  LNK02: "이미 연결된 회원입니다.", // redeem_link_code, create_link_code
+  LNK03: "코드를 너무 많이 틀렸습니다. 1시간 뒤에 다시 시도해 주세요.", // redeem_link_code
+  LNK04: "회원 계정(카카오 로그인)으로만 연결할 수 있습니다. 직원 계정은 연결할 수 없습니다.", // redeem_link_code
+  login_failed: "카카오 로그인에 실패했습니다. 다시 시도해 주세요.",
   invalid_credentials: "이메일 또는 비밀번호가 올바르지 않습니다.",
   email_not_confirmed: "이메일 인증을 먼저 완료해 주세요.",
   user_already_exists: "이미 가입된 이메일입니다.",
