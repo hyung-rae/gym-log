@@ -26,12 +26,25 @@
    템플릿 Source 편집은 **custom SMTP를 설정해야** 열린다(Authentication > Emails > SMTP Settings). 기본 SMTP는 조직 팀원 주소로만, 시간당 몇 통만 보내므로 실사용 전에는 어차피 필요하다.
    현재 설정: Gmail SMTP (`smtp.gmail.com:587`, 앱 비밀번호, 하루 약 500통). 도메인이 생기면 Resend 등으로 옮긴다.
 5. (선택) 이메일 가입을 막으려면 Authentication > Sign In / Providers > Email에서 가입을 끈다. 이때 **카카오 가입은 켜 둔다**(회원 로그인). 직원·키오스크 계정은 대시보드에서 만들고 `/staff` 초대 코드로 합류.
-6. **카카오 로그인 (회원 화면 `/m`)**
-   - Kakao Developers: 앱 생성 → 플랫폼 키의 **REST API 키**(= Client ID), **카카오 로그인 Client Secret** 활성화 후 코드 복사(= Client Secret).
-   - 카카오 로그인 사용 설정 **ON**, Redirect URI에 `https://<project-ref>.supabase.co/auth/v1/callback` 등록.
-   - 동의 항목: `profile_nickname`, `profile_image` 둘 다 설정. **`account_email`은 비즈 앱만 받을 수 있으므로 넣지 않는다.**
-   - ⚠️ 첫 배포 전 실제 카카오 로그인 1회로 확인: Supabase가 기본으로 요청하는 동의 항목이 앱에 설정되지 않았으면 카카오가 `KOE205`를 낸다. 나면 오류 메시지의 동의 항목을 추가하거나 비즈 앱으로 전환.
-   - Supabase > Authentication > Sign In / Providers > Kakao: Enabled, Client ID·Secret 입력, **Allow users without an email ON**.
+6. **카카오 로그인 (회원 화면 `/m`)** — 메뉴 이름은 2026-12 Kakao·Supabase 문서 기준
+   - **Kakao Developers** (developers.kakao.com)
+     1. 앱 생성. [앱] > [일반] > [앱 기본 정보]의 "앱 대표 도메인"에 서비스 주소.
+     2. [앱] > [플랫폼 키] > [REST API 키] 값 복사 (= Supabase Client ID).
+     3. 같은 [REST API 키] 편집 화면의 **[리다이렉트 URI]**에 `https://<project-ref>.supabase.co/auth/v1/callback` 등록 (현재 `gqkczupdinnlwwvhipiu`). [카카오 로그인] 메뉴가 아니다. 우리 앱 `/auth/callback`이 아니라 Supabase 주소.
+     4. 같은 화면 [클라이언트 시크릿]: 코드 생성, **[활성화] ON**, 코드 복사 (= Supabase Client Secret).
+     5. [카카오 로그인] > [사용 설정] > [상태] **ON** (OFF면 `KOE004`). OpenID Connect는 필요 없다.
+     6. [카카오 로그인] > [동의항목]: `profile_nickname`(닉네임), `profile_image`(프로필 사진) 설정. **`account_email`은 비즈 앱만 설정할 수 있으므로 넣지 않는다.** Web 플랫폼 "사이트 도메인"은 필요 없다.
+   - **Supabase** > Authentication > Sign In / Providers > Kakao: Enabled, Client ID·Secret 입력, **Allow users without an email ON**. Redirect URLs는 위 3번(`/auth/callback**`).
+   - ⚠️ 첫 배포 전 실제 카카오 로그인 1회로 확인: `/m/login` → 카카오 동의 → `/m/link` → 직원이 회원 상세에서 발급한 연결 코드 입력 → `/m` 시간표.
+   - 오류 코드
+
+     | 코드 | 원인 | 해결 |
+     |---|---|---|
+     | `KOE004` | 카카오 로그인 상태 OFF | 위 5 |
+     | `KOE006` | 리다이렉트 URI 미등록·오타 | 위 3 (끝에 `/` 없이 정확히) |
+     | `KOE010` | 클라이언트 시크릿 불일치 | 위 4 코드를 다시 복사해 Supabase에 입력 |
+     | `KOE205` | 앱에 설정하지 않은 동의항목 요청 (메시지에 항목 표시) | 해당 항목 설정. `account_email`이면 [앱] > [일반] > [비즈니스 정보]에서 **개인 개발자 비즈 앱** 전환(사업자번호 없이 본인인증·약관 동의) 후 이메일을 선택 동의로 |
+     | `/m/login?error=login_failed` | 카카오에서 돌아왔지만 세션 발급 실패 | 위 3번 Redirect URLs, 시작한 브라우저에서 끝까지 진행했는지 |
    - 카카오로 로그인한 계정은 회원 계정으로만 쓰인다 (`lib/gym.ts`의 `isMemberAccount`): 체육관 만들기·직원 초대 코드로 가지 않는다.
 
 ## Vercel
