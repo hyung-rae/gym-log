@@ -11,7 +11,7 @@ const db = new PGlite();
 
 // Supabase가 제공하는 auth 스키마·역할의 최소 스텁
 await db.exec(`
-  create role anon; create role authenticated;
+  create role anon; create role authenticated; create role service_role;
   create schema auth;
   create table auth.users (id uuid primary key, email text, encrypted_password text);
   create function auth.uid() returns uuid language sql stable as
@@ -909,6 +909,17 @@ test("가입 ①단계: 비밀번호까지 정한 이메일만 가입됨(대소�
   assert.equal(await registered("  Owner@E.test "), true);
   assert.equal(await registered("halfway@e.test"), false);
   assert.equal(await registered("nobody@e.test"), false);
+});
+
+test("직원 비밀번호 변경 표시: 본인 행만 바뀌고, 대표 목록에 보인다", async () => {
+  const changed = async () =>
+    Object.fromEntries((await as(A, "select user_id, password_changed_at from public.gym_staff_list()")).map((r) => [r.user_id, r.password_changed_at]));
+  assert.equal((await changed())[S], null);
+  await as(S, "select public.mark_password_changed()");
+  const after = await changed();
+  assert.ok(after[S]);
+  assert.equal(after[A], null); // 다른 사람 행은 그대로
+  await assert.rejects(as(null, "select public.mark_password_changed()"), /permission denied/);
 });
 
 // 원격 DB는 새 함수를 authenticated에 자동으로 열지 않는다. 이 하네스는 기본으로 열어 두므로 놓친 grant를 잡지 못한다:

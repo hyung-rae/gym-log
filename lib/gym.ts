@@ -9,6 +9,12 @@ export const isMemberAccount = (claims: JwtPayload) => claims.app_metadata?.prov
 // 키오스크 기기 = 익명 로그인 계정 (기기 연결 코드, /kiosk/setup). 키오스크 외에는 아무 데도 합류하지 못한다 (DB redeem_invite·create_gym)
 export const isAnonymousAccount = (claims: JwtPayload) => claims.is_anonymous === true;
 
+// 직원 아이디는 내부 주소로 저장한다 (가입·메일 없음. .invalid는 실제로 없는 도메인이라 메일이 갈 수 없다)
+const STAFF_DOMAIN = "staff.gymlog.invalid";
+export const STAFF_ID = /^[a-z0-9_]{4,20}$/;
+export const staffEmail = (id: string) => `${id}@${STAFF_DOMAIN}`;
+export const staffId = (email: string | null) => (email?.endsWith(`@${STAFF_DOMAIN}`) ? email.slice(0, -STAFF_DOMAIN.length - 1) : null);
+
 // 모든 페이지·서버 액션의 진입점: 로그인 직원(owner/staff) + 소속 체육관. 키오스크 계정은 /kiosk로.
 // 나중에 AI 에이전트 도구도 이 함수로 같은 세션·같은 RLS 범위에서 CRUD하면 된다.
 export async function requireGym() {
@@ -19,7 +25,7 @@ export async function requireGym() {
   // shortcut: 여러 체육관 소속이면 첫 번째만 사용. 지점 전환이 필요해지면 쿠키로 선택 gym_id를 저장.
   const { data: staff, error } = await supabase
     .from("gym_staff")
-    .select("gym_id, role, gyms(name)")
+    .select("gym_id, role, password_changed_at, gyms(name)")
     .order("created_at")
     .order("gym_id") // 같은 시각이면 두 진입점이 같은 행을 고르게
     .limit(1)
@@ -34,6 +40,8 @@ export async function requireGym() {
   return {
     supabase,
     role: staff.role as "owner" | "staff",
+    canWrite: staff.role === "owner", // DB can_write()와 같은 규칙. 직원은 읽기 전용이라 쓰기 버튼을 그리지 않는다
+    passwordChangedAt: staff.password_changed_at as string | null,
     gymId: staff.gym_id as string,
     gymName: (staff.gyms as unknown as { name: string } | null)?.name ?? "",
   };

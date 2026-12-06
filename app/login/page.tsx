@@ -10,8 +10,9 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       <ErrorNote searchParams={searchParams} />
       <form action={signIn} className="card space-y-3">
         <label className="label">
-          이메일
-          <input className="input" name="email" type="email" autoComplete="email" required />
+          이메일 또는 아이디
+          <input className="input" name="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required />
+          <span className="font-normal text-neutral-500">직원은 대표에게 받은 아이디를 입력합니다</span>
         </label>
         <label className="label">
           비밀번호

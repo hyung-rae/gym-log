@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { signOut } from "@/app/login/actions";
 import { requireGym } from "@/lib/gym";
 import { Nav, NavLinks, OWNER_NAV } from "./nav";
@@ -34,6 +35,26 @@ async function OwnerNav() {
       <p className="px-2 text-xs font-medium text-neutral-400 group-data-[collapsed]:hidden">설정</p>
       <Nav variant="side" items={OWNER_NAV} label="설정 메뉴" />
     </div>
+  );
+}
+
+// 직원(읽기 전용) 안내 한 줄. 초기 비밀번호를 쓰는 중이면 바꾸기를 권한다 (막지는 않는다)
+async function AccountNotice() {
+  const { role, passwordChangedAt } = await requireGym();
+  if (role !== "staff") return null;
+  const link = (text: string) => (
+    <Link href="/admin/password" className="font-medium text-brand underline dark:text-brand-light">
+      {text}
+    </Link>
+  );
+  return passwordChangedAt ? (
+    <p className="mb-4 rounded-xl bg-neutral-100 px-4 py-2 text-sm text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+      직원 계정은 보기만 할 수 있습니다. 등록·수정은 대표에게 요청해 주세요. · {link("비밀번호 변경")}
+    </p>
+  ) : (
+    <p className="mb-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
+      대표가 정한 초기 비밀번호를 쓰고 있습니다. {link("비밀번호를 바꿔 주세요")} · 직원 계정은 보기만 할 수 있습니다.
+    </p>
   );
 }
 
@@ -103,7 +124,12 @@ export default function AppLayout({ children }: LayoutProps<"/admin">) {
           </Suspense>
 
           <main className="flex-1 lg:overflow-y-auto">
-            <div className="mx-auto max-w-6xl px-4 pt-4 pb-20 lg:px-12 lg:pt-6 lg:pb-16">{children}</div>
+            <div className="mx-auto max-w-6xl px-4 pt-4 pb-20 lg:px-12 lg:pt-6 lg:pb-16">
+              <Suspense fallback={null}>
+                <AccountNotice />
+              </Suspense>
+              {children}
+            </div>
           </main>
         </div>
       </div>

@@ -70,7 +70,9 @@ export function FormDialog({
   }, [storeKey]);
 
   const remember = (form: HTMLFormElement) => {
-    const values = [...new FormData(form)].filter((e): e is [string, string] => typeof e[1] === "string");
+    // 비밀번호는 저장하지 않는다 (실패하면 다시 입력)
+    const secret = new Set(Array.from(form.querySelectorAll<HTMLInputElement>("input[type=password]"), (i) => i.name));
+    const values = [...new FormData(form)].filter((e): e is [string, string] => typeof e[1] === "string" && !secret.has(e[0]));
     sessionStorage.setItem(storeKey, JSON.stringify({ at: Date.now(), values }));
   };
 

@@ -10,6 +10,8 @@ const MESSAGES: Record<string, string> = {
   "22007": "날짜 형식이 올바르지 않습니다.",
   "22008": "존재하지 않는 날짜입니다.",
   "42501": "권한이 없습니다.",
+  STF01: "아이디는 영문 소문자·숫자·_로 4~20자여야 합니다.", // 직원 추가
+  STF02: "이미 사용 중인 아이디입니다. 다른 아이디를 정해 주세요.", // 직원 추가 (Gym Log 전체에서 하나)
   CLS01: "정원이 가득 찼습니다.", // check_class_capacity 트리거
   CLS02: "정원을 현재 예약 인원보다 적게 줄일 수 없습니다.", // check_class_capacity_update 트리거
   CLS03: "휴강한 수업은 예약 추가·취소나 참석 체크를 할 수 없습니다.", // check_class_capacity, check_attend_not_canceled, check_unbook_not_canceled 트리거
@@ -44,10 +46,11 @@ const MESSAGES: Record<string, string> = {
   LNK03: "코드를 너무 많이 틀렸습니다. 1시간 뒤에 다시 시도해 주세요.", // redeem_link_code
   LNK04: "회원 계정(카카오 로그인)으로만 연결할 수 있습니다. 직원 계정은 연결할 수 없습니다.", // redeem_link_code
   login_failed: "카카오 로그인에 실패했습니다. 다시 시도해 주세요.",
-  invalid_credentials: "이메일 또는 비밀번호가 올바르지 않습니다.",
+  invalid_credentials: "이메일(아이디) 또는 비밀번호가 올바르지 않습니다.",
   email_not_confirmed: "이메일 인증을 먼저 완료해 주세요.",
   user_already_exists: "이미 가입된 이메일입니다.",
   weak_password: "비밀번호가 너무 약합니다.",
+  same_password: "지금 비밀번호와 같습니다. 다른 비밀번호를 정해 주세요.",
   over_email_send_rate_limit: "잠시 후 다시 시도해 주세요.",
   otp_expired: "인증 코드가 틀렸거나 만료되었습니다. 다시 확인하거나 새 코드를 받아 주세요.",
   over_request_rate_limit: "잠시 후 다시 시도해 주세요.",
