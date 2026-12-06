@@ -152,23 +152,28 @@ export function DateTimePicker({ name, defaultValue = "", required }: { name: st
   }, [d0, h0, m0]);
 
   return (
-    <div className="grid grid-cols-[1fr_7rem_5.5rem] gap-2">
-      <DatePicker defaultValue={d0} required={required} onChange={setDate} />
-      {/* 시를 안 골랐으면 이 투명 input이 필수 검증 말풍선을 띄운다 (날짜는 DatePicker가 따로 검사) */}
-      <div className="relative">
-        <Select defaultValue={h0} options={HOURS} placeholder="시" onChange={setHour} aria-label="시" />
-        <input
-          ref={hidden}
-          name={name}
-          value={date && hour ? `${date}T${hour}:${minute}` : ""}
-          required={required && !!date}
-          onChange={() => {}}
-          tabIndex={-1}
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-0"
-        />
+    // 들어간 자리 폭(컨테이너 쿼리)으로 배치: 좁으면 날짜 한 줄 + 시·분 한 줄, 넓으면 한 줄 (좁은 옆 패널에서 넘치지 않게)
+    <div className="@container">
+      <div className="grid grid-cols-2 gap-2 @sm:grid-cols-[1fr_7rem_5.5rem]">
+        <div className="col-span-2 @sm:col-span-1">
+          <DatePicker defaultValue={d0} required={required} onChange={setDate} />
+        </div>
+        {/* 시를 안 골랐으면 이 투명 input이 필수 검증 말풍선을 띄운다 (날짜는 DatePicker가 따로 검사) */}
+        <div className="relative">
+          <Select defaultValue={h0} options={HOURS} placeholder="시" onChange={setHour} aria-label="시" />
+          <input
+            ref={hidden}
+            name={name}
+            value={date && hour ? `${date}T${hour}:${minute}` : ""}
+            required={required && !!date}
+            onChange={() => {}}
+            tabIndex={-1}
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-0"
+          />
+        </div>
+        <Select defaultValue={m0} options={minutes} onChange={setMinute} aria-label="분" />
       </div>
-      <Select defaultValue={m0} options={minutes} onChange={setMinute} aria-label="분" />
     </div>
   );
 }

@@ -11,15 +11,17 @@ export function MemberSearch({
   action,
   label,
   autoFocus,
+  className = "card space-y-2",
 }: {
   term: string;
   members: Member[] | null;
   action: (fd: FormData) => Promise<void>;
   label: string;
   autoFocus?: boolean;
+  className?: string; // 다른 카드 안에 넣을 때 card를 뺀다
 }) {
   return (
-    <section className="card space-y-2">
+    <section className={className}>
       <form role="search" className="flex gap-2">
         {/* key: action 후 ?q 없는 URL로 돌아오면 입력창을 비우고 다시 포커스 */}
         <input
