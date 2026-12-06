@@ -1,7 +1,8 @@
 import { SubmitButton } from "@/app/submit-button";
 import { fmtPhone } from "@/lib/form";
 
-type Member = { id: string; name: string; phone: string | null };
+// warning: 출석·예약은 되지만 직원이 알아야 할 것 (예: 이용권 만료, 회원 PRD M-5)
+type Member = { id: string; name: string; phone: string | null; warning?: { text: string; tone: string } | null };
 
 // 회원을 이름/전화번호로 찾아 바로 action 실행 (출석 체크, 수업 예약). 검색은 GET ?q=, action은 hidden member_id를 받는다.
 export function MemberSearch({
@@ -40,6 +41,7 @@ export function MemberSearch({
             <li key={m.id} className="flex items-center gap-3 py-1.5">
               <span className="min-w-0 truncate font-medium">{m.name}</span>
               <span className="shrink-0 text-sm text-neutral-500">{fmtPhone(m.phone)}</span>
+              {m.warning && <span className={`badge shrink-0 ${m.warning.tone}`}>{m.warning.text}</span>}
               <form action={action} className="ml-auto shrink-0">
                 <input type="hidden" name="member_id" value={m.id} />
                 <SubmitButton className="btn">{label}</SubmitButton>

@@ -1,4 +1,4 @@
-// 이용권 날짜 계산 (PRD docs/prd/members.md M-1·M-3·M-6). 날짜는 모두 KST 기준 'YYYY-MM-DD' 문자열이라 문자열 비교로 대소를 판단한다.
+// 이용권 날짜 계산 (PRD docs/wiki/prd-members.md M-1·M-3·M-6). 날짜는 모두 KST 기준 'YYYY-MM-DD' 문자열이라 문자열 비교로 대소를 판단한다.
 // 의존성 없는 순수 함수: lib/membership.test.mjs가 Node로 바로 실행한다.
 
 export type Pass = { starts_on: string; ends_on: string };

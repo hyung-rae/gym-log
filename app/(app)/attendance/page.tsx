@@ -7,7 +7,8 @@ import { PageHeader } from "@/app/page-header";
 import { SubmitButton } from "@/app/submit-button";
 import { memberFilter, searchTerm } from "@/lib/form";
 import { requireGym } from "@/lib/gym";
-import { fmt, todayStartISO } from "@/lib/time";
+import { fmt, kstDay, todayStartISO } from "@/lib/time";
+import { passWarning } from "../members/status";
 import { cancelCheckIn, checkIn } from "./actions";
 
 async function Attendance({ searchParams }: PageProps<"/attendance">) {
@@ -23,7 +24,7 @@ async function Attendance({ searchParams }: PageProps<"/attendance">) {
     term
       ? supabase
           .from("members")
-          .select("id, name, phone")
+          .select("id, name, phone, memberships(starts_on, ends_on)")
           .eq("gym_id", gymId)
           .eq("status", "active")
           .or(memberFilter(term))
@@ -37,7 +38,13 @@ async function Attendance({ searchParams }: PageProps<"/attendance">) {
       <PageHeader title="출석" description="이름이나 전화번호 뒷자리로 찾아 출석 처리합니다" />
       <ErrorNote searchParams={searchParams} />
 
-      <MemberSearch term={term} members={found} action={checkIn.bind(null, null)} label="출석" autoFocus />
+      <MemberSearch
+        term={term}
+        members={found?.map((m) => ({ ...m, warning: passWarning(m.memberships, kstDay()) })) ?? null}
+        action={checkIn.bind(null, null)}
+        label="출석"
+        autoFocus
+      />
 
       <section className="card">
         <h2 className="mb-2 font-semibold">오늘 출석 {today?.length ?? 0}명</h2>

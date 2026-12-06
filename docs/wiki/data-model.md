@@ -28,13 +28,13 @@ gyms ─┬─< gym_staff >── auth.users
 ## 규칙
 
 - **삭제는 cascade.** 회원을 지우면 출석·예약이 함께 지워진다. 화면에서는 `SubmitButton confirm`으로 확인을 받는다.
-- **회원**: 전화번호는 트리거 `normalize_member_phone`이 숫자만 남겨 저장(표시는 `fmtPhone`, 검색은 `memberFilter`). 체육관 안에서 중복 불가(`23505`). 정지·만료 회원 출석은 `check_member_active`가 거부(`MEM01`).
+- **회원**: 전화번호는 트리거 `normalize_member_phone`이 숫자만 남겨 저장(표시는 `fmtPhone`, 검색은 `memberFilter`). 체육관 안에서 중복 불가(`23505`). 정지·탈퇴 회원 출석은 `check_member_active`가 거부(`MEM01`). 상태 표시 이름은 활성/정지/**탈퇴** ("만료"는 이용권에만).
 - **정원**: `class_bookings` insert 트리거 `check_class_capacity`가 수업 행을 `for update`로 잠그고 인원을 센다. 동시 예약에도 정원을 넘지 않는다(초과 시 `CLS01`). 수업 정원을 예약 인원보다 줄이는 update는 `check_class_capacity_update`가 거부(`CLS02`). 예약은 `attended` 컬럼만 update 가능(다른 수업으로 옮겨 정원을 우회하는 것 차단).
 - **휴강**: 수업은 지우지 않고 `canceled_at`으로 휴강 처리한다. 휴강 수업은 새 예약(`check_class_capacity`), 참석 체크(`check_attend_not_canceled`), 예약 취소(`check_unbook_not_canceled`)가 거부된다(`CLS03`, 참석 해제는 허용). 예약을 비워 수업을 삭제하는 우회를 막기 위해서다. 회원·체육관 삭제의 cascade는 통과. 예약이 있는 수업의 직접 삭제는 `check_class_deletable`이 거부(`CLS04`)하지만, 체육관 삭제 같은 FK cascade는 `pg_trigger_depth() > 1`이라 통과한다.
-- **참석 → 출석**: 예약의 `attended`가 켜지면 `attend_to_checkin`이 그 회원의 수업 날짜(KST)에 출석이 없을 때만 출석 1건을 수업 시작 시각으로 만든다. 참석을 꺼도 출석은 남고, 정지·만료 회원과 **아직 시작 전인 수업**은 출석만 건너뛴다(미래 출석 방지). 처음부터 `attended=true`로 넣은 예약도 같다.
+- **참석 → 출석**: 예약의 `attended`가 켜지면 `attend_to_checkin`이 그 회원의 수업 날짜(KST)에 출석이 없을 때만 출석 1건을 수업 시작 시각으로 만든다. 참석을 꺼도 출석은 남고, 정지·탈퇴 회원과 **아직 시작 전인 수업**은 출석만 건너뛴다(미래 출석 방지). 처음부터 `attended=true`로 넣은 예약도 같다.
 - **반복 수업**: 등록 시점에 회차를 개별 `classes` 행으로 펼치고 `series_id`로 묶는다. 반복 규칙은 저장하지 않는다. 생성·"이후 모두" 수정·휴강은 RPC 하나(= 문장 하나)라 전부 되거나 전부 안 된다. 시리즈 부모 테이블을 두지 않는 이유: classes를 cascade로 지우면 `check_class_deletable`이 막지 못한다.
 - **역할**: 업무 테이블(`members`·`attendances`·`classes`·`class_bookings`·`memberships`) RLS는 `role in ('owner','staff')`만 통과한다. 키오스크 계정은 `gyms`(이름)와 자기 `gym_staff` 행만 읽고, 출석은 `kiosk_find`·`kiosk_check_in`으로만 한다. 앱에서는 `requireGym()`이 키오스크를 `/kiosk`로 보낸다.
-- **키오스크 출석**: 전화번호 뒷자리 4자리로 찾아 가린 이름(`김*수`)만 돌려준다. 오늘(KST) 이미 출석했으면 새로 만들지 않는다(`already`). 정지·만료는 출석 트리거가 `MEM01`.
+- **키오스크 출석**: 전화번호 뒷자리 4자리로 찾아 가린 이름(`김*수`)만 돌려준다. 오늘(KST) 이미 출석했으면 새로 만들지 않는다(`already`). 정지·탈퇴는 `MEM01`, 유효 이용권이 없으면 `MEM03` (`20261206001000`, 이용권 입력 후 배포). 직원 화면 출석은 이용권이 없어도 허용하고 검색 결과에 경고 배지만 단다.
 - **시간**: 모든 시각은 `timestamptz`(UTC 저장). 화면·"오늘" 계산은 KST (`lib/time.ts`).
 
 ## 함수
@@ -55,7 +55,10 @@ gyms ─┬─< gym_staff >── auth.users
 | `create_class_series(...)` | RPC (invoker) | 요일(ISO 1~7)·종료일 또는 횟수로 회차를 KST 시각에 펼쳐 생성, 최대 100개. 조건 오류 `CLS05`, 초과 `CLS06` |
 | `update_class_series(class_id, ...)` | RPC (invoker) | 기준 회차 포함 이후 회차 일괄 수정. 날짜는 회차별 유지·시각만 변경, 날짜 변경 시 `CLS07` |
 | `set_class_series_canceled(class_id, canceled)` | RPC (invoker) | 기준 회차 포함 이후 회차 일괄 휴강/되돌리기. 이미 같은 상태인 회차는 그대로. 반복 수업이 아니면 `CLS08` |
-| `check_member_active()` | 트리거 | 정지·만료 회원 출석 차단 (`MEM01`) |
+| `check_member_active()` | 트리거 | 정지·탈퇴 회원 출석 차단 (`MEM01`) |
+| `has_valid_pass(member_id)` | 함수 (invoker) | 오늘(KST)을 포함하는 이용권이 있는가. 셀프 채널 RPC(`kiosk_check_in`, `member_book`)가 `MEM03` 판단에 쓴다. 직원은 직접 호출 불가 |
+| `pass_ends_on(member_id)` | 함수 (invoker) | 이용 종료일: 오늘 이후 끝나는 이용권 중 가장 늦은 종료일 |
+| `kst_today()` | 함수 | 오늘 날짜(KST) |
 | `normalize_member_phone()` | 트리거 | 회원 전화번호를 숫자만 남겨 저장 |
 | `check_class_capacity()` | 트리거 | 정원 초과(`CLS01`)·휴강 수업(`CLS03`) 예약 차단 |
 | `check_class_capacity_update()` | 트리거 | 정원을 현재 예약 인원보다 줄이는 수정 차단 (`CLS02`) |

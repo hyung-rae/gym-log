@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
+import { passState } from "../../lib/membership.ts";
 
 const dir = new URL("../migrations/", import.meta.url);
 const db = new PGlite();
@@ -317,7 +318,34 @@ test("이용권: 종료일이 시작일보다 빠를 수 없고, 다른 회원�
   await as(A, "update memberships set ends_on = '2027-01-09', memo = '연장' where id = $1", [id]);
 });
 
-test("이용권이 없어도 활성 회원은 출석할 수 있다 (경고만, PRD D-2)", async () => {
+test("이용권 판단: SQL(has_valid_pass·pass_ends_on)과 화면용 passState가 같은 결과를 낸다", async () => {
+  const today = (await db.query("select public.kst_today()::text as d")).rows[0].d;
+  const day = (n) => new Date(Date.parse(today) + n * 86_400_000).toISOString().slice(0, 10);
+  const cases = {
+    없음: [],
+    만료: [[-90, -1]],
+    유효: [[-10, 80]],
+    오늘끝: [[-30, 0]],
+    오늘시작: [[0, 30]],
+    예정만: [[3, 33]],
+    재등록: [[-25, 5], [6, 95]],
+    공백있는재등록: [[-25, 5], [20, 50]],
+  };
+  for (const [name, ranges] of Object.entries(cases)) {
+    const m = (await one(A, "insert into members (gym_id, name) values ($1, $2) returning id", [gymA, "판단" + name])).id;
+    const passes = ranges.map(([a, b]) => ({ starts_on: day(a), ends_on: day(b) }));
+    for (const p of passes)
+      await as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '권', $3, $4)", [gymA, m, p.starts_on, p.ends_on]);
+    const sql = (await db.query("select public.has_valid_pass($1) as valid, public.pass_ends_on($1)::text as ends", [m])).rows[0];
+    const ts = passState(passes, today);
+    assert.equal(sql.valid, ts.state === "valid" || ts.state === "soon", name);
+    assert.equal(sql.ends, ts.endsOn, name);
+  }
+  // 직원·키오스크가 직접 부를 수는 없다 (definer RPC 안에서만)
+  await assert.rejects(as(A, "select public.has_valid_pass($1)", [memberA]), /permission denied/);
+});
+
+test("이용권이 없어도 직원 화면에서는 활성 회원 출석이 된다 (PRD D-2 개정: 직원은 경고만)", async () => {
   const m = (await one(A, "insert into members (gym_id, name) values ($1, '이용권없음') returning id", [gymA])).id;
   await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, m]);
 });
@@ -384,7 +412,7 @@ test("키오스크는 업무 테이블을 읽거나 쓸 수 없고, 직원은 �
   assert.ok((await as(S, "select * from members")).length > 0);
 });
 
-test("키오스크 출석: 뒷자리로 가린 이름을 찾고, 하루 1건, 정지 회원·다른 체육관은 거부", async () => {
+test("키오스크 출석: 뒷자리로 가린 이름을 찾고, 하루 1건, 정지 회원·이용권 없음·다른 체육관은 거부", async () => {
   const add = async (name, phone, gym = gymA, user = A) =>
     (await one(user, "insert into members (gym_id, name, phone) values ($1, $2, $3) returning id", [gym, name, phone])).id;
   const m1 = await add("김민수", "010-1111-7777");
@@ -392,6 +420,9 @@ test("키오스크 출석: 뒷자리로 가린 이름을 찾고, 하루 1건, �
   const paused = await add("박정지", "01033337777");
   await as(A, "update members set status = 'paused' where id = $1", [paused]);
   await add("이다른", "01044447777", gymB, B);
+  const pass = (m) => // 어제~30일 뒤: 오늘 유효
+    as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) select $1, $2, '권', d - 1, d + 30 from (select (now() at time zone 'Asia/Seoul')::date d) t", [gymA, m]);
+  await pass(m1);
 
   const found = await as(K, "select * from public.kiosk_find('7777')");
   assert.deepEqual(found.map((r) => r.masked_name), ["김*수", "남**수", "박*지"]); // 다른 체육관 회원 없음, 실명·번호 없음
@@ -408,6 +439,15 @@ test("키오스크 출석: 뒷자리로 가린 이름을 찾고, 하루 1건, �
   await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, m2]);
   assert.equal((await one(K, "select public.kiosk_check_in($1) as r", [m2])).r, "already");
   await assert.rejects(as(K, "select public.kiosk_check_in($1)", [paused]), { code: "MEM01" });
+  await pass(paused);
+  await assert.rejects(as(K, "select public.kiosk_check_in($1)", [paused]), { code: "MEM01" }); // 이용권이 있어도 상태가 먼저
+
+  // 유효 이용권이 없으면 MEM03 (PRD D-2 개정). 만료·예정만 있어도 거부, 직원은 같은 회원을 출석시킬 수 있다
+  const noPass = await add("최없음", "01055557777");
+  await assert.rejects(as(K, "select public.kiosk_check_in($1)", [noPass]), { code: "MEM03" });
+  await as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '예정', (now() at time zone 'Asia/Seoul')::date + 1, (now() at time zone 'Asia/Seoul')::date + 30)", [gymA, noPass]);
+  await assert.rejects(as(K, "select public.kiosk_check_in($1)", [noPass]), { code: "MEM03" });
+  await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, noPass]);
   await assert.rejects(as(K, "select public.kiosk_check_in($1)", [memberB]), { code: "KSK02" });
 });
 

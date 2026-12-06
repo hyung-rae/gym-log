@@ -8,9 +8,9 @@ import { PageHeader } from "@/app/page-header";
 import { SubmitButton } from "@/app/submit-button";
 import { fmtPhone, memberFilter, searchTerm } from "@/lib/form";
 import { requireGym } from "@/lib/gym";
-import { fmt } from "@/lib/time";
+import { fmt, kstDay } from "@/lib/time";
 import { CopyButton } from "@/app/copy-button";
-import { STATUS, STATUS_TONE } from "@/app/(app)/members/status";
+import { passWarning, STATUS, STATUS_TONE } from "@/app/(app)/members/status";
 import { addBooking, deleteClass, removeBooking, setAllAttended, setAttended, setCanceled, setSeriesCanceled, updateClass } from "../actions";
 import { CanceledBadge, ClassFields } from "../class-fields";
 
@@ -27,7 +27,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">)
     term
       ? supabase
           .from("members")
-          .select("id, name, phone")
+          .select("id, name, phone, memberships(starts_on, ends_on)")
           .eq("gym_id", gymId)
           .eq("status", "active")
           .or(memberFilter(term))
@@ -153,7 +153,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">)
       {!canceled && (
         <MemberSearch
           term={term}
-          members={found?.filter((m) => !booked.has(m.id)) ?? null}
+          members={found?.filter((m) => !booked.has(m.id)).map((m) => ({ ...m, warning: passWarning(m.memberships, kstDay()) })) ?? null}
           action={addBooking.bind(null, id)}
           label="예약"
         />

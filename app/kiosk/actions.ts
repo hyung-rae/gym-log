@@ -16,12 +16,13 @@ export async function kioskFind(last4: string): Promise<Candidate[] | "error"> {
   return (data as { member_id: string; masked_name: string }[]).map((r) => ({ id: r.member_id, name: r.masked_name }));
 }
 
-export type CheckInResult = "checked_in" | "already" | "inactive" | "error";
+export type CheckInResult = "checked_in" | "already" | "inactive" | "no_pass" | "error";
 
 export async function kioskCheckIn(memberId: string): Promise<CheckInResult> {
   const { supabase } = await requireKiosk();
   const { data, error } = await supabase.rpc("kiosk_check_in", { p_member_id: memberId });
   if (error?.code === "MEM01") return "inactive";
+  if (error?.code === "MEM03") return "no_pass"; // 유효 이용권 없음 (회원 PRD M-5)
   if (error) {
     console.error("kiosk_check_in", error);
     return "error";

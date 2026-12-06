@@ -4,23 +4,29 @@ import { notFound } from "next/navigation";
 import { ErrorNote } from "@/app/error-note";
 import { SubmitButton } from "@/app/submit-button";
 import { requireGym } from "@/lib/gym";
-import { fmt } from "@/lib/time";
+import { fmt, kstDay } from "@/lib/time";
+import { passState } from "@/lib/membership";
 import { fmtPhone } from "@/lib/form";
 import { checkIn } from "../../attendance/actions";
 import { deleteMember, updateMember } from "../actions";
 import { PageHeader } from "@/app/page-header";
-import { STATUS, STATUS_TONE } from "../status";
+import { PASS_TONE, passLabel, STATUS, STATUS_TONE } from "../status";
 import { ClassHistory } from "./class-history";
 import { MemberLink } from "./member-link";
+import { PassSection } from "./pass-section";
 
 async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">) {
   const { id } = await params;
   const { supabase, gymId } = await requireGym();
-  const [{ data: m }, { data: visits, count: visitCount }] = await Promise.all([
+  const [{ data: m }, { data: visits, count: visitCount }, { data: passes, error: passError }] = await Promise.all([
     supabase.from("members").select("*").eq("id", id).maybeSingle(),
     supabase.from("attendances").select("id, checked_in_at", { count: "exact" }).eq("member_id", id).order("checked_in_at", { ascending: false }).limit(30),
+    supabase.from("memberships").select("id, name, starts_on, ends_on, memo").eq("member_id", id).order("starts_on", { ascending: false }),
   ]);
   if (!m) notFound();
+  if (passError) throw passError;
+  const today = kstDay();
+  const pass = passState(passes, today);
 
   return (
     <div className="space-y-4">
@@ -30,6 +36,7 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
           <>
             {m.name}
             <span className={`badge ${STATUS_TONE[m.status as keyof typeof STATUS_TONE]}`}>{STATUS[m.status as keyof typeof STATUS]}</span>
+            <span className={`badge ${PASS_TONE[pass.state]}`}>{passLabel(pass)}</span>
           </>
         }
       >
@@ -74,12 +81,14 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
             className="btn-danger ml-auto"
             formAction={deleteMember.bind(null, id)}
             formNoValidate
-            confirm="회원과 출석·수업 예약 기록이 모두 삭제됩니다. 계속할까요?"
+            confirm="회원과 출석·수업 예약·이용권 기록이 모두 삭제됩니다. 계속할까요?"
           >
             회원 삭제
           </SubmitButton>
         </div>
       </form>
+
+      <PassSection memberId={id} passes={passes} today={today} error={<ErrorNote searchParams={searchParams} />} />
 
       <section className="card">
         <h2 className="mb-2 font-semibold">출석 총 {visitCount ?? 0}회 <span className="text-sm font-normal text-neutral-500">(최근 30건 표시)</span></h2>

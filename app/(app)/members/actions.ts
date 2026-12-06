@@ -37,7 +37,7 @@ export async function deleteMember(id: string) {
   done("/members", "member_deleted");
 }
 
-// 이용권 (PRD docs/prd/members.md M-1·M-4). 개월 수를 고르면 종료일을 계산하고, 아니면 입력한 종료일을 쓴다.
+// 이용권 (PRD docs/wiki/prd-members.md M-1·M-4). 개월 수를 고르면 종료일을 계산하고, 아니면 입력한 종료일을 쓴다.
 // 날짜 자체의 검증(2/31 등)은 DB date 형변환이 한다(22008).
 const passFields = (fd: FormData) => {
   const starts_on = text(fd, "starts_on");

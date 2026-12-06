@@ -17,11 +17,13 @@ const MESSAGES: Record<CheckInResult | "none", { title: string; tone: string }> 
   already: { title: "오늘 이미 출석했습니다", tone: "text-emerald-700 dark:text-emerald-400" },
   none: { title: "등록된 번호가 없습니다", tone: "text-red-700 dark:text-red-400" },
   inactive: { title: "데스크에 문의해 주세요", tone: "text-amber-700 dark:text-amber-400" },
+  no_pass: { title: "이용권이 만료되었습니다", tone: "text-amber-700 dark:text-amber-400" },
   error: { title: "잠시 후 다시 시도해 주세요", tone: "text-red-700 dark:text-red-400" },
 };
 const DETAIL: Partial<Record<CheckInResult | "none", string>> = {
   none: "데스크에 문의해 주세요.",
   inactive: "회원 상태를 확인해야 합니다.",
+  no_pass: "데스크에 문의해 주세요.",
   error: "계속되면 데스크에 문의해 주세요.",
 };
 
