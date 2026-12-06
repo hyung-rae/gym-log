@@ -10,7 +10,8 @@ import { fmtPhone, memberFilter, searchTerm } from "@/lib/form";
 import { requireGym } from "@/lib/gym";
 import { fmt } from "@/lib/time";
 import { CopyButton } from "@/app/copy-button";
-import { addBooking, deleteClass, removeBooking, setAttended, setCanceled, setSeriesCanceled, updateClass } from "../actions";
+import { STATUS, STATUS_TONE } from "@/app/(app)/members/status";
+import { addBooking, deleteClass, removeBooking, setAllAttended, setAttended, setCanceled, setSeriesCanceled, updateClass } from "../actions";
 import { CanceledBadge, ClassFields } from "../class-fields";
 
 async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">) {
@@ -20,7 +21,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">)
   const [{ data: c }, { data: found }] = await Promise.all([
     supabase
       .from("classes")
-      .select("*, class_bookings(member_id, attended, members(name, phone))")
+      .select("*, class_bookings(member_id, attended, members(name, phone, status))")
       .eq("id", id)
       .maybeSingle(),
     term
@@ -36,7 +37,9 @@ async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">)
   ]);
   if (!c) notFound();
 
-  const bookings = c.class_bookings as { member_id: string; attended: boolean; members: { name: string; phone: string | null } }[];
+  type Booking = { member_id: string; attended: boolean; members: { name: string; phone: string | null; status: keyof typeof STATUS } };
+  const bookings = (c.class_bookings as Booking[]).sort((a, b) => a.members.name.localeCompare(b.members.name, "ko"));
+  const attendedCount = bookings.filter((b) => b.attended).length;
   const booked = new Set(bookings.map((b) => b.member_id));
 
   const canceled = !!c.canceled_at;
@@ -156,10 +159,28 @@ async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">)
         />
       )}
 
+      {bookings.length > 0 && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs text-neutral-500 tabular-nums">
+            예약 {bookings.length}명 · 참석 {attendedCount}명
+          </p>
+          {!canceled && attendedCount < bookings.length && (
+            <form action={setAllAttended.bind(null, id)}>
+              <SubmitButton className="btn-ghost">전원 참석</SubmitButton>
+            </form>
+          )}
+        </div>
+      )}
       <ul className="card divide-y divide-neutral-200 p-0 text-sm dark:divide-neutral-800">
         {bookings.map((b) => (
           <li key={b.member_id} className="flex items-center gap-3 px-4 py-1.5">
             <Link href={`/members/${b.member_id}`} className="min-w-0 truncate font-medium hover:underline">{b.members.name}</Link>
+            {/* 정지·만료 회원의 예약은 남기고 표시만 (PRD §8 결정 3). 참석 체크 시 출석은 기록되지 않는다 */}
+            {b.members.status !== "active" && (
+              <span className={`badge shrink-0 ${STATUS_TONE[b.members.status]}`} title="참석 체크해도 출석은 기록되지 않습니다">
+                {STATUS[b.members.status]}
+              </span>
+            )}
             <span className="shrink-0 text-neutral-500">{fmtPhone(b.members.phone)}</span>
             {canceled ? (
               // 휴강 수업은 참석 체크 불가(CLS03), 잘못 체크된 참석 해제만 허용

@@ -125,3 +125,11 @@ export async function setAttended(classId: string, memberId: string, attended: b
   failIf(error, `/classes/${classId}`);
   redirect(`/classes/${classId}`);
 }
+
+// 아직 참석 체크 안 한 예약을 한 번에 참석으로. 출석 자동 기록은 회원마다 DB 트리거가 처리(attend_to_checkin)
+export async function setAllAttended(classId: string) {
+  const { supabase } = await requireGym();
+  const { error } = await supabase.from("class_bookings").update({ attended: true }).eq("class_id", classId).eq("attended", false);
+  failIf(error, `/classes/${classId}`);
+  done(`/classes/${classId}`, "all_attended");
+}

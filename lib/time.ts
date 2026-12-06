@@ -2,10 +2,22 @@
 export const TZ = "Asia/Seoul";
 const OFFSET = "+09:00";
 
-export function todayStartISO() {
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date()); // YYYY-MM-DD
-  return new Date(`${day}T00:00:00${OFFSET}`).toISOString();
-}
+// 날짜 문자열은 KST 기준 YYYY-MM-DD
+export const kstDay = (iso: string | Date = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(iso));
+export const dayStartISO = (day: string) => new Date(`${day}T00:00:00${OFFSET}`).toISOString();
+export const todayStartISO = () => dayStartISO(kstDay());
+
+// 날짜 산술은 UTC 자정으로 해서 시간대 영향을 받지 않게 한다
+const utc = (day: string) => new Date(`${day}T00:00:00Z`);
+export const addDays = (day: string, n: number) => {
+  const d = utc(day);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+export const mondayOf = (day: string) => addDays(day, -((utc(day).getUTCDay() + 6) % 7));
+// URL 등 외부 값 검증: 실제로 있는 날짜면 그대로, 아니면 null (2026-02-30 → null)
+export const parseDay = (v: unknown) =>
+  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(utc(v).getTime()) && utc(v).toISOString().slice(0, 10) === v ? v : null;
 
 // <input type="datetime-local"> 값(시간대 없음, 초가 붙을 수 있음)을 KST로 해석. 형식이 틀리면 null.
 export function localInputToISO(v: string | null) {

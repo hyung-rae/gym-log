@@ -13,6 +13,7 @@ npm run dev
 | `npm run dev` | 개발 서버 |
 | `npm run build` | 프로덕션 빌드 (타입 검사 포함) |
 | `npm run lint` | ESLint + UI 규칙 자동 검사 ([UI/UX 규칙](ui-guidelines.md)) |
+| `npm test` | 전체 테스트: `lib/*.test.mjs`(날짜 계산 등) + DB 테스트 |
 | `npm run test:db` | 마이그레이션을 인메모리 Postgres(PGlite)에 적용해 RLS·제약 검증. Supabase 없이 돈다 |
 
 ## 새 기능 추가 순서

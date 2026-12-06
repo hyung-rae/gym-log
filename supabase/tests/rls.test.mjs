@@ -219,6 +219,41 @@ test("반복 수업: 이후 모두 휴강·되돌리기는 기준 회차부터�
   assert.deepEqual((await seriesRows(sid)).map((r) => !!r.canceled_at), [false, false, false, false]);
 });
 
+test("수업 참석 체크는 그날 출석이 없을 때만 수업 시각으로 출석을 남긴다", async () => {
+  const newMember = async (name) => (await one(A, "insert into members (gym_id, name) values ($1, $2) returning id", [gymA, name])).id;
+  const newClass = async (startsAt) =>
+    (await one(A, "insert into classes (gym_id, title, starts_at) values ($1, '참석연동', $2) returning id", [gymA, startsAt])).id;
+  const book = (cls, m) => as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, m]);
+  const attend = (cls, m, v) => as(A, "update class_bookings set attended = $3 where class_id = $1 and member_id = $2", [cls, m, v]);
+  const visits = async (m) => (await as(A, "select checked_in_at from attendances where member_id = $1 order by checked_in_at", [m])).map((r) => r.checked_in_at.toISOString());
+
+  // 출석 없는 날: 수업 시작 시각으로 1건. 해제·재체크해도 1건, 해제해도 남는다
+  const m1 = await newMember("참석1");
+  const c1 = await newClass("2026-11-02T19:00:00+09:00");
+  await book(c1, m1);
+  await attend(c1, m1, true);
+  await attend(c1, m1, false);
+  await attend(c1, m1, true);
+  assert.deepEqual(await visits(m1), ["2026-11-02T10:00:00.000Z"]);
+
+  // 같은 KST 날짜 오전에 이미 출석 → 새로 만들지 않음 (KST 00:30 = 전날 15:30Z도 같은 날)
+  const m2 = await newMember("참석2");
+  await as(A, "insert into attendances (gym_id, member_id, checked_in_at) values ($1, $2, '2026-11-03T00:30:00+09:00')", [gymA, m2]);
+  const c2 = await newClass("2026-11-03T19:00:00+09:00");
+  await book(c2, m2);
+  await attend(c2, m2, true);
+  assert.equal((await visits(m2)).length, 1);
+
+  // 정지 회원: 참석 체크는 성공, 출석은 건너뜀
+  const m3 = await newMember("참석3");
+  const c3 = await newClass("2026-11-04T19:00:00+09:00");
+  await book(c3, m3);
+  await as(A, "update members set status = 'paused' where id = $1", [m3]);
+  await attend(c3, m3, true);
+  assert.equal((await as(A, "select attended from class_bookings where class_id = $1", [c3]))[0].attended, true);
+  assert.equal((await visits(m3)).length, 0);
+});
+
 test("나중에 추가되는 테이블도 익명에게 열리지 않는다", async () => {
   await db.exec("create table public.later (id int)");
   await assert.rejects(as(null, "select * from later"), /permission denied/);

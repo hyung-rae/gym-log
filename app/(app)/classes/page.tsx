@@ -5,19 +5,56 @@ import { ErrorNote } from "@/app/error-note";
 import { FormDrawer } from "@/app/form-drawer";
 import { requireGym } from "@/lib/gym";
 import { fmt, todayStartISO } from "@/lib/time";
+import type { Supabase } from "@/lib/supabase/server";
 import { createClass } from "./actions";
 import { CanceledBadge, ClassFields, RepeatFields } from "./class-fields";
 import { PageHeader } from "@/app/page-header";
+import { WeekView } from "./week-view";
 
 const PAGE = 50;
 
+const VIEWS = [
+  { key: "week", label: "주간", href: "/classes?view=week", description: "주간 시간표" },
+  { key: "upcoming", label: "예정", href: "/classes", description: "오늘 이후 예정된 수업" },
+  { key: "past", label: "지난 수업", href: "/classes?view=past", description: "지난 수업 (최근 순)" },
+] as const;
+
 async function ClassList({ searchParams }: PageProps<"/classes">) {
   const sp = await searchParams;
-  const past = sp.view === "past";
+  const view = VIEWS.find((v) => v.key === sp.view) ?? VIEWS[1];
   const n = Math.floor(Number(sp.page));
   const page = Number.isFinite(n) && n > 0 ? Math.min(n, 10_000) : 1; // Infinity·1e21은 PostgREST range가 거부
   const { supabase, gymId } = await requireGym();
 
+  return (
+    <div className="space-y-4">
+      <PageHeader title="수업" description={view.description}>
+        <FormDrawer label="수업 등록" title="수업 등록" action={createClass} error={<ErrorNote searchParams={searchParams} />}>
+          <ClassFields />
+          <RepeatFields />
+        </FormDrawer>
+      </PageHeader>
+      <ErrorNote searchParams={searchParams} />
+
+      <nav aria-label="수업 보기" className="flex gap-1.5">
+        {VIEWS.map((v) => (
+          <Link key={v.key} href={v.href} aria-current={v === view ? "page" : undefined} className={v === view ? "btn-ghost" : "btn-quiet"}>
+            {v.label}
+          </Link>
+        ))}
+      </nav>
+
+      {view.key === "week" ? (
+        <WeekView supabase={supabase} gymId={gymId} week={sp.week} />
+      ) : (
+        <ListView supabase={supabase} gymId={gymId} past={view.key === "past"} page={page} />
+      )}
+    </div>
+  );
+}
+
+// 예정 / 지난 수업 표 (50개씩)
+async function ListView({ supabase, gymId, past, page }: { supabase: Supabase; gymId: string; past: boolean; page: number }) {
   // 기준은 오늘 0시(KST): 오늘 이미 끝난 수업도 "예정"에 남는다
   const from = (page - 1) * PAGE;
   let query = supabase
@@ -35,24 +72,7 @@ async function ClassList({ searchParams }: PageProps<"/classes">) {
   const href = (p: number) => `/classes?${past ? "view=past&" : ""}page=${p}`;
 
   return (
-    <div className="space-y-4">
-      <PageHeader title="수업" description={past ? "지난 수업 (최근 순)" : "오늘 이후 예정된 수업"}>
-        <FormDrawer label="수업 등록" title="수업 등록" action={createClass} error={<ErrorNote searchParams={searchParams} />}>
-          <ClassFields />
-          <RepeatFields />
-        </FormDrawer>
-      </PageHeader>
-      <ErrorNote searchParams={searchParams} />
-
-      <nav aria-label="수업 보기" className="flex gap-1.5">
-        <Link href="/classes" aria-current={past ? undefined : "page"} className={past ? "btn-quiet" : "btn-ghost"}>
-          예정
-        </Link>
-        <Link href="/classes?view=past" aria-current={past ? "page" : undefined} className={past ? "btn-ghost" : "btn-quiet"}>
-          지난 수업
-        </Link>
-      </nav>
-
+    <>
       <div className="card overflow-x-auto p-0">
         <table className="data-table">
           <thead>
@@ -107,7 +127,7 @@ async function ClassList({ searchParams }: PageProps<"/classes">) {
           {hasNext && <Link href={href(page + 1)} className="btn-ghost">다음</Link>}
         </nav>
       )}
-    </div>
+    </>
   );
 }
 

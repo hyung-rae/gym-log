@@ -18,6 +18,7 @@ const NOTICES: Record<string, string> = {
   class_restored: "휴강을 되돌렸습니다.",
   booking_added: "예약을 추가했습니다.",
   booking_removed: "예약을 취소했습니다.",
+  all_attended: "전원 참석 처리했습니다.",
 };
 
 // 화면 오른쪽 아래(모바일은 하단 탭 위) 성공 알림. 4초 뒤 사라진다. 모든 레이어보다 위(시스템 UI).
