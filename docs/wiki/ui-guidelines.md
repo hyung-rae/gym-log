@@ -7,7 +7,7 @@
 | 잡는 것 | 관련 절 |
 |---|---|
 | 임의 hex 색 (`bg-[#…]`) | 4 |
-| neutral·emerald·amber·red 외 색상 팔레트 (`text-blue-500`, `border-gray-200` …) | 4 |
+| neutral·brand·emerald·amber·red 외 색상 팔레트 (`text-blue-500`, `border-gray-200` …) | 4 |
 | 임의 글자 크기 (`text-[13px]`, 아바타 글자 `text-[11px]`만 예외) | 3 |
 | `outline-none` | 11 |
 | `className` 없는 `<button>` (`{...props}`로 받는 래퍼는 제외) | 5 |
@@ -16,20 +16,23 @@
 
 사용자는 체육관 프런트 직원. 데스크톱(마우스)과 태블릿·폰(터치)을 모두 쓴다. 기준은 **컴팩트하되 터치로도 누를 수 있게**.
 
+**디자인 기준: 노션 데스크톱 앱.** 연회색 사이드바, 흰 본문, 맨 위 화면 탭 줄, 본문 위 경로 줄, 큰 페이지 제목, 얇은 선의 표, 회색 호버. 색은 브랜드색 하나(`#3265e4`)와 그 투명도만 쓴다.
+
 ## 1. 앱 셸 (손대지 말고 재사용)
 
 [`app/(app)/layout.tsx`](../../app/(app)/layout.tsx)가 모든 로그인 화면을 감싼다.
 
 | 영역 | 데스크톱 (`lg` 1024px+) | 모바일 |
 |---|---|---|
-| 내비게이션 | 왼쪽 사이드바 224px, 접으면 48px 아이콘 레일 (`sidebar.tsx`) | 하단 탭 4개 (`nav.tsx` `variant="tab"`) |
+| 화면 탭 | 맨 위 전체 폭 탭 줄: 뒤로·앞으로 + 탭(선택된 탭은 흰 알약) (`tabs.tsx` `TabBar`) | 없음 |
+| 내비게이션 | 탭 줄 아래 왼쪽 사이드바 240px, 접으면 48px 아이콘 레일 (`sidebar.tsx`) | 하단 탭 4개 (`nav.tsx` `variant="tab"`) |
 | 서비스·체육관 | 사이드바 맨 위 `Gym Log` + 그 아래 로그인 계정의 체육관 | 상단 바 `Gym Log / 체육관` |
-| 화면 탭 | 노션식 탭 바 (`tabs.tsx`) | 없음 |
-| 본문 | `max-w-6xl`, 좌우 `px-6` | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
+| 경로 줄 | 본문 위 `메뉴 / 상세 제목` (`tabs.tsx` `Breadcrumbs`, 상세 제목은 `PageHeader`가 알린 탭 제목) | 없음 |
+| 본문 | 흰 바탕, `max-w-6xl`, 좌우 `px-12` | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
 
 - **메뉴 추가**는 [`nav.tsx`](../../app/(app)/nav.tsx)의 `NAV`에 `{ href, label, icon }` 한 줄. 사이드바·하단 탭·탭 기본 이름이 모두 여기서 나온다. 하단 탭은 4칸이라 5번째 메뉴부터는 모바일 구조를 먼저 정한다.
 - 페이지 안에서 셸(사이드바·탭 바)을 다시 그리거나 `position: fixed` 요소를 새로 만들지 않는다.
-- **위계(위에 오는 순서)**: 토스트 > 사이드바·탭 바·모바일 상하단 바 > 드로어 > 본문. 드로어·오버레이는 레이아웃의 `#drawer-root`(본문 영역)에만 그려서 내비게이션을 덮지 않는다. 화면 전체를 덮는 모달은 쓰지 않는다.
+- **위계(위에 오는 순서)**: 토스트 > 탭 줄·사이드바·경로 줄·모바일 상하단 바 > 드로어 > 본문. 드로어·오버레이는 레이아웃의 `#drawer-root`(본문 영역)에만 그려서 내비게이션을 덮지 않는다. 화면 전체를 덮는 모달은 쓰지 않는다.
 - **셸 밖 화면**(로그인·온보딩)은 가운데 좁은 카드: `<main className="mx-auto mt-24 max-w-sm space-y-4 p-6">` + 제목 `text-xl font-bold` + `.card` 폼.
 
 ## 2. 화면 구조
@@ -38,7 +41,7 @@
 
 ```tsx
 <div className="space-y-4">
-  <PageHeader title="회원" description="보조 설명(선택)">
+  <PageHeader title="회원" description="보조 설명(선택)" icon={/* 노션 페이지 아이콘(선택) */}>
     <FormDrawer label="회원 등록" …>…</FormDrawer>   {/* 오른쪽, 최대 2개 */}
   </PageHeader>
   <ErrorNote searchParams={searchParams} />
@@ -48,7 +51,7 @@
 ```
 
 - **`PageHeader` 필수** ([`app/page-header.tsx`](../../app/page-header.tsx)). 화면 탭 이름도 여기서 정해진다. 제목이 문자열이 아니면(배지 포함 등) `tabTitle`을 넘긴다.
-- 헤더 오른쪽의 주요 행동은 **최대 2개**, 가장 중요한 하나만 `.btn`(검정).
+- 헤더 오른쪽의 주요 행동은 **최대 2개**, 가장 중요한 하나만 `.btn`(브랜드 파랑).
 - 삭제처럼 되돌릴 수 없는 행동은 헤더에 둘 때도 `.btn-danger` + `confirm`.
 
 ## 3. 밀도·타이포그래피
@@ -59,33 +62,48 @@
 |---|---|
 | 본문, 표, 버튼, 입력 | `text-sm` (13px) |
 | 보조 정보, 라벨, 표 헤더, 배지 | `text-xs` (12px) + `text-neutral-500` |
-| 페이지 제목 | `text-lg font-semibold` (`PageHeader`가 처리) |
+| 페이지 제목 | `text-3xl font-bold` (노션식 큰 제목, `PageHeader`가 처리) |
 | 대시보드 숫자 지표 | `text-2xl font-semibold tabular-nums` |
+| 섹션 제목 (`h2`) | `text-base font-semibold` |
 
-- 굵기는 `font-medium`(강조), `font-semibold`(제목)까지. `font-bold`는 로고·아바타 글자만.
+- 굵기는 `font-medium`(강조), `font-semibold`(섹션 제목)까지. `font-bold`는 페이지 제목·로고·아바타 글자만.
 - 숫자·시간·전화번호는 `tabular-nums`.
 - 간격은 4px 단위: 섹션 사이 `space-y-4`, 카드 안 `gap-2~3`, 버튼 사이 `gap-1.5~2`.
 - `text-[13px]` 같은 임의 크기, `text-xl` 이상 새 크기는 쓰지 않는다.
 
 ## 4. 색
 
-중립색(neutral) + **의미 있는 3색**만 쓴다. 브랜드 색·그라데이션·그림자는 쓰지 않는다.
+중립색(neutral) + **브랜드색 1개** + **의미 있는 3색**만 쓴다. 그라데이션은 쓰지 않는다. 화면 대부분은 노션처럼 흰색·회색이고, 브랜드색은 꼭 필요한 곳에만.
+
+- **글꼴**: Pretendard Variable (한글·영문 공통, `app/layout.tsx`에서 동적 서브셋으로 불러온다). 다른 글꼴을 추가하지 않는다.
+- **브랜드색 `brand` = `#3265e4`** (`globals.css`의 `@theme`에서만 바꾼다). **서브 색은 새로 만들지 않고 투명도로 만든다.** Tailwind 기본 팔레트(`blue-*`)로 흉내 내지 않는다.
+
+| 쓰임 | 클래스 |
+|---|---|
+| 주요 버튼 바탕 / 호버 | `bg-brand` / `hover:bg-brand/90` |
+| 선택·현재 위치 바탕 (현재 메뉴, 아이콘 칩) | `bg-brand/10` (다크 `bg-brand/20`), 호버 `bg-brand/15` |
+| 글자·아이콘 (링크, 현재 메뉴) | `text-brand` (다크는 `text-brand-light`: 어두운 바탕에선 brand 글자 대비가 3.8:1로 모자라 흰색을 섞은 값) |
+| 포커스 윤곽·체크박스·텍스트 선택 | `globals.css` 기본값 (손대지 않는다) |
 
 | 의미 | 색 | 예 |
 |---|---|---|
-| 정상·활성·완료 | emerald | 활성 회원, 출석 지표 |
+| 정상·활성·완료 | emerald | 활성 회원 |
 | 주의·일시중지 | amber | 정지 회원 |
 | 위험·실패·마감 | red | 삭제, 에러, 정원 마감 |
-| 그 외 모든 것 | neutral | 텍스트, 테두리, 배경, 주요 버튼(`neutral-900`) |
+| 주요 행동·현재 위치 | brand (+투명도) | 위 표 |
+| 그 외 모든 것 | neutral | 텍스트, 테두리, 배경, 호버(`neutral-200/60`) |
+
+- 브랜드색은 **위 용도에만** 쓴다. 본문 제목·배지·장식에는 쓰지 않는다. 호버는 노션처럼 회색.
+- 모양: 버튼·입력·배지 `rounded-md`/`rounded`, 카드 `rounded-lg`. 그림자는 쓰지 않고 얇은 테두리(`neutral-200`)로 구분한다. 드로어·토스트처럼 떠 있는 것과 선택된 탭(`shadow-card`)만 예외.
 
 면(surface) 단계:
 
 | 면 | 라이트 | 다크 |
 |---|---|---|
-| 본문 캔버스 | `neutral-50` | `neutral-950` |
-| 카드·표 | `white` | `neutral-900` |
-| 사이드바·탭 바 | `neutral-100` | `neutral-900` |
-| 구분선 | `neutral-200` (표 안쪽 `neutral-100`) | `neutral-800` |
+| 본문 | `white` | `neutral-900` |
+| 사이드바·탭 줄 | `neutral-100` | `neutral-800/40` |
+| 카드·선택된 탭 | `white` + 테두리 | `neutral-900` + 테두리 |
+| 구분선·표 선 | `neutral-200` | `neutral-800` |
 
 - **색에 `dark:` 짝이 없으면 미완성이다.** 배경·글자·테두리를 지정할 때마다 다크 값도 함께 쓴다.
 - 의미를 색으로만 전달하지 않는다. 배지·텍스트(“마감”, “정지”)를 같이 쓴다.
@@ -103,15 +121,16 @@
 | `.btn-danger` | 삭제 등 되돌릴 수 없는 행동 (항상 `confirm`) |
 | `.input` | `input`, `select`, `textarea` 전부 |
 | `.label` | `<label className="label">라벨 <input …/></label>` 형태로 감싼다 |
-| `.card` | 내용 묶음. 표를 담을 땐 `card overflow-x-auto p-0` |
+| `.card` | 내용 묶음 (흰 바탕, 얇은 테두리). 표는 카드로 감싸지 않는다 (6절) |
 | `.badge` + 톤 | 상태 표시. 회원 상태는 `STATUS_TONE` ([`members/status.ts`](../../app/(app)/members/status.ts)) |
 | `.data-table` / `.row-link` | 목록 표 (아래 6절) |
+| `.side-item` | 사이드바 안의 메뉴·버튼 (사이드바 밖에서는 쓰지 않는다) |
 
 새 공통 패턴이 3곳 이상에서 반복되면 그때 `globals.css`에 클래스로 올린다.
 
 ## 6. 목록·표
 
-- **열이 3개 이상이면 `<table className="data-table">`**, 행마다 버튼이 붙는 짧은 목록(예약자, 오늘 출석)은 `ul.divide-y`.
+- **열이 3개 이상이면 `<table className="data-table">`** — 노션 데이터베이스 표처럼 얇은 가로·세로 선만 있다. `<div className="overflow-x-auto">`로만 감싸고 `.card`로 감싸지 않는다. 행마다 버튼이 붙는 짧은 목록(예약자, 오늘 출석)은 `ul.divide-y`.
 - 상세로 가는 목록은 첫 열 링크에 `.row-link` → 행 전체가 클릭된다. 행 안에 다른 버튼이 있으면 `row-link`를 쓰지 않는다(버튼이 가려짐).
 - 모바일에서 덜 중요한 열은 `hidden sm:table-cell`로 숨긴다. 이름·핵심 상태는 항상 보인다.
 - 긴 텍스트 열은 `min-w-0 truncate`, 숫자·날짜·전화번호 열은 `whitespace-nowrap`.
@@ -165,7 +184,7 @@
 
 - 글자 대비 4.5:1, 입력창 테두리 등 비텍스트 3:1. 그래서 입력 테두리는 `neutral-500`, 보조 글자는 `neutral-500`보다 연하게 쓰지 않는다.
 - 현재 메뉴·탭은 `aria-current="page"` / `aria-selected`.
-- 포커스 윤곽(브라우저 기본)을 `outline-none`으로 지우지 않는다.
+- 포커스 윤곽(`globals.css`가 브랜드색으로 통일)을 `outline-none`으로 지우지 않는다.
 - 터치 영역은 공통 클래스가 보장한다. 클래스 없이 만든 클릭 요소는 `pointer-coarse:min-h-11`을 직접 붙인다.
 
 ## 12. 반응형 확인

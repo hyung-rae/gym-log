@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { NAV, isActive } from "./nav";
+import { icon } from "@/app/icons";
 import { EMPTY, closeTab, parseTabs, syncTab, type Tab, type TabState } from "./tab-state";
 
 // 노션식 화면 탭. 탭 = 경로 하나. 사이드바·본문 링크는 현재 탭 안에서 이동하고, 탭 전환은 router.push.
@@ -82,8 +84,15 @@ export function TabBar() {
     <div
       role="tablist"
       aria-label="열린 화면"
-      className="hidden h-9 shrink-0 items-end gap-px overflow-x-auto border-b border-neutral-200 bg-neutral-100 px-2 lg:flex dark:border-neutral-800 dark:bg-neutral-900"
+      className="hidden h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-neutral-200 bg-neutral-100 px-2 lg:flex dark:border-neutral-800 dark:bg-neutral-800/40"
     >
+      {/* 노션처럼 탭 앞에 뒤로·앞으로 */}
+      <button type="button" onClick={() => router.back()} aria-label="뒤로" title="뒤로" className="btn-quiet size-7 min-h-7 shrink-0 px-0">
+        {icon(<path d="m15 6-6 6 6 6" />)}
+      </button>
+      <button type="button" onClick={() => router.forward()} aria-label="앞으로" title="앞으로" className="btn-quiet mr-1 size-7 min-h-7 shrink-0 px-0">
+        {icon(<path d="m9 6 6 6-6 6" />)}
+      </button>
       {tabs.map((t) => {
         const selected = t.id === active;
         const label = titles[t.href] ?? fallbackTitle(t.href);
@@ -91,10 +100,10 @@ export function TabBar() {
           <div
             key={t.id}
             onAuxClick={(e) => e.button === 1 && close(t.id)}
-            className={`group/tab -mb-px flex h-8 max-w-48 min-w-24 shrink-0 items-center rounded-t-md border border-b-0 text-sm ${
+            className={`group/tab flex h-7 max-w-48 min-w-24 shrink-0 items-center rounded-md text-sm ${
               selected
-                ? "border-neutral-200 bg-neutral-50 text-neutral-900 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-100"
-                : "border-transparent text-neutral-500 hover:bg-neutral-200/60 hover:text-neutral-900 dark:hover:bg-neutral-800/60 dark:hover:text-neutral-100"
+                ? "bg-white font-medium text-neutral-900 shadow-card dark:bg-neutral-900 dark:text-neutral-100 dark:shadow-none"
+                : "text-neutral-500 hover:bg-neutral-200/60 hover:text-neutral-900 dark:hover:bg-neutral-800/60 dark:hover:text-neutral-100"
             }`}
           >
             <button
@@ -127,12 +136,36 @@ export function TabBar() {
         onClick={add}
         aria-label="새 탭"
         title="새 탭"
-        className="mb-0.5 ml-0.5 grid size-7 shrink-0 place-items-center rounded-md text-neutral-500 hover:bg-neutral-200/60 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+        className="ml-0.5 grid size-7 shrink-0 place-items-center rounded-md text-neutral-500 hover:bg-neutral-200/60 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-3.5" aria-hidden>
           <path d="M12 5v14M5 12h14" />
         </svg>
       </button>
     </div>
+  );
+}
+
+// 본문 위 경로 줄 (노션의 페이지 상단 바): 메뉴 › 상세 제목. 상세 제목은 페이지가 TabTitle로 알린 값
+export function Breadcrumbs() {
+  const pathname = usePathname();
+  const { titles } = useSyncExternalStore(subscribe, load, () => EMPTY);
+  const section = NAV.find((n) => isActive(pathname, n.href));
+  const detail = section && pathname !== section.href ? titles[pathname] : undefined;
+  return (
+    <nav aria-label="현재 위치" className="hidden h-11 shrink-0 items-center gap-0.5 px-3 text-sm text-neutral-600 lg:flex dark:text-neutral-400">
+      {section && (
+        <Link href={section.href} className="btn-quiet min-h-7 gap-1.5 px-1.5" aria-current={detail ? undefined : "page"}>
+          {icon(section.icon)}
+          {section.label}
+        </Link>
+      )}
+      {detail && (
+        <>
+          <span className="text-neutral-300 dark:text-neutral-600" aria-hidden>/</span>
+          <span className="truncate px-1.5 text-neutral-900 dark:text-neutral-100" aria-current="page">{detail}</span>
+        </>
+      )}
+    </nav>
   );
 }

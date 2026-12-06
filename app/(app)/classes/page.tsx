@@ -73,7 +73,7 @@ async function ListView({ supabase, gymId, past, page }: { supabase: Supabase; g
 
   return (
     <>
-      <div className="card overflow-x-auto p-0">
+      <div className="overflow-x-auto">
         <table className="data-table">
           <thead>
             <tr>

@@ -4,7 +4,7 @@ export default function Loading() {
     <div role="status" className="space-y-4">
       <span className="sr-only">불러오는 중…</span>
       <div className="space-y-1.5">
-        <div className="skeleton h-6 w-32" />
+        <div className="skeleton h-9 w-48" />
         <div className="skeleton h-3 w-48" />
       </div>
       <div className="skeleton h-8 w-full" />

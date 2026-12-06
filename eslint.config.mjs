@@ -6,9 +6,9 @@ import nextTs from "eslint-config-next/typescript";
 // shortcut: globals.css의 @apply와 dark: 짝 누락은 검사하지 않는다. 위반이 반복되면 stylelint나 스크립트로 확장.
 const PALETTE = "slate|gray|zinc|stone|orange|yellow|lime|green|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
 const classRules = [
-  [String.raw`\[#[0-9a-fA-F]{3,8}\]`, "임의 hex 색 금지: neutral 또는 의미색(emerald/amber/red)을 쓴다. (ui-guidelines 4절)"],
+  [String.raw`\[#[0-9a-fA-F]{3,8}\]`, "임의 hex 색 금지: neutral·brand 또는 의미색(emerald/amber/red)을 쓴다. (ui-guidelines 4절)"],
   [String.raw`(^|[\s:])outline-none(\s|$)`, "포커스 윤곽을 지우지 않는다. (ui-guidelines 11절)"],
-  [String.raw`\b(bg|text|border|ring|divide|outline|fill|stroke|from|via|to|shadow|accent|caret|decoration)-(${PALETTE})-\d`, "허용 외 색상: neutral + emerald/amber/red만 쓴다. (ui-guidelines 4절)"],
+  [String.raw`\b(bg|text|border|ring|divide|outline|fill|stroke|from|via|to|shadow|accent|caret|decoration)-(${PALETTE})-\d`, "허용 외 색상: neutral·brand(+투명도) + emerald/amber/red만 쓴다. (ui-guidelines 4절)"],
   [String.raw`\btext-\[(?!11px\]|#)`, "임의 글자 크기 금지: text-xs/sm/lg/2xl만 쓴다. (ui-guidelines 3절)"],
 ];
 const uiRules = {

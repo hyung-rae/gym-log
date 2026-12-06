@@ -1,8 +1,26 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --font-mono: var(--font-geist-mono);
+
+  /* 브랜드색은 하나. 서브 색은 투명도로 만든다: bg-brand/10(선택 바탕), bg-brand/90(누름·호버), ring-brand/30 … (ui-guidelines 4절) */
+  --color-brand: #3265e4;
+  /* 어두운 바탕 위 글자 전용: brand 그대로는 대비가 모자라(약 3.8:1) 흰색을 섞는다 */
+  --color-brand-light: color-mix(in oklab, #3265e4 65%, white);
+
+  --shadow-card: 0 0 0 1px rgb(15 15 15 / 0.05), 0 2px 4px rgb(15 15 15 / 0.06);
+}
+
+@layer base {
+  :root { accent-color: var(--color-brand); }
+  /* 포커스 윤곽은 지우지 않고 색만 통일 (키보드 사용 시) */
+  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+  ::selection { background: color-mix(in oklab, var(--color-brand) 20%, transparent); }
+  @media (prefers-color-scheme: dark) {
+    :focus-visible { outline-color: var(--color-brand-light); }
+    ::selection { background: color-mix(in oklab, var(--color-brand) 45%, transparent); }
+  }
 }
 
 /* 컴팩트 밀도: text-sm을 13px로 (화면 전체가 이 크기를 기본으로 쓴다) */
@@ -13,22 +31,24 @@
 
 /* 컨트롤은 마우스에선 32px, 터치 기기(pointer-coarse)에선 44px 터치 영역 유지 */
 @layer components {
-  .input { @apply min-h-8 w-full rounded-md border border-neutral-500 bg-transparent px-2.5 py-1 text-sm text-neutral-900 pointer-coarse:min-h-11 dark:text-neutral-100; }
-  .btn { @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md bg-neutral-900 px-3 text-sm font-medium text-white pointer-coarse:min-h-11 hover:bg-neutral-700 dark:bg-white dark:text-black dark:hover:bg-neutral-300; }
+  .input { @apply min-h-8 w-full rounded-md border border-neutral-500 bg-white px-2 py-1 text-sm text-neutral-900 pointer-coarse:min-h-11 focus-visible:border-brand focus-visible:outline-offset-0 dark:bg-neutral-900 dark:text-neutral-100 dark:focus-visible:border-brand-light; }
+  .btn { @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md bg-brand px-3 text-sm font-medium text-white pointer-coarse:min-h-11 hover:bg-brand/90; }
   .btn-ghost { @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md border border-neutral-300 bg-white px-3 text-sm pointer-coarse:min-h-11 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-transparent dark:hover:bg-neutral-800; }
   .btn-danger { @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md border border-red-300 px-3 text-sm text-red-600 pointer-coarse:min-h-11 hover:bg-red-50 dark:border-red-800 dark:hover:bg-red-950; }
-  .btn-quiet { @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm text-neutral-600 pointer-coarse:min-h-11 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100; }
+  .btn-quiet { @apply inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md px-2 text-sm text-neutral-600 pointer-coarse:min-h-11 hover:bg-neutral-200/60 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100; }
   .card { @apply rounded-lg border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-900; }
-  .badge { @apply inline-flex items-center rounded-full px-1.5 py-px text-xs font-medium whitespace-nowrap; }
-  .data-table { @apply w-full text-left text-sm; }
-  .data-table th { @apply border-b border-neutral-200 px-3 py-2 text-xs font-medium whitespace-nowrap text-neutral-500 dark:border-neutral-800; }
-  .data-table td { @apply border-b border-neutral-100 px-3 py-2 dark:border-neutral-800; }
+  /* 사이드바 항목(메뉴·접기·로그아웃). 노션처럼 회색 호버, 현재 메뉴는 bg-brand/10 */
+  .side-item { @apply flex min-h-7 items-center gap-2 rounded-md px-2 text-sm text-neutral-600 pointer-coarse:min-h-11 hover:bg-neutral-200/60 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100; }
+  .badge { @apply inline-flex items-center rounded px-1.5 py-px text-xs font-medium whitespace-nowrap; }
+  /* 노션 데이터베이스 표: 카드 없이 얇은 가로·세로 선 */
+  .data-table { @apply w-full border-collapse text-left text-sm; }
+  .data-table th { @apply h-8 border-y border-neutral-200 px-2 text-xs font-normal whitespace-nowrap text-neutral-500 not-last:border-r dark:border-neutral-800; }
+  .data-table td { @apply border-b border-neutral-200 px-2 py-1.5 not-last:border-r dark:border-neutral-800; }
   .data-table tbody tr { @apply relative hover:bg-neutral-50 dark:hover:bg-neutral-800/50; }
-  .data-table tbody tr:last-child td { @apply border-b-0; }
   /* 행 전체 클릭: 첫 링크의 ::after가 tr을 덮는다 */
   .row-link { @apply font-medium after:absolute after:inset-0; }
   button:disabled { @apply cursor-not-allowed opacity-50; }
   /* 로딩 자리표시. 움직임 줄이기 설정이면 깜빡이지 않는다 */
-  .skeleton { @apply rounded bg-neutral-200 motion-safe:animate-pulse dark:bg-neutral-800; }
+  .skeleton { @apply rounded-md bg-neutral-200/70 motion-safe:animate-pulse dark:bg-neutral-800; }
   .label { @apply flex flex-col gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-400; }
 }

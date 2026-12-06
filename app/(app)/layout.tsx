@@ -3,7 +3,7 @@ import { signOut } from "@/app/login/actions";
 import { requireGym } from "@/lib/gym";
 import { Nav, NavLinks } from "./nav";
 import { Sidebar } from "./sidebar";
-import { TabBar } from "./tabs";
+import { Breadcrumbs, TabBar } from "./tabs";
 import { Toaster } from "@/app/toaster";
 
 // 로그인한 계정의 체육관 (서비스 이름 Gym Log 아래 표시)
@@ -17,7 +17,7 @@ function GymChip({ name }: { name: string | null }) {
     );
   return (
     <div className="flex h-8 min-w-0 items-center gap-2 px-1.5 text-sm font-medium" title={name ?? undefined}>
-      <span className="grid size-5 shrink-0 place-items-center rounded bg-neutral-900 text-[11px] font-bold text-white dark:bg-white dark:text-black">
+      <span className="grid size-5 shrink-0 place-items-center rounded bg-brand text-[11px] font-bold text-white">
         {name?.[0]}
       </span>
       <span className="truncate group-data-[collapsed]:hidden">{name}</span>
@@ -36,62 +36,68 @@ const logoutIcon = (
   </svg>
 );
 
-// 데스크톱(lg+): 접이식 사이드바 + 화면 탭 + 본문. 모바일: 상단 바 + 하단 탭.
+// 데스크톱(lg+): 노션 데스크톱 앱처럼 맨 위 화면 탭 줄 → 아래 왼쪽 사이드바 + 오른쪽(경로 줄 + 본문). 모바일: 상단 바 + 하단 탭.
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="lg:flex lg:h-dvh">
-      <Sidebar
-        brand={<span className="px-1.5 text-sm font-semibold tracking-tight">Gym Log</span>}
-        gym={
-          <Suspense fallback={<GymChip name={null} />}>
-            <Gym />
-          </Suspense>
-        }
-        footer={
-          <form action={signOut}>
-            <button className="btn-quiet w-full justify-start gap-2.5 px-2" title="로그아웃">
-              {logoutIcon}
-              <span className="group-data-[collapsed]:hidden">로그아웃</span>
-            </button>
-          </form>
+    <div className="lg:flex lg:h-dvh lg:flex-col">
+      <Suspense
+        fallback={
+          <div className="hidden h-10 shrink-0 border-b border-neutral-200 bg-neutral-100 lg:block dark:border-neutral-800 dark:bg-neutral-800/40" />
         }
       >
-        <Suspense fallback={<NavLinks current={null} variant="side" />}>
-          <Nav variant="side" />
-        </Suspense>
-      </Sidebar>
+        <TabBar />
+      </Suspense>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-12 items-center gap-1 border-b border-neutral-200 bg-white px-3 lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
-          <span className="text-sm font-semibold tracking-tight">Gym Log</span>
-          <span className="text-neutral-300 dark:text-neutral-700">/</span>
-          <Suspense fallback={<GymChip name={null} />}>
-            <Gym />
-          </Suspense>
-          <form action={signOut} className="ml-auto">
-            <button className="btn-quiet" aria-label="로그아웃" title="로그아웃">
-              {logoutIcon}
-            </button>
-          </form>
-        </header>
-
-        <Suspense
-          fallback={
-            <div className="hidden h-9 shrink-0 border-b border-neutral-200 bg-neutral-100 lg:block dark:border-neutral-800 dark:bg-neutral-900" />
+      <div className="lg:flex lg:min-h-0 lg:flex-1">
+        <Sidebar
+          brand={<span className="px-1.5 text-sm font-semibold tracking-tight">Gym Log</span>}
+          gym={
+            <Suspense fallback={<GymChip name={null} />}>
+              <Gym />
+            </Suspense>
+          }
+          footer={
+            <form action={signOut}>
+              <button className="side-item w-full" title="로그아웃">
+                {logoutIcon}
+                <span className="group-data-[collapsed]:hidden">로그아웃</span>
+              </button>
+            </form>
           }
         >
-          <TabBar />
-        </Suspense>
+          <Suspense fallback={<NavLinks current={null} variant="side" />}>
+            <Nav variant="side" />
+          </Suspense>
+        </Sidebar>
 
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <main className="flex-1 lg:overflow-y-auto">
-            <div className="mx-auto max-w-6xl px-4 pt-4 pb-20 lg:px-6 lg:pb-8">{children}</div>
-          </main>
-          {/* 등록 드로어(FormDrawer)가 열리는 자리: 본문 영역만 덮는다. 사이드바·탭 바·모바일 상하단 바보다 아래 */}
-          <div
-            id="drawer-root"
-            className="pointer-events-none fixed inset-x-0 top-12 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 overflow-hidden lg:absolute lg:inset-0"
-          />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-20 flex h-12 items-center gap-1 border-b border-neutral-200 bg-white px-3 lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
+            <span className="text-sm font-semibold tracking-tight">Gym Log</span>
+            <span className="text-neutral-300 dark:text-neutral-700">/</span>
+            <Suspense fallback={<GymChip name={null} />}>
+              <Gym />
+            </Suspense>
+            <form action={signOut} className="ml-auto">
+              <button className="btn-quiet" aria-label="로그아웃" title="로그아웃">
+                {logoutIcon}
+              </button>
+            </form>
+          </header>
+
+          <Suspense fallback={<div className="hidden h-11 shrink-0 lg:block" />}>
+            <Breadcrumbs />
+          </Suspense>
+
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <main className="flex-1 lg:overflow-y-auto">
+              <div className="mx-auto max-w-6xl px-4 pt-4 pb-20 lg:px-12 lg:pt-6 lg:pb-16">{children}</div>
+            </main>
+            {/* 등록 드로어(FormDrawer)가 열리는 자리: 본문 영역만 덮는다. 탭 줄·사이드바·경로 줄·모바일 상하단 바보다 아래 */}
+            <div
+              id="drawer-root"
+              className="pointer-events-none fixed inset-x-0 top-12 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 overflow-hidden lg:absolute lg:inset-0"
+            />
+          </div>
         </div>
       </div>
 

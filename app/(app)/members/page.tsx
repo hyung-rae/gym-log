@@ -46,7 +46,7 @@ async function MemberList({ searchParams }: PageProps<"/members">) {
         <button className="btn-ghost shrink-0">검색</button>
       </form>
 
-      <div className="card overflow-x-auto p-0">
+      <div className="overflow-x-auto">
         <table className="data-table">
           <thead>
             <tr>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageHeader } from "@/app/page-header";
+import { icon, paths } from "@/app/icons";
 import { requireGym } from "@/lib/gym";
 import { fmt, todayStartISO } from "@/lib/time";
 
@@ -22,40 +23,49 @@ export default async function Dashboard() {
   ]);
 
   const stats = [
-    { label: "활성 회원", value: members.count ?? 0, unit: "명", href: "/members" },
-    { label: "오늘 출석", value: checkins.count ?? 0, unit: "회", href: "/attendance", accent: true },
-    { label: "오늘 수업", value: classes.data?.length ?? 0, unit: "개", href: "/classes" },
+    { label: "활성 회원", value: members.count ?? 0, unit: "명", href: "/members", icon: paths.members },
+    { label: "오늘 출석", value: checkins.count ?? 0, unit: "회", href: "/attendance", icon: paths.attendance },
+    { label: "오늘 수업", value: classes.data?.length ?? 0, unit: "개", href: "/classes", icon: paths.classes },
   ];
 
   return (
-    <div className="space-y-4">
-      <PageHeader title={gymName} tabTitle="대시보드" description={fmt(new Date().toISOString(), { dateStyle: "full" })}>
+    <div className="space-y-6">
+      <PageHeader
+        title={gymName}
+        tabTitle="대시보드"
+        description={fmt(new Date().toISOString(), { dateStyle: "full" })}
+        icon={
+          <span aria-hidden className="grid size-12 place-items-center rounded-lg bg-brand/10 text-2xl font-bold text-brand dark:bg-brand/20 dark:text-brand-light">
+            {gymName[0]}
+          </span>
+        }
+      >
         {/* shortcut: 메뉴(nav)는 디자인 작업과 겹쳐 여기서 들어간다. 설정 메뉴가 생기면 옮긴다 */}
         {role === "owner" && <Link href="/staff" className="btn-ghost">직원·키오스크</Link>}
         <Link href="/members?new" className="btn-ghost">회원 등록</Link>
         <Link href="/attendance" className="btn">출석 체크</Link>
       </PageHeader>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {stats.map((s) => (
-          <Link
-            key={s.label}
-            href={s.href}
-            className={`card flex items-baseline justify-between gap-2 border-l-4 transition-colors hover:bg-neutral-50 sm:block dark:hover:bg-neutral-800/50 ${
-              s.accent ? "border-l-emerald-500" : "border-l-neutral-300 dark:border-l-neutral-700"
-            }`}
-          >
-            <div className="text-sm text-neutral-500">{s.label}</div>
-            <div className="text-2xl font-semibold tabular-nums sm:mt-0.5">
-              {s.value}
-              <span className="ml-1 text-sm font-normal text-neutral-500">{s.unit}</span>
+          <Link key={s.label} href={s.href} className="card group flex flex-col gap-2 transition-colors hover:bg-neutral-50 sm:flex-row sm:items-center sm:gap-3 dark:hover:bg-neutral-800/50">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-brand/10 text-brand sm:size-10 dark:bg-brand/20 dark:text-brand-light">{icon(s.icon, "size-4 sm:size-5")}</span>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-xs text-neutral-500">{s.label}</div>
+              <div className="text-2xl font-semibold tabular-nums">
+                {s.value}
+                <span className="ml-1 text-sm font-normal text-neutral-500">{s.unit}</span>
+              </div>
             </div>
+            <span aria-hidden className="hidden text-neutral-400 group-hover:text-brand sm:block dark:group-hover:text-brand-light">
+              {icon(<path d="m9 6 6 6-6 6" />, "size-4")}
+            </span>
           </Link>
         ))}
       </div>
 
       <section className="card">
-        <h2 className="mb-1 font-semibold">오늘 수업</h2>
+        <h2 className="mb-1 text-base font-semibold">오늘 수업</h2>
         {classes.data?.length ? (
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {classes.data.map((c) => {
@@ -98,7 +108,7 @@ export default async function Dashboard() {
         ) : (
           <p className="py-4 text-sm text-neutral-500">
             오늘 예정된 수업이 없습니다.{" "}
-            <Link href="/classes" className="underline">수업 추가하기</Link>
+            <Link href="/classes" className="font-medium text-brand underline dark:text-brand-light">수업 추가하기</Link>
           </p>
         )}
       </section>
