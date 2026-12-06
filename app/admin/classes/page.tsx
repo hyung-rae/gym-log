@@ -25,7 +25,7 @@ async function ClassList({ searchParams }: PageProps<"/admin/classes">) {
   const view = VIEWS.find((v) => v.key === sp.view) ?? VIEWS[1];
   const n = Math.floor(Number(sp.page));
   const page = Number.isFinite(n) && n > 0 ? Math.min(n, 10_000) : 1; // Infinity·1e21은 PostgREST range가 거부
-  const { supabase, gymId } = await requireGym();
+  const { supabase, gymId, canWrite } = await requireGym();
   const nav = (
     <nav aria-label="수업 보기" className="flex gap-1.5">
       {VIEWS.map((v) => (
@@ -39,10 +39,12 @@ async function ClassList({ searchParams }: PageProps<"/admin/classes">) {
   return (
     <div className="space-y-4">
       <PageHeader title="수업" description={view.description}>
+        {canWrite && (
         <FormDialog label="수업 등록" title="수업 등록" action={createClass} error={<ErrorNote searchParams={searchParams} />}>
           <ClassFields />
           <RepeatFields />
         </FormDialog>
+        )}
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
 

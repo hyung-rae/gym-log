@@ -5,7 +5,7 @@ import { fmt } from "@/lib/time";
 import { issueLinkCode, unlinkMember } from "./link-actions";
 
 // 회원 앱(카카오 로그인) 연결. PRD: docs/wiki/prd-member-app.md M2. 회원 상세 구조와 떨어뜨려 한 줄로 끼운다
-export async function MemberLink({ supabase, memberId, linked }: { supabase: Supabase; memberId: string; linked: boolean }) {
+export async function MemberLink({ supabase, memberId, linked, canWrite }: { supabase: Supabase; memberId: string; linked: boolean; canWrite: boolean }) {
   const { data: codes, error } = linked
     ? { data: [], error: null }
     : await supabase
@@ -22,7 +22,7 @@ export async function MemberLink({ supabase, memberId, linked }: { supabase: Sup
     <section className="card space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">회원 앱</h2>
-        {linked ? (
+        {!canWrite ? null : linked ? (
           <form action={unlinkMember.bind(null, memberId)}>
             <SubmitButton className="btn-quiet hover:text-red-600" confirm="회원 앱 연결을 해제할까요? 회원은 연결 코드를 다시 받아야 앱을 쓸 수 있습니다.">
               연결 해제
@@ -43,7 +43,7 @@ export async function MemberLink({ supabase, memberId, linked }: { supabase: Sup
           <CopyButton text={code.code} label="복사" className="btn-quiet" />
         </div>
       ) : (
-        <p className="text-sm text-neutral-500">연결되지 않았습니다. 코드를 발급해 회원에게 알려 주면, 회원이 카카오로 로그인한 뒤 입력합니다.</p>
+        <p className="text-sm text-neutral-500">연결되지 않았습니다.{canWrite && " 코드를 발급해 회원에게 알려 주면, 회원이 카카오로 로그인한 뒤 입력합니다."}</p>
       )}
     </section>
   );

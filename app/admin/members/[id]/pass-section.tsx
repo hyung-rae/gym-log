@@ -16,12 +16,23 @@ const ROW_LABEL = { valid: "사용 중", soon: "만료 임박", upcoming: "시�
 
 // 이용권 이력과 추가·수정·삭제, 홀딩. PRD: docs/wiki/prd-members.md M-1·M-2·M-4, P-2, H-1~H-3
 // hold: 열린 홀딩(없으면 null). canHold: 활성 회원이고 오늘 쓸 수 있는 이용권이 있을 때만 시작 폼을 보인다
+const rowSummary = (p: PassRow, state: keyof typeof ROW_LABEL) => (
+  <>
+    <span className="min-w-0 truncate font-medium">{p.name}</span>
+    <span className="whitespace-nowrap text-neutral-500 tabular-nums">
+      {fmtDay(p.starts_on)} ~ {fmtDay(p.ends_on)}
+    </span>
+    <span className={`badge ml-auto ${PASS_TONE[state]}`}>{ROW_LABEL[state]}</span>
+  </>
+);
+
 export function PassSection({
   memberId,
   passes,
   today,
   hold,
   canHold,
+  canWrite,
   error,
 }: {
   memberId: string;
@@ -29,12 +40,14 @@ export function PassSection({
   today: string;
   hold: Hold | null;
   canHold: boolean;
+  canWrite: boolean; // 직원(읽기 전용)은 추가·수정·홀딩 버튼 없이 목록만
   error: React.ReactNode;
 }) {
   return (
     <section className="card space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">이용권</h2>
+        {canWrite && (
         <FormDialog label="이용권 추가" title="이용권 추가" action={createMembership.bind(null, memberId)} submitLabel="추가" error={error}>
           <label className="label">
             이름
@@ -61,9 +74,12 @@ export function PassSection({
             <textarea className="input" name="memo" rows={2} />
           </label>
         </FormDialog>
+        )}
       </div>
 
-      {hold ? (
+      {hold && !canWrite ? (
+        <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">{fmtDay(hold.starts_on)}부터 홀딩 중입니다.</p>
+      ) : hold ? (
         <form action={endHold.bind(null, memberId)} className="flex flex-wrap items-end gap-2 rounded-md bg-amber-50 p-3 text-sm dark:bg-amber-950">
           <p className="mr-auto self-center text-amber-800 dark:text-amber-200">
             {fmtDay(hold.starts_on)}부터 홀딩 중입니다. 해제하면 멈춘 일수만큼 종료일이 미뤄집니다.
@@ -75,7 +91,7 @@ export function PassSection({
           <SubmitButton className="btn">홀딩 해제</SubmitButton>
         </form>
       ) : (
-        canHold && (
+        canWrite && canHold && (
           <details className="text-sm">
             <summary className="cursor-pointer text-neutral-500">홀딩 시작</summary>
             <form action={startHold.bind(null, memberId)} className="flex flex-wrap items-end gap-2 pt-2">
@@ -96,14 +112,11 @@ export function PassSection({
           const { state } = passState([p], today);
           return (
             <li key={p.id}>
+              {!canWrite ? (
+                <div className="flex items-center gap-3 py-1.5">{rowSummary(p, state)}</div>
+              ) : (
               <details>
-                <summary className="flex cursor-pointer items-center gap-3 py-1.5">
-                  <span className="min-w-0 truncate font-medium">{p.name}</span>
-                  <span className="whitespace-nowrap text-neutral-500 tabular-nums">
-                    {fmtDay(p.starts_on)} ~ {fmtDay(p.ends_on)}
-                  </span>
-                  <span className={`badge ml-auto ${PASS_TONE[state]}`}>{ROW_LABEL[state]}</span>
-                </summary>
+                <summary className="flex cursor-pointer items-center gap-3 py-1.5">{rowSummary(p, state)}</summary>
                 <form action={updateMembership.bind(null, memberId, p.id)} className="grid gap-3 pb-3 pt-1 sm:grid-cols-2">
                   <label className="label">
                     이름
@@ -136,6 +149,7 @@ export function PassSection({
                   </div>
                 </form>
               </details>
+              )}
               {p.memo && <p className="pb-1.5 text-xs text-neutral-500">{p.memo}</p>}
               {p.membership_holds.map((h) => (
                 <p key={h.id} className="pb-1.5 text-xs text-neutral-500 tabular-nums">

@@ -19,7 +19,7 @@ import { PassSection, type Hold } from "./pass-section";
 
 async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/[id]">) {
   const { id } = await params;
-  const { supabase, gymId } = await requireGym();
+  const { supabase, gymId, canWrite } = await requireGym();
   const [{ data: m }, { data: visits, count: visitCount }, { data: passes, error: passError }, { count: bookingCount }] = await Promise.all([
     supabase.from("members").select("*").eq("id", id).maybeSingle(),
     supabase.from("attendances").select("id, checked_in_at", { count: "exact" }).eq("member_id", id).order("checked_in_at", { ascending: false }).limit(30),
@@ -63,7 +63,7 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
           </>
         }
       >
-        {m.status === "active" ? (
+        {!canWrite ? null : m.status === "active" ? (
           <form action={checkIn.bind(null, id)}>
             <SubmitButton className="btn">출석 체크</SubmitButton>
           </form>
@@ -85,6 +85,8 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
       </dl>
 
       <form action={updateMember.bind(null, id)} className="card grid gap-3 sm:grid-cols-2">
+        {/* 직원은 같은 칸을 보기만 한다 (fieldset disabled가 안의 입력·선택 버튼을 모두 막는다) */}
+        <fieldset disabled={!canWrite} className="contents">
         <label className="label">
           이름
           <input className="input" name="name" defaultValue={m.name} required />
@@ -119,6 +121,8 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
           메모
           <textarea className="input" name="memo" rows={3} defaultValue={m.memo ?? ""} />
         </label>
+        </fieldset>
+        {canWrite && (
         <div className="flex gap-2 sm:col-span-2">
           <SubmitButton className="btn">저장</SubmitButton>
           {deletable ? (
@@ -134,6 +138,7 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
             <p className="ml-auto self-center text-xs text-neutral-500">기록이 있는 회원은 삭제할 수 없습니다. 그만둔 회원은 상태를 &lsquo;탈퇴&rsquo;로 바꿔 주세요.</p>
           )}
         </div>
+        )}
       </form>
 
       <PassSection
@@ -142,6 +147,7 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
         today={today}
         hold={hold}
         canHold={m.status === "active" && (pass.state === "valid" || pass.state === "soon")}
+        canWrite={canWrite}
         error={<ErrorNote searchParams={searchParams} />} />
 
       <section className="card">
@@ -153,11 +159,11 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
       </section>
 
       <Suspense fallback={<ListSkeleton rows={2} />}>
-        <MemberLink supabase={supabase} memberId={id} linked={!!m.user_id} />
+        <MemberLink supabase={supabase} memberId={id} linked={!!m.user_id} canWrite={canWrite} />
       </Suspense>
 
       <Suspense fallback={<ListSkeleton rows={3} />}>
-        <ClassHistory supabase={supabase} gymId={gymId} memberId={id} />
+        <ClassHistory supabase={supabase} gymId={gymId} memberId={id} canWrite={canWrite} />
       </Suspense>
     </div>
   );

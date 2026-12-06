@@ -7,7 +7,7 @@ import { cancelBookingFromMember } from "../../classes/actions";
 
 // 회원 상세의 수업 이력 (수업 PRD F5 = 회원 PRD P-3). 회원 상세 구조와 떨어뜨려 한 줄로 끼울 수 있게 둔다.
 // 기준은 오늘 0시(KST): 수업 목록의 "예정 / 지난"과 같다.
-export async function ClassHistory({ supabase, gymId, memberId }: { supabase: Supabase; gymId: string; memberId: string }) {
+export async function ClassHistory({ supabase, gymId, memberId, canWrite }: { supabase: Supabase; gymId: string; memberId: string; canWrite: boolean }) {
   const day = kstDay(); // 한 번만 구해 자정 경계에서 두 기준이 어긋나지 않게
   const today = dayStartISO(day);
   const monthAgo = dayStartISO(addDays(day, -30));
@@ -56,7 +56,7 @@ export async function ClassHistory({ supabase, gymId, memberId }: { supabase: Su
                 {/* 오늘 이미 참석한 예약은 지우면 참석 기록이 사라지므로 취소 대신 표시만. 휴강 수업은 DB가 거부(CLS03) */}
                 {attendedOf(c) ? (
                   <span className="ml-auto shrink-0 text-xs text-emerald-700 dark:text-emerald-400">참석 ✓</span>
-                ) : !c.canceled_at ? (
+                ) : canWrite && !c.canceled_at ? (
                   <form action={cancelBookingFromMember.bind(null, memberId, c.id)} className="ml-auto shrink-0">
                     <SubmitButton className="btn-quiet hover:text-red-600" confirm={`${when(c.starts_at)} ‘${c.title}’ 예약을 취소할까요?`}>
                       예약 취소

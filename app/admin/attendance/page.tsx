@@ -12,7 +12,7 @@ import { passWarning } from "../members/status";
 import { cancelCheckIn, checkIn } from "./actions";
 
 async function Attendance({ searchParams }: PageProps<"/admin/attendance">) {
-  const { supabase, gymId } = await requireGym();
+  const { supabase, gymId, canWrite } = await requireGym();
   const term = searchTerm((await searchParams).q);
   const [{ data: today }, { data: found }] = await Promise.all([
     supabase
@@ -35,9 +35,10 @@ async function Attendance({ searchParams }: PageProps<"/admin/attendance">) {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="출석" description="이름이나 전화번호 뒷자리로 찾아 출석 처리합니다" />
+      <PageHeader title="출석" description={canWrite ? "이름이나 전화번호 뒷자리로 찾아 출석 처리합니다" : "오늘 출석한 회원입니다"} />
       <ErrorNote searchParams={searchParams} />
 
+      {canWrite && (
       <MemberSearch
         term={term}
         members={found?.map((m) => ({ ...m, warning: passWarning(m.memberships, kstDay()) })) ?? null}
@@ -45,6 +46,7 @@ async function Attendance({ searchParams }: PageProps<"/admin/attendance">) {
         label="출석"
         autoFocus
       />
+      )}
 
       <section className="card">
         <h2 className="mb-2 font-semibold">오늘 출석 {today?.length ?? 0}명</h2>
@@ -55,11 +57,13 @@ async function Attendance({ searchParams }: PageProps<"/admin/attendance">) {
               <li key={a.id} className="flex items-center gap-3 py-1">
                 <span className="text-neutral-500 tabular-nums">{fmt(a.checked_in_at, { timeStyle: "short" })}</span>
                 {m && <Link href={`/admin/members/${m.id}`} className="font-medium hover:underline">{m.name}</Link>}
+                {canWrite && (
                 <form action={cancelCheckIn.bind(null, a.id)} className="ml-auto">
                   <SubmitButton className="btn-quiet hover:text-red-600" confirm="이 출석 기록을 취소할까요?">
                     취소
                   </SubmitButton>
                 </form>
+                )}
               </li>
             );
           })}

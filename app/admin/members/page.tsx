@@ -31,7 +31,7 @@ const pick = <T extends string>(v: unknown, keys: Record<T, string>, fallback: T
   typeof v === "string" && v in keys ? (v as T) : fallback;
 
 async function MemberList({ searchParams }: PageProps<"/admin/members">) {
-  const { supabase, gymId } = await requireGym();
+  const { supabase, gymId, canWrite } = await requireGym();
   const sp = await searchParams;
   const term = searchTerm(sp.q);
   const filter = pick<Filter>(sp.filter, FILTERS, "all");
@@ -72,6 +72,7 @@ async function MemberList({ searchParams }: PageProps<"/admin/members">) {
   return (
     <div className="space-y-4">
       <PageHeader title="회원" description={term || filter !== "all" ? `${term ? `‘${term}’ ` : ""}${FILTERS[filter]} ${members.length}명` : undefined}>
+        {canWrite && (
         <FormDialog label="회원 등록" title="회원 등록" action={createMember} openParam="new" error={<ErrorNote searchParams={searchParams} />}>
           <label className="label">
             이름
@@ -96,6 +97,7 @@ async function MemberList({ searchParams }: PageProps<"/admin/members">) {
             <textarea className="input" name="memo" rows={3} />
           </label>
         </FormDialog>
+        )}
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
 

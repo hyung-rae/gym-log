@@ -6,7 +6,7 @@ import { addDays, fmt, kstDay, todayStartISO } from "@/lib/time";
 import { SOON_DAYS } from "@/lib/membership";
 
 export default async function Dashboard() {
-  const { supabase, gymId, gymName, role } = await requireGym();
+  const { supabase, gymId, gymName, role, canWrite } = await requireGym();
   const today = todayStartISO();
   const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString();
 
@@ -47,8 +47,8 @@ export default async function Dashboard() {
       >
         {/* 데스크톱은 사이드바 "설정" 메뉴로 들어간다. 모바일 하단 탭은 4칸이라 여기 버튼으로 */}
         {role === "owner" && <Link href="/admin/staff" className="btn-ghost lg:hidden">직원·키오스크</Link>}
-        <Link href="/admin/members?new" className="btn-ghost">회원 등록</Link>
-        <Link href="/admin/attendance" className="btn">출석 체크</Link>
+        {canWrite && <Link href="/admin/members?new" className="btn-ghost">회원 등록</Link>}
+        <Link href="/admin/attendance" className="btn">{canWrite ? "출석 체크" : "출석 기록"}</Link>
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
@@ -113,7 +113,7 @@ export default async function Dashboard() {
         ) : (
           <p className="py-4 text-sm text-neutral-500">
             오늘 예정된 수업이 없습니다.{" "}
-            <Link href="/admin/classes" className="font-medium text-brand underline dark:text-brand-light">수업 추가하기</Link>
+            {canWrite && <Link href="/admin/classes" className="font-medium text-brand underline dark:text-brand-light">수업 추가하기</Link>}
           </p>
         )}
       </section>
