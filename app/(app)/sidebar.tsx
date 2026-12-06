@@ -45,9 +45,9 @@ export function Sidebar({
     // 자식(서버 컴포넌트 포함)은 group-data-[collapsed]:hidden으로 라벨을 숨긴다
     <aside
       data-collapsed={collapsed ? "" : undefined}
-      className="group hidden h-full w-60 shrink-0 flex-col gap-2 overflow-y-auto border-r border-neutral-200 bg-neutral-100 p-2 transition-[width] duration-150 data-[collapsed]:w-12 lg:flex dark:border-neutral-800 dark:bg-neutral-800/40"
+      className="group mb-2 ml-2 hidden w-60 shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl bg-neutral-900 p-3 text-white transition-[width] duration-150 data-[collapsed]:w-16 lg:flex dark:bg-neutral-800/60"
     >
-      <div className="flex h-8 items-center gap-1">
+      <div className="flex h-10 items-center gap-1">
         <div className="min-w-0 flex-1 truncate group-data-[collapsed]:hidden">{brand}</div>
         <button
           type="button"
@@ -55,7 +55,7 @@ export function Sidebar({
           aria-label={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
           aria-expanded={!collapsed}
           title={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
-          className="side-item size-8 shrink-0 justify-center px-0"
+          className="side-item size-10 shrink-0 justify-center px-0"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="size-4" aria-hidden>
             <rect x="3" y="4" width="18" height="16" rx="2" />

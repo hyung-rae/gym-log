@@ -84,7 +84,7 @@ export function TabBar() {
     <div
       role="tablist"
       aria-label="열린 화면"
-      className="hidden h-10 shrink-0 items-center gap-1 overflow-x-auto border-b border-neutral-200 bg-neutral-100 px-2 lg:flex dark:border-neutral-800 dark:bg-neutral-800/40"
+      className="hidden h-11 shrink-0 items-center gap-1 overflow-x-auto bg-neutral-100 px-2 lg:flex dark:bg-neutral-950"
     >
       {/* 노션처럼 탭 앞에 뒤로·앞으로 */}
       <button type="button" onClick={() => router.back()} aria-label="뒤로" title="뒤로" className="btn-quiet size-7 min-h-7 shrink-0 px-0">
@@ -100,10 +100,10 @@ export function TabBar() {
           <div
             key={t.id}
             onAuxClick={(e) => e.button === 1 && close(t.id)}
-            className={`group/tab flex h-7 max-w-48 min-w-24 shrink-0 items-center rounded-md text-sm ${
+            className={`group/tab flex h-8 max-w-48 min-w-24 shrink-0 items-center rounded-lg text-sm ${
               selected
                 ? "bg-white font-medium text-neutral-900 shadow-card dark:bg-neutral-900 dark:text-neutral-100 dark:shadow-none"
-                : "text-neutral-500 hover:bg-neutral-200/60 hover:text-neutral-900 dark:hover:bg-neutral-800/60 dark:hover:text-neutral-100"
+                : "bg-neutral-200/70 text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900 dark:bg-neutral-800/60 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
             }`}
           >
             <button
@@ -120,7 +120,7 @@ export function TabBar() {
               type="button"
               onClick={() => close(t.id)}
               aria-label={`${label} 탭 닫기`}
-              className={`mr-1 grid size-5 shrink-0 place-items-center rounded hover:bg-neutral-200 focus-visible:opacity-100 dark:hover:bg-neutral-700 ${
+              className={`mr-1 grid size-5 shrink-0 place-items-center rounded hover:bg-neutral-300/70 focus-visible:opacity-100 dark:hover:bg-neutral-700 ${
                 selected ? "" : "opacity-0 group-hover/tab:opacity-100"
               }`}
             >

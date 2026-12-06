@@ -40,7 +40,7 @@ export default async function Dashboard() {
         tabTitle="대시보드"
         description={fmt(new Date().toISOString(), { dateStyle: "full" })}
         icon={
-          <span aria-hidden className="grid size-12 place-items-center rounded-lg bg-brand/10 text-2xl font-bold text-brand dark:bg-brand/20 dark:text-brand-light">
+          <span aria-hidden className="grid size-12 place-items-center rounded-xl bg-brand/10 text-2xl font-bold text-brand dark:bg-brand/20 dark:text-brand-light">
             {gymName[0]}
           </span>
         }
@@ -54,7 +54,7 @@ export default async function Dashboard() {
       <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         {stats.map((s) => (
           <Link key={s.label} href={s.href} className="card group flex flex-col gap-2 transition-colors hover:bg-neutral-50 sm:flex-row sm:items-center sm:gap-3 dark:hover:bg-neutral-800/50">
-            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-brand/10 text-brand sm:size-10 dark:bg-brand/20 dark:text-brand-light">{icon(s.icon, "size-4 sm:size-5")}</span>
+            <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand sm:size-10 dark:bg-brand/20 dark:text-brand-light">{icon(s.icon, "size-4 sm:size-5")}</span>
             <div className="min-w-0 flex-1">
               <div className="truncate text-xs text-neutral-500">{s.label}</div>
               <div className="text-2xl font-semibold tabular-nums">

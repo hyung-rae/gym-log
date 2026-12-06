@@ -28,7 +28,7 @@ export function NavLinks({ current, variant }: { current: string | null; variant
       aria-label="주 메뉴"
       className={
         side
-          ? "flex flex-col gap-px"
+          ? "flex flex-col gap-1"
           : "fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden dark:border-neutral-800 dark:bg-neutral-900"
       }
     >
@@ -42,7 +42,7 @@ export function NavLinks({ current, variant }: { current: string | null; variant
             aria-current={active ? "page" : undefined}
             className={
               side
-                ? `side-item ${active ? "bg-brand/10 font-medium text-brand hover:bg-brand/15 hover:text-brand dark:bg-brand/20 dark:text-brand-light dark:hover:text-brand-light" : ""}`
+                ? `side-item ${active ? "bg-brand font-medium text-white hover:bg-brand/90 hover:text-white" : ""}`
                 : `flex h-14 flex-col items-center justify-center gap-1 text-xs ${
                     active ? "font-semibold text-brand dark:text-brand-light" : "text-neutral-500"
                   }`

@@ -42,7 +42,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <div className="lg:flex lg:h-dvh lg:flex-col">
       <Suspense
         fallback={
-          <div className="hidden h-10 shrink-0 border-b border-neutral-200 bg-neutral-100 lg:block dark:border-neutral-800 dark:bg-neutral-800/40" />
+          <div className="hidden h-11 shrink-0 bg-neutral-100 lg:block dark:bg-neutral-950" />
         }
       >
         <TabBar />
@@ -50,7 +50,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
       <div className="lg:flex lg:min-h-0 lg:flex-1">
         <Sidebar
-          brand={<span className="px-1.5 text-sm font-semibold tracking-tight">Gym Log</span>}
+          brand={<span className="px-2 text-base font-bold tracking-tight text-white">Gym Log</span>}
           gym={
             <Suspense fallback={<GymChip name={null} />}>
               <Gym />
