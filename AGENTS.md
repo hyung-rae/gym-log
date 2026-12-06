@@ -15,3 +15,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Project rules
+
+- 문서: `docs/wiki/README.md`. 코드 규칙은 `docs/wiki/development.md`.
+- **UI를 만들거나 바꿀 때는 먼저 `docs/wiki/ui-guidelines.md`를 읽고 따른다.** 공통 클래스(`.btn` `.input` `.card` `.data-table` …)와 컴포넌트(`PageHeader`, `SubmitButton`, `MemberSearch`, `ErrorNote`)를 재사용하고, 규칙에 없는 패턴이 필요하면 문서에 먼저 추가한다.

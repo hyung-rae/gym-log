@@ -1,0 +1,182 @@
+# UI/UX 규칙
+
+새 화면·컴포넌트를 만들 때 따르는 규칙. **새 스타일을 만들기 전에 아래 공통 클래스·컴포넌트로 되는지 먼저 본다.** 규칙에 없는 패턴이 필요하면 여기에 먼저 추가하고 같은 커밋에서 코드를 바꾼다.
+
+**자동 검사**: `npm run lint`가 아래 규칙 중 일부를 에러로 잡는다 (`eslint.config.mjs`의 `uiRules`, `app/**/*.{ts,tsx}`의 클래스 문자열 대상).
+
+| 잡는 것 | 관련 절 |
+|---|---|
+| 임의 hex 색 (`bg-[#…]`) | 4 |
+| neutral·emerald·amber·red 외 색상 팔레트 (`text-blue-500`, `border-gray-200` …) | 4 |
+| 임의 글자 크기 (`text-[13px]`, 아바타 글자 `text-[11px]`만 예외) | 3 |
+| `outline-none` | 11 |
+| `className` 없는 `<button>` (`{...props}`로 받는 래퍼는 제외) | 5 |
+
+`dark:` 짝 누락, `globals.css`의 `@apply`, 화면 구조·문구는 검사하지 않으니 체크리스트로 확인한다. 검사 대상을 늘릴 때는 `classRules`에 정규식과 메시지 한 줄을 추가한다.
+
+사용자는 체육관 프런트 직원. 데스크톱(마우스)과 태블릿·폰(터치)을 모두 쓴다. 기준은 **컴팩트하되 터치로도 누를 수 있게**.
+
+## 1. 앱 셸 (손대지 말고 재사용)
+
+[`app/(app)/layout.tsx`](../../app/(app)/layout.tsx)가 모든 로그인 화면을 감싼다.
+
+| 영역 | 데스크톱 (`lg` 1024px+) | 모바일 |
+|---|---|---|
+| 내비게이션 | 왼쪽 사이드바 224px, 접으면 48px 아이콘 레일 (`sidebar.tsx`) | 하단 탭 4개 (`nav.tsx` `variant="tab"`) |
+| 서비스·체육관 | 사이드바 맨 위 `Gym Log` + 그 아래 로그인 계정의 체육관 | 상단 바 `Gym Log / 체육관` |
+| 화면 탭 | 노션식 탭 바 (`tabs.tsx`) | 없음 |
+| 본문 | `max-w-6xl`, 좌우 `px-6` | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
+
+- **메뉴 추가**는 [`nav.tsx`](../../app/(app)/nav.tsx)의 `NAV`에 `{ href, label, icon }` 한 줄. 사이드바·하단 탭·탭 기본 이름이 모두 여기서 나온다. 하단 탭은 4칸이라 5번째 메뉴부터는 모바일 구조를 먼저 정한다.
+- 페이지 안에서 셸(사이드바·탭 바)을 다시 그리거나 `position: fixed` 요소를 새로 만들지 않는다.
+- **위계(위에 오는 순서)**: 사이드바·탭 바·모바일 상하단 바 > 드로어 > 본문. 드로어·오버레이는 레이아웃의 `#drawer-root`(본문 영역)에만 그려서 내비게이션을 덮지 않는다. 화면 전체를 덮는 모달은 쓰지 않는다.
+- **셸 밖 화면**(로그인·온보딩)은 가운데 좁은 카드: `<main className="mx-auto mt-24 max-w-sm space-y-4 p-6">` + 제목 `text-xl font-bold` + `.card` 폼.
+
+## 2. 화면 구조
+
+모든 페이지는 같은 순서로 쌓는다. 바깥은 `<div className="space-y-4">`.
+
+```tsx
+<div className="space-y-4">
+  <PageHeader title="회원" description="보조 설명(선택)">
+    <FormDrawer label="회원 등록" …>…</FormDrawer>   {/* 오른쪽, 최대 2개 */}
+  </PageHeader>
+  <ErrorNote searchParams={searchParams} />
+  {/* 도구 줄: 검색 */}
+  {/* 본문: card / data-table */}
+</div>
+```
+
+- **`PageHeader` 필수** ([`app/page-header.tsx`](../../app/page-header.tsx)). 화면 탭 이름도 여기서 정해진다. 제목이 문자열이 아니면(배지 포함 등) `tabTitle`을 넘긴다.
+- 헤더 오른쪽의 주요 행동은 **최대 2개**, 가장 중요한 하나만 `.btn`(검정).
+- 삭제처럼 되돌릴 수 없는 행동은 헤더에 둘 때도 `.btn-danger` + `confirm`.
+
+## 3. 밀도·타이포그래피
+
+`text-sm`은 이 프로젝트에서 **13px**로 재정의되어 있다 ([`globals.css`](../../app/globals.css) `@theme`). 크기는 아래 네 단계만 쓴다.
+
+| 용도 | 클래스 |
+|---|---|
+| 본문, 표, 버튼, 입력 | `text-sm` (13px) |
+| 보조 정보, 라벨, 표 헤더, 배지 | `text-xs` (12px) + `text-neutral-500` |
+| 페이지 제목 | `text-lg font-semibold` (`PageHeader`가 처리) |
+| 대시보드 숫자 지표 | `text-2xl font-semibold tabular-nums` |
+
+- 굵기는 `font-medium`(강조), `font-semibold`(제목)까지. `font-bold`는 로고·아바타 글자만.
+- 숫자·시간·전화번호는 `tabular-nums`.
+- 간격은 4px 단위: 섹션 사이 `space-y-4`, 카드 안 `gap-2~3`, 버튼 사이 `gap-1.5~2`.
+- `text-[13px]` 같은 임의 크기, `text-xl` 이상 새 크기는 쓰지 않는다.
+
+## 4. 색
+
+중립색(neutral) + **의미 있는 3색**만 쓴다. 브랜드 색·그라데이션·그림자는 쓰지 않는다.
+
+| 의미 | 색 | 예 |
+|---|---|---|
+| 정상·활성·완료 | emerald | 활성 회원, 출석 지표 |
+| 주의·일시중지 | amber | 정지 회원 |
+| 위험·실패·마감 | red | 삭제, 에러, 정원 마감 |
+| 그 외 모든 것 | neutral | 텍스트, 테두리, 배경, 주요 버튼(`neutral-900`) |
+
+면(surface) 단계:
+
+| 면 | 라이트 | 다크 |
+|---|---|---|
+| 본문 캔버스 | `neutral-50` | `neutral-950` |
+| 카드·표 | `white` | `neutral-900` |
+| 사이드바·탭 바 | `neutral-100` | `neutral-900` |
+| 구분선 | `neutral-200` (표 안쪽 `neutral-100`) | `neutral-800` |
+
+- **색에 `dark:` 짝이 없으면 미완성이다.** 배경·글자·테두리를 지정할 때마다 다크 값도 함께 쓴다.
+- 의미를 색으로만 전달하지 않는다. 배지·텍스트(“마감”, “정지”)를 같이 쓴다.
+- hex·rgb 임의 색(`bg-[#...]`) 금지.
+
+## 5. 공통 클래스 (globals.css)
+
+새 버튼·입력은 반드시 이 클래스로 만든다. 높이를 직접 정하지 않는다 — 클래스가 **마우스 32px / 터치(`pointer-coarse`) 44px**를 처리한다.
+
+| 클래스 | 언제 |
+|---|---|
+| `.btn` | 화면(또는 폼)의 주요 행동 하나. 저장, 등록, 출석 |
+| `.btn-ghost` | 보조 행동. 검색, 취소성 이동, 토글의 꺼진 상태 |
+| `.btn-quiet` | 덜 중요한 행동, 표·목록 행 안의 행동, 아이콘 버튼. 행 안에서 위험한 행동이면 `hover:text-red-600` 추가 |
+| `.btn-danger` | 삭제 등 되돌릴 수 없는 행동 (항상 `confirm`) |
+| `.input` | `input`, `select`, `textarea` 전부 |
+| `.label` | `<label className="label">라벨 <input …/></label>` 형태로 감싼다 |
+| `.card` | 내용 묶음. 표를 담을 땐 `card overflow-x-auto p-0` |
+| `.badge` + 톤 | 상태 표시. 회원 상태는 `STATUS_TONE` ([`members/status.ts`](../../app/(app)/members/status.ts)) |
+| `.data-table` / `.row-link` | 목록 표 (아래 6절) |
+
+새 공통 패턴이 3곳 이상에서 반복되면 그때 `globals.css`에 클래스로 올린다.
+
+## 6. 목록·표
+
+- **열이 3개 이상이면 `<table className="data-table">`**, 행마다 버튼이 붙는 짧은 목록(예약자, 오늘 출석)은 `ul.divide-y`.
+- 상세로 가는 목록은 첫 열 링크에 `.row-link` → 행 전체가 클릭된다. 행 안에 다른 버튼이 있으면 `row-link`를 쓰지 않는다(버튼이 가려짐).
+- 모바일에서 덜 중요한 열은 `hidden sm:table-cell`로 숨긴다. 이름·핵심 상태는 항상 보인다.
+- 긴 텍스트 열은 `min-w-0 truncate`, 숫자·날짜·전화번호 열은 `whitespace-nowrap`.
+- 한 번에 많이 불러오는 목록은 `limit`을 두고, 잘렸으면 “N개까지만 표시합니다. 검색으로 좁혀 주세요.”를 표 아래에 쓴다.
+
+## 7. 폼
+
+- **새 항목 추가(등록)는 오른쪽 드로어 `FormDrawer`** ([`app/form-drawer.tsx`](../../app/form-drawer.tsx)). 버튼은 `PageHeader` 오른쪽, 폼 필드만 children으로 넘긴다:
+  ```tsx
+  <FormDrawer label="회원 등록" title="회원 등록" action={createMember} openParam="new"
+              error={<ErrorNote searchParams={searchParams} />}>
+    <label className="label">이름<input className="input" name="name" required /></label>
+  </FormDrawer>
+  ```
+  - 패널 안 필드는 한 줄에 하나(세로로 쌓기). 짧은 숫자 두 개 정도만 `grid grid-cols-2`.
+  - 본문 영역 오른쪽에서 열리고(폭 448px, 모바일은 상하단 바 사이 전체), 열려 있어도 사이드바·탭은 그대로 쓸 수 있다.
+  - 취소·등록 버튼, Esc·배경 클릭 닫기, 첫 입력 포커스, 성공 시 닫기, 실패 시 입력값 유지와 에러 표시는 컴포넌트가 처리한다.
+  - 다른 화면에서 바로 등록 패널을 열려면 링크에 `?new`(= `openParam`)를 붙인다. 예: 대시보드 `/members?new`.
+- 기존 항목 수정은 상세 화면 안에서: 카드 안 `grid gap-3 sm:grid-cols-2` 폼, 자주 안 쓰는 수정은 `<details className="card">`로 접어 둔다.
+- 버튼은 `SubmitButton` ([`app/submit-button.tsx`](../../app/submit-button.tsx)): 전송 중 비활성, `confirm="…"`으로 확인 창.
+- 회원을 골라 행동하는 UI(출석, 예약, 앞으로 이용권 배정 등)는 드롭다운이 아니라 **`MemberSearch`** ([`app/member-search.tsx`](../../app/member-search.tsx)).
+- 필수 표시는 HTML `required`, 입력 형식은 `type="tel"`, `type="number"`, `type="datetime-local"` 등 맞는 타입과 `autoComplete`를 쓴다.
+- 에러는 서버 액션 `failIf()` → `?error=코드` → `ErrorNote`. 문구는 `app/error-note.tsx`의 `MESSAGES`에만 둔다.
+
+## 8. 상태 (빠뜨리지 않기)
+
+| 상태 | 규칙 |
+|---|---|
+| 로딩 | URL 데이터를 읽는 페이지는 `<Suspense fallback={<Loading />}>`로 감싼다 |
+| 빈 상태 | “없습니다” + **다음 행동**. 검색 결과 없음과 데이터 자체 없음을 구분한다 |
+| 에러 | `ErrorNote` (폼·액션), 화면 전체 실패는 `(app)/error.tsx`의 “다시 시도” |
+| 불가 상태 | 버튼을 숨기기보다 이유를 쓴다. 예: “정지 회원은 출석할 수 없습니다” |
+| 위험 행동 | `confirm` 문구에 **무엇이 사라지는지** 쓴다 |
+
+## 9. 문구
+
+- 한국어. 안내·결과는 “~습니다.”, 확인 질문은 “~할까요?”, 요청은 “~해 주세요.”
+- 버튼은 짧은 동사형 명사: “저장”, “회원 등록”, “출석”, “예약 취소”. “확인”, “OK”처럼 무엇이 일어나는지 모르는 말은 피한다.
+- 화면 용어 통일: 회원 / 출석 / 수업 / 예약 / 참석 / 활성·정지·만료. 같은 것을 다른 말로 부르지 않는다.
+- 아이콘 대신 이모지를 쓰지 않는다 (`✓`처럼 텍스트에 붙는 기호는 허용).
+
+## 10. 아이콘
+
+- 라이브러리 없이 인라인 SVG: `viewBox="0 0 24 24"`, `fill="none" stroke="currentColor" strokeWidth={1.8}`, 둥근 선 끝.
+- 크기: 사이드바·버튼 안 `size-4`, 모바일 하단 탭 `size-5`, 탭 닫기 등 아주 작은 곳 `size-3`.
+- 장식용 아이콘은 `aria-hidden`. **아이콘만 있는 버튼은 `aria-label` + `title` 필수.**
+
+## 11. 접근성 최소 기준
+
+- 글자 대비 4.5:1, 입력창 테두리 등 비텍스트 3:1. 그래서 입력 테두리는 `neutral-500`, 보조 글자는 `neutral-500`보다 연하게 쓰지 않는다.
+- 현재 메뉴·탭은 `aria-current="page"` / `aria-selected`.
+- 포커스 윤곽(브라우저 기본)을 `outline-none`으로 지우지 않는다.
+- 터치 영역은 공통 클래스가 보장한다. 클래스 없이 만든 클릭 요소는 `pointer-coarse:min-h-11`을 직접 붙인다.
+
+## 12. 반응형 확인
+
+- 브레이크포인트는 두 개만: `sm`(640, 표 열·폼 2열) / `lg`(1024, 셸 전환).
+- 새 화면은 **375px(모바일)과 1280px(데스크톱)**, 라이트·다크에서 확인한다. 가로 스크롤은 표(`overflow-x-auto`) 안에서만 허용.
+
+## 체크리스트 (PR 전에)
+
+- [ ] `npm run lint`가 통과한다 (UI 자동 검사 포함)
+- [ ] `PageHeader`를 썼고 탭 이름이 맞게 나온다
+- [ ] 버튼·입력은 공통 클래스만 썼다 (직접 높이·색 지정 없음)
+- [ ] 쓴 색마다 `dark:` 짝이 있다, 의미색은 emerald/amber/red만
+- [ ] 빈 상태·에러·로딩이 있다, 위험 행동에 `confirm`이 있다
+- [ ] 아이콘 버튼에 `aria-label`이 있다
+- [ ] 375px / 1280px에서 깨지지 않는다

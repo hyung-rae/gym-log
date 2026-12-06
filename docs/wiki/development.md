@@ -12,7 +12,7 @@ npm run dev
 |---|---|
 | `npm run dev` | 개발 서버 |
 | `npm run build` | 프로덕션 빌드 (타입 검사 포함) |
-| `npm run lint` | ESLint |
+| `npm run lint` | ESLint + UI 규칙 자동 검사 ([UI/UX 규칙](ui-guidelines.md)) |
 | `npm run test:db` | 마이그레이션을 인메모리 Postgres(PGlite)에 적용해 RLS·제약 검증. Supabase 없이 돈다 |
 
 ## 새 기능 추가 순서
@@ -33,7 +33,8 @@ npm run dev
    }
    ```
 4. **페이지** — 서버 컴포넌트에서 `requireGym()`으로 조회(목록 쿼리엔 `.eq("gym_id", gymId)`), `<form action={...}>`로 액션 연결, 버튼은 `<SubmitButton>`, `<ErrorNote searchParams={searchParams} />`로 에러 표시.
-5. `app/(app)/layout.tsx`의 `NAV`에 메뉴 추가.
+   화면은 [UI/UX 규칙](ui-guidelines.md)을 따른다 (`PageHeader`, 공통 클래스, 빈·에러 상태).
+5. `app/(app)/nav.tsx`의 `NAV`에 메뉴 추가 (아이콘 포함).
 
 ## 코드 규칙
 
