@@ -134,6 +134,91 @@ test("예약이 있는 수업은 삭제할 수 없고, 체육관 삭제는 막�
   assert.equal((await db.query("select * from public.classes where id = $1", [cC])).rows.length, 0);
 });
 
+// 반복 수업 RPC. args는 이름 붙인 인자 객체
+async function series(user, fn, args) {
+  const names = Object.keys(args);
+  const sql = `select public.${fn}(${names.map((k, i) => `${k} => $${i + 1}`).join(", ")}) as r`;
+  return (await one(user, sql, Object.values(args))).r;
+}
+const seriesRows = (sid) =>
+  as(A, "select id, starts_at, instructor, title, capacity, canceled_at from classes where series_id = $1 order by starts_at", [sid]);
+const iso = (rows) => rows.map((r) => r.starts_at.toISOString());
+
+test("반복 수업: 요일·횟수/종료일로 회차가 KST 시각에 펼쳐진다", async () => {
+  // 2026-12-08(화)부터 화·목 4회, 19:00 KST = 10:00Z
+  const sid = await series(A, "create_class_series", {
+    p_gym_id: gymA, p_title: "스피닝", p_instructor: null, p_starts_on: "2026-12-08", p_start_time: "19:00", p_weekdays: [2, 4], p_count: 4,
+  });
+  assert.deepEqual(iso(await seriesRows(sid)), [
+    "2026-12-08T10:00:00.000Z", "2026-12-10T10:00:00.000Z", "2026-12-15T10:00:00.000Z", "2026-12-17T10:00:00.000Z",
+  ]);
+
+  // 종료일 포함: 12-07(월)~12-28 매주 월
+  const sid2 = await series(A, "create_class_series", {
+    p_gym_id: gymA, p_title: "요가", p_instructor: null, p_starts_on: "2026-12-07", p_start_time: "07:00", p_weekdays: [1], p_until: "2026-12-28",
+  });
+  assert.equal((await seriesRows(sid2)).length, 4);
+});
+
+test("반복 수업: 잘못된 조건·100개 초과·다른 체육관은 거부되고 아무것도 만들지 않는다", async () => {
+  const base = { p_gym_id: gymA, p_title: "거부됨", p_instructor: null, p_starts_on: "2026-12-07", p_start_time: "09:00" };
+  const make = (extra) => series(A, "create_class_series", { ...base, ...extra });
+  await assert.rejects(make({ p_weekdays: [], p_count: 3 }), { code: "CLS05" }); // 요일 없음
+  await assert.rejects(make({ p_weekdays: [8], p_count: 3 }), { code: "CLS05" }); // 없는 요일
+  await assert.rejects(make({ p_weekdays: [1] }), { code: "CLS05" }); // 종료 조건 없음
+  await assert.rejects(make({ p_weekdays: [1], p_count: 3, p_until: "2027-01-31" }), { code: "CLS05" }); // 둘 다
+  await assert.rejects(make({ p_weekdays: [2], p_until: "2026-12-07" }), { code: "CLS05" }); // 기간 안에 화요일 없음
+  await assert.rejects(make({ p_starts_on: "infinity", p_weekdays: [1], p_count: 3 }), { code: "CLS05" }); // 끝나지 않는 펼치기 방지
+  await assert.rejects(make({ p_weekdays: [1], p_until: "infinity" }), { code: "CLS05" });
+  await assert.rejects(make({ p_weekdays: [1], p_count: 101 }), { code: "CLS06" });
+  await assert.rejects(make({ p_weekdays: [1, 2, 3, 4, 5, 6, 7], p_until: "2027-12-31" }), { code: "CLS06" });
+  await assert.rejects(make({ p_gym_id: gymB, p_weekdays: [1], p_count: 1 }), /row-level security/);
+  await assert.rejects(series(null, "create_class_series", { ...base, p_weekdays: [1], p_count: 1 }), /permission denied/);
+  assert.equal((await as(A, "select * from classes where title = '거부됨'")).length, 0);
+});
+
+test("반복 수업: 이후 모두 수정은 날짜를 유지하고 시각·내용만 바꾸며, 실패하면 전부 취소된다", async () => {
+  const sid = await series(A, "create_class_series", {
+    p_gym_id: gymA, p_title: "크로스핏", p_instructor: null, p_starts_on: "2026-12-08", p_start_time: "19:00", p_weekdays: [2], p_count: 4,
+  });
+  const [, r2, , r4] = await seriesRows(sid);
+  const edit = (id, extra) =>
+    series(A, "update_class_series", {
+      p_class_id: id, p_title: "크로스핏", p_instructor: "김코치", p_starts_at: "2026-12-15T20:30:00+09:00", p_duration_min: 60, p_capacity: null, ...extra,
+    });
+
+  assert.equal(await edit(r2.id), 3); // 2회차부터 3개
+  let rows = await seriesRows(sid);
+  assert.deepEqual(iso(rows), [
+    "2026-12-08T10:00:00.000Z", "2026-12-15T11:30:00.000Z", "2026-12-22T11:30:00.000Z", "2026-12-29T11:30:00.000Z",
+  ]);
+  assert.deepEqual(rows.map((r) => r.instructor), [null, "김코치", "김코치", "김코치"]);
+
+  await assert.rejects(edit(r2.id, { p_starts_at: "2026-12-16T20:30:00+09:00" }), { code: "CLS07" }); // 날짜 변경 불가
+
+  // 4회차에 2명 예약 → 정원 1로 줄이면 전체 취소
+  const m = (await one(A, "insert into members (gym_id, name) values ($1, '시리즈') returning id", [gymA])).id;
+  for (const mm of [memberA, m]) await as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, r4.id, mm]);
+  await assert.rejects(edit(r2.id, { p_title: "바뀌면 안 됨", p_capacity: 1 }), { code: "CLS02" });
+  assert.equal((await seriesRows(sid)).filter((r) => r.title === "바뀌면 안 됨").length, 0);
+
+  // 반복 수업이 아니면 거부
+  const single = (await one(A, "insert into classes (gym_id, title, starts_at) values ($1, '단건', now()) returning id", [gymA])).id;
+  await assert.rejects(edit(single), { code: "CLS08" });
+});
+
+test("반복 수업: 이후 모두 휴강·되돌리기는 기준 회차부터만 적용된다", async () => {
+  const sid = await series(A, "create_class_series", {
+    p_gym_id: gymA, p_title: "필라테스", p_instructor: null, p_starts_on: "2026-12-07", p_start_time: "10:00", p_weekdays: [1], p_count: 4,
+  });
+  const [, , r3] = await seriesRows(sid);
+  assert.equal(await series(A, "set_class_series_canceled", { p_class_id: r3.id, p_canceled: true }), 2);
+  assert.deepEqual((await seriesRows(sid)).map((r) => !!r.canceled_at), [false, false, true, true]);
+  assert.equal(await series(A, "set_class_series_canceled", { p_class_id: r3.id, p_canceled: true }), 0); // 이미 휴강
+  assert.equal(await series(A, "set_class_series_canceled", { p_class_id: r3.id, p_canceled: false }), 2);
+  assert.deepEqual((await seriesRows(sid)).map((r) => !!r.canceled_at), [false, false, false, false]);
+});
+
 test("나중에 추가되는 테이블도 익명에게 열리지 않는다", async () => {
   await db.exec("create table public.later (id int)");
   await assert.rejects(as(null, "select * from later"), /permission denied/);

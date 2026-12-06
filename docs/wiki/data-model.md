@@ -18,7 +18,7 @@ gyms ─┬─< gym_staff >── auth.users
 | `members` | 회원 | `name` 필수, `status in ('active','paused','inactive')`, `unique (gym_id, id)`, `unique (gym_id, phone)` (phone은 숫자만) |
 | `memberships` | 이용권(기간권) | `starts_on ≤ ends_on`, FK `(gym_id, member_id) → members` cascade, 내용 컬럼(`name`, 날짜, `memo`)만 수정 가능. 상태는 저장하지 않고 `lib/membership.ts`에서 계산 |
 | `attendances` | 입장 출석 | FK `(gym_id, member_id) → members` cascade, 활성 회원만 insert 가능 |
-| `classes` | 수업 일정 | `starts_at` 필수, `duration_min > 0`, `capacity > 0` 또는 null(무제한), `canceled_at` null = 정상 / 값 = 휴강 |
+| `classes` | 수업 일정 | `starts_at` 필수, `duration_min > 0`, `capacity > 0` 또는 null(무제한), `canceled_at` null = 정상 / 값 = 휴강, `series_id` 같은 값 = 같은 반복 수업(부모 테이블 없음) |
 | `class_bookings` | 수업 예약·참석 | PK `(class_id, member_id)`, `attended` boolean, 두 복합 FK cascade |
 
 상태 표시 이름은 `app/(app)/members/status.ts` (활성/정지/만료).
@@ -29,6 +29,7 @@ gyms ─┬─< gym_staff >── auth.users
 - **회원**: 전화번호는 트리거 `normalize_member_phone`이 숫자만 남겨 저장(표시는 `fmtPhone`, 검색은 `memberFilter`). 체육관 안에서 중복 불가(`23505`). 정지·만료 회원 출석은 `check_member_active`가 거부(`MEM01`).
 - **정원**: `class_bookings` insert 트리거 `check_class_capacity`가 수업 행을 `for update`로 잠그고 인원을 센다. 동시 예약에도 정원을 넘지 않는다(초과 시 `CLS01`). 수업 정원을 예약 인원보다 줄이는 update는 `check_class_capacity_update`가 거부(`CLS02`). 예약은 `attended` 컬럼만 update 가능(다른 수업으로 옮겨 정원을 우회하는 것 차단).
 - **휴강**: 수업은 지우지 않고 `canceled_at`으로 휴강 처리한다. 휴강 수업은 새 예약(`check_class_capacity`), 참석 체크(`check_attend_not_canceled`), 예약 취소(`check_unbook_not_canceled`)가 거부된다(`CLS03`, 참석 해제는 허용). 예약을 비워 수업을 삭제하는 우회를 막기 위해서다. 회원·체육관 삭제의 cascade는 통과. 예약이 있는 수업의 직접 삭제는 `check_class_deletable`이 거부(`CLS04`)하지만, 체육관 삭제 같은 FK cascade는 `pg_trigger_depth() > 1`이라 통과한다.
+- **반복 수업**: 등록 시점에 회차를 개별 `classes` 행으로 펼치고 `series_id`로 묶는다. 반복 규칙은 저장하지 않는다. 생성·"이후 모두" 수정·휴강은 RPC 하나(= 문장 하나)라 전부 되거나 전부 안 된다. 시리즈 부모 테이블을 두지 않는 이유: classes를 cascade로 지우면 `check_class_deletable`이 막지 못한다.
 - **시간**: 모든 시각은 `timestamptz`(UTC 저장). 화면·"오늘" 계산은 KST (`lib/time.ts`).
 
 ## 함수
@@ -36,6 +37,9 @@ gyms ─┬─< gym_staff >── auth.users
 | 함수 | 종류 | 설명 |
 |---|---|---|
 | `create_gym(name)` | security definer RPC | 체육관 + owner 행을 한 번에 생성. 익명 호출 불가 |
+| `create_class_series(...)` | RPC (invoker) | 요일(ISO 1~7)·종료일 또는 횟수로 회차를 KST 시각에 펼쳐 생성, 최대 100개. 조건 오류 `CLS05`, 초과 `CLS06` |
+| `update_class_series(class_id, ...)` | RPC (invoker) | 기준 회차 포함 이후 회차 일괄 수정. 날짜는 회차별 유지·시각만 변경, 날짜 변경 시 `CLS07` |
+| `set_class_series_canceled(class_id, canceled)` | RPC (invoker) | 기준 회차 포함 이후 회차 일괄 휴강/되돌리기. 이미 같은 상태인 회차는 그대로. 반복 수업이 아니면 `CLS08` |
 | `check_member_active()` | 트리거 | 정지·만료 회원 출석 차단 (`MEM01`) |
 | `normalize_member_phone()` | 트리거 | 회원 전화번호를 숫자만 남겨 저장 |
 | `check_class_capacity()` | 트리거 | 정원 초과(`CLS01`)·휴강 수업(`CLS03`) 예약 차단 |

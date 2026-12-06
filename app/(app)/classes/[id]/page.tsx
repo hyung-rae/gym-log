@@ -10,7 +10,7 @@ import { fmtPhone, memberFilter, searchTerm } from "@/lib/form";
 import { requireGym } from "@/lib/gym";
 import { fmt } from "@/lib/time";
 import { CopyButton } from "@/app/copy-button";
-import { addBooking, deleteClass, removeBooking, setAttended, setCanceled, updateClass } from "../actions";
+import { addBooking, deleteClass, removeBooking, setAttended, setCanceled, setSeriesCanceled, updateClass } from "../actions";
 import { CanceledBadge, ClassFields } from "../class-fields";
 
 async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">) {
@@ -40,6 +40,12 @@ async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">)
   const booked = new Set(bookings.map((b) => b.member_id));
 
   const canceled = !!c.canceled_at;
+
+  // 반복 수업이면 이 회차 포함 이후 회차 (이후 모두 수정·휴강 범위)
+  const { data: following } = c.series_id
+    ? await supabase.from("classes").select("canceled_at").eq("series_id", c.series_id).gte("starts_at", c.starts_at)
+    : { data: null };
+  const followingCanceled = following?.filter((f) => f.canceled_at).length ?? 0;
 
   return (
     <div className="space-y-4">
@@ -80,6 +86,30 @@ async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">)
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
 
+      {following && (
+        <div className="card flex flex-wrap items-center gap-2 text-sm">
+          <p className="mr-auto text-neutral-600 dark:text-neutral-400">
+            반복 수업입니다. 이 회차를 포함해 이후 {following.length}회가 남아 있습니다
+            {followingCanceled > 0 && ` (휴강 ${followingCanceled}회)`}.
+          </p>
+          {followingCanceled < following.length && (
+            <form action={setSeriesCanceled.bind(null, id, true)}>
+              <SubmitButton
+                className="btn-quiet"
+                confirm={`이 회차부터 이후 ${following.length}회를 모두 휴강할까요? 예약 기록은 남고, 예약 추가·취소와 참석 체크는 막힙니다.`}
+              >
+                이후 모두 휴강
+              </SubmitButton>
+            </form>
+          )}
+          {followingCanceled > 0 && (
+            <form action={setSeriesCanceled.bind(null, id, false)}>
+              <SubmitButton className="btn-quiet">이후 휴강 모두 취소</SubmitButton>
+            </form>
+          )}
+        </div>
+      )}
+
       {canceled && (
         <div className="card flex flex-wrap items-center gap-2 text-sm">
           <p className="mr-auto text-amber-700 dark:text-amber-300">
@@ -99,6 +129,20 @@ async function ClassDetail({ params, searchParams }: PageProps<"/classes/[id]">)
         <summary className="cursor-pointer font-medium">수업 수정</summary>
         <form action={updateClass.bind(null, id)} className="mt-3 grid gap-3 sm:grid-cols-2">
           <ClassFields c={c} />
+          {following && (
+            <fieldset className="space-y-1 sm:col-span-2">
+              <legend className="text-sm text-neutral-600 dark:text-neutral-400">적용 범위</legend>
+              <div className="flex flex-wrap gap-x-4">
+                <label className="inline-flex items-center gap-1.5 text-sm pointer-coarse:min-h-11">
+                  <input type="radio" name="scope" value="one" defaultChecked />이 수업만
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-sm pointer-coarse:min-h-11">
+                  <input type="radio" name="scope" value="following" />이후 수업 모두 ({following.length}회)
+                </label>
+              </div>
+              <p className="text-xs text-neutral-500">이후 수업 모두: 날짜는 회차마다 그대로 두고 시각과 나머지 내용을 바꿉니다. 따로 고친 회차도 덮어씁니다.</p>
+            </fieldset>
+          )}
           <SubmitButton className="btn sm:col-span-2">저장</SubmitButton>
         </form>
       </details>

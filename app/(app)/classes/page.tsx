@@ -6,7 +6,7 @@ import { FormDrawer } from "@/app/form-drawer";
 import { requireGym } from "@/lib/gym";
 import { fmt, todayStartISO } from "@/lib/time";
 import { createClass } from "./actions";
-import { CanceledBadge, ClassFields } from "./class-fields";
+import { CanceledBadge, ClassFields, RepeatFields } from "./class-fields";
 import { PageHeader } from "@/app/page-header";
 
 const PAGE = 50;
@@ -39,6 +39,7 @@ async function ClassList({ searchParams }: PageProps<"/classes">) {
       <PageHeader title="수업" description={past ? "지난 수업 (최근 순)" : "오늘 이후 예정된 수업"}>
         <FormDrawer label="수업 등록" title="수업 등록" action={createClass} error={<ErrorNote searchParams={searchParams} />}>
           <ClassFields />
+          <RepeatFields />
         </FormDrawer>
       </PageHeader>
       <ErrorNote searchParams={searchParams} />

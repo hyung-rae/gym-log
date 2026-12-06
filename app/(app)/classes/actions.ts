@@ -7,6 +7,28 @@ import { localInputToISO } from "@/lib/time";
 
 export async function createClass(fd: FormData) {
   const { supabase, gymId } = await requireGym();
+  const weekdays = fd.getAll("weekdays").map(Number);
+  // 요일을 깜빡하고 종료일·횟수만 넣으면 단건 1개가 조용히 생기므로 막는다
+  if (!weekdays.length && (text(fd, "until") || text(fd, "count"))) failIf({ message: "no weekdays", code: "CLS05" }, "/classes");
+  if (weekdays.length) {
+    // 반복: 회차 펼치기·검증(CLS05 조건, CLS06 100개 초과)은 RPC가 한 번에. datetime-local 값을 날짜·시각으로 나눠 KST로 해석시킨다
+    const raw = text(fd, "starts_at");
+    const startsAt = localInputToISO(raw) ? raw : null; // 형식 오류 → null → 23502 (단건 등록과 같은 문구)
+    const { error } = await supabase.rpc("create_class_series", {
+      p_gym_id: gymId,
+      p_title: text(fd, "title"),
+      p_instructor: text(fd, "instructor"),
+      p_starts_on: startsAt?.slice(0, 10) ?? null,
+      p_start_time: startsAt?.slice(11, 16) ?? null,
+      p_weekdays: weekdays,
+      p_until: text(fd, "until"),
+      p_count: text(fd, "count"),
+      p_duration_min: text(fd, "duration_min"),
+      p_capacity: text(fd, "capacity"),
+    });
+    failIf(error, "/classes");
+    done("/classes", "class_created");
+  }
   const { error } = await supabase.from("classes").insert({
     gym_id: gymId,
     title: text(fd, "title"),
@@ -21,6 +43,19 @@ export async function createClass(fd: FormData) {
 
 export async function updateClass(id: string, fd: FormData) {
   const { supabase } = await requireGym();
+  if (fd.get("scope") === "following") {
+    // 이후 회차 일괄: 날짜는 회차별 유지, 날짜를 바꾸면 CLS07, 정원 축소 실패 시 전체 취소(CLS02)
+    const { error } = await supabase.rpc("update_class_series", {
+      p_class_id: id,
+      p_title: text(fd, "title"),
+      p_instructor: text(fd, "instructor"),
+      p_starts_at: localInputToISO(text(fd, "starts_at")),
+      p_duration_min: text(fd, "duration_min"),
+      p_capacity: text(fd, "capacity"),
+    });
+    failIf(error, `/classes/${id}`);
+    done(`/classes/${id}`, "saved");
+  }
   const { error } = await supabase
     .from("classes")
     .update({
@@ -44,6 +79,14 @@ export async function setCanceled(id: string, canceled: boolean) {
     .eq("id", id);
   if (canceled) query = query.is("canceled_at", null); // 이미 휴강이면 처음 휴강 시각 유지
   const { error } = await query;
+  failIf(error, `/classes/${id}`);
+  done(`/classes/${id}`, canceled ? "class_canceled" : "class_restored");
+}
+
+// 반복 수업의 이 회차부터 이후 모두 휴강/되돌리기
+export async function setSeriesCanceled(id: string, canceled: boolean) {
+  const { supabase } = await requireGym();
+  const { error } = await supabase.rpc("set_class_series_canceled", { p_class_id: id, p_canceled: canceled });
   failIf(error, `/classes/${id}`);
   done(`/classes/${id}`, canceled ? "class_canceled" : "class_restored");
 }
