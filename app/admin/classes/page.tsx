@@ -1,37 +1,46 @@
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
 import Loading from "@/app/loading";
 import Link from "next/link";
 import { ErrorNote } from "@/app/error-note";
 import { FormDialog } from "@/app/form-dialog";
 import { ViewSwitch } from "@/app/view-switch";
 import { requireGym } from "@/lib/gym";
-import { fmt, todayStartISO } from "@/lib/time";
+import { fmt, kstDay, parseDay, todayStartISO } from "@/lib/time";
 import type { Supabase } from "@/lib/supabase/server";
 import { createClass } from "./actions";
 import { CanceledBadge, ClassFields, RepeatFields } from "./class-fields";
 import { PageHeader } from "@/app/page-header";
-import { WeekView } from "./week-view";
+import { Calendar } from "./calendar";
 
 const PAGE = 50;
 
 const VIEWS = [
-  { key: "week", label: "주간", href: "/admin/classes?view=week", description: "주간 시간표" },
-  { key: "upcoming", label: "예정", href: "/admin/classes", description: "오늘 이후 예정된 수업" },
-  { key: "past", label: "지난 수업", href: "/admin/classes?view=past", description: "지난 수업 (최근 순)" },
+  { key: "month", label: "월", description: "월간 시간표" },
+  { key: "week", label: "주", description: "주간 시간표" },
+  { key: "day", label: "일", description: "일간 시간표" },
+  { key: "upcoming", label: "예정", description: "오늘 이후 예정된 수업" },
+  { key: "past", label: "지난 수업", description: "지난 수업 (최근 순)" },
 ] as const;
 
 async function ClassList({ searchParams }: PageProps<"/admin/classes">) {
   const sp = await searchParams;
-  const view = VIEWS.find((v) => v.key === sp.view) ?? VIEWS[1];
+  const view = VIEWS.find((v) => v.key === sp.view) ?? VIEWS[3];
+  const date = parseDay(sp.date) ?? kstDay();
   const n = Math.floor(Number(sp.page));
   const page = Number.isFinite(n) && n > 0 ? Math.min(n, 10_000) : 1; // Infinity·1e21은 PostgREST range가 거부
   const { supabase, gymId, canWrite } = await requireGym();
+  // 시간표(월·주·일)는 보던 날짜를 이어서 본다
+  const link = (key: string) =>
+    key === "upcoming" ? "/admin/classes" : key === "past" ? "/admin/classes?view=past" : `/admin/classes?view=${key}${sp.date ? `&date=${date}` : ""}`;
   const nav = (
-    <nav aria-label="수업 보기" className="flex gap-1.5">
+    <nav aria-label="수업 보기" className="flex flex-wrap items-center gap-1.5">
       {VIEWS.map((v) => (
-        <Link key={v.key} href={v.href} aria-current={v === view ? "page" : undefined} className={v === view ? "btn-ghost" : "btn-quiet"}>
-          {v.label}
-        </Link>
+        <Fragment key={v.key}>
+          {v.key === "upcoming" && <span aria-hidden className="mx-1 h-5 w-px bg-neutral-300 dark:bg-neutral-700" />}
+          <Link href={link(v.key)} aria-current={v === view ? "page" : undefined} className={v === view ? "btn-ghost" : "btn-quiet"}>
+            {v.label}
+          </Link>
+        </Fragment>
       ))}
     </nav>
   );
@@ -48,13 +57,10 @@ async function ClassList({ searchParams }: PageProps<"/admin/classes">) {
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
 
-      {view.key === "week" ? (
-        <>
-          {nav}
-          <WeekView supabase={supabase} gymId={gymId} week={sp.week} />
-        </>
-      ) : (
+      {view.key === "upcoming" || view.key === "past" ? (
         <ListView supabase={supabase} gymId={gymId} past={view.key === "past"} page={page} nav={nav} />
+      ) : (
+        <Calendar supabase={supabase} gymId={gymId} view={view.key} date={date} nav={nav} />
       )}
     </div>
   );

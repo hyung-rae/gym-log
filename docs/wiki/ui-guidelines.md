@@ -146,6 +146,14 @@
 - 긴 텍스트 열은 `min-w-0 truncate`, 숫자·날짜·전화번호 열은 `whitespace-nowrap`.
 - 한 번에 많이 불러오는 목록은 `limit`을 두고, 잘렸으면 “N개까지만 표시합니다. 검색으로 좁혀 주세요.”를 표 아래에 쓴다.
 
+### 시간표 (수업 월·주·일, [`classes/calendar.tsx`](../../app/admin/classes/calendar.tsx))
+
+- 흰 `.card p-0` 한 장 위에 격자. 칸·시간 선은 `neutral-100`(다크 `neutral-800`), 요일 머리줄 아래만 `neutral-200`.
+- 오늘(현재 위치)은 날짜 숫자를 `bg-brand text-white` 원으로, 주간 열 바탕은 `bg-brand/5`. `aria-current="date"`.
+- 수업 블록: `bg-brand/10`(호버 `/15`, 다크 `/20`·`/30`) `rounded-lg`, 휴강은 회색 바탕 + 취소선 + `휴강` 배지. 블록 안 보조 글자는 대비 때문에 `neutral-600`.
+- 시각은 시간표 안에서 24시간 `19:00`.
+- 좁은 칸(월간)에는 배지 대신 빨간 점(`마감`)과 `title`·`sr-only`로 뜻을 함께 준다. 폰·터치에서 작은 링크를 누르게 하지 않고 칸 전체를 일간 링크로.
+
 ## 7. 폼
 
 - **새 항목 추가(등록)는 가운데 팝업 `FormDialog`** ([`app/form-dialog.tsx`](../../app/form-dialog.tsx)). 버튼은 `PageHeader` 오른쪽, 폼 필드만 children으로 넘긴다:
@@ -166,6 +174,7 @@
 - **선택 상자는 `<select>` 대신 `Select`** ([`app/select.tsx`](../../app/select.tsx), Radix Select): `<Select name="gender" defaultValue="" options={[{ value: "", label: "선택 안 함" }, …]} />`. 값 `""`도 쓸 수 있다.
 - **날짜는 `<input type="date">` 대신 `DatePicker`**, 날짜+시각은 `DateTimePicker`(날짜 달력 + 시·분 `Select`, 5분 단위) ([`app/date-picker.tsx`](../../app/date-picker.tsx), react-day-picker 달력 팝오버): `<DatePicker name="starts_on" defaultValue={today} min=… max=… required />`. 값은 기존과 같은 `YYYY-MM-DD` / `YYYY-MM-DDTHH:mm` 문자열이라 서버 액션은 그대로 읽는다. 필수가 아니면 달력에 "지우기"가 생긴다.
   - 둘 다 `FormDialog` 안에서는 목록·달력을 팝업 안에 그려 가려지지 않고, 폼 `reset`(등록 성공 후)에 처음 값으로 돌아간다.
+  - `DateTimePicker`는 들어간 자리 폭(컨테이너 쿼리 `@sm` = 384px)으로 배치를 바꾼다: 넓으면 날짜·시·분 한 줄, 좁은 옆 패널에서는 날짜 한 줄 + 시·분 한 줄.
 - 여러 개 고르는 짧은 선택(요일 등)은 체크박스를 숨긴 원형 칩: `has-checked:bg-brand` (`classes/class-fields.tsx` `RepeatFields`).
 - 필수 표시는 HTML `required`, 입력 형식은 `type="tel"`, `type="number"` 등 맞는 타입과 `autoComplete`를 쓴다.
 - 에러는 서버 액션 `failIf()` → `?error=코드` → `ErrorNote`. 문구는 `app/error-note.tsx`의 `MESSAGES`에만 둔다.
