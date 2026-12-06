@@ -49,6 +49,31 @@ export function FormDialog({
     open();
   }, [openParam]);
 
+  // 실패 redirect(?error=)는 검색어가 바뀌어 페이지가 다시 마운트되므로 팝업이 닫히고 입력값이 사라진다.
+  // 제출할 때 값을 잠깐 두었다가, 다시 마운트됐을 때 ?error면 팝업을 다시 열고 값을 되돌린다.
+  // shortcut: 숨은 input을 쓰는 Select·DatePicker 값은 되돌리지 못하고 처음 값으로 돌아간다, 자주 틀리는 필드가 되면 컴포넌트에 value 복원을 붙인다
+  const storeKey = `form-dialog:${title}`;
+  useEffect(() => {
+    const saved = sessionStorage.getItem(storeKey);
+    if (saved === null) return;
+    sessionStorage.removeItem(storeKey);
+    const { at, values } = JSON.parse(saved) as { at: number; values: [string, string][] };
+    if (Date.now() - at > 30_000 || !new URLSearchParams(window.location.search).has("error")) return;
+    for (const el of Array.from(dialog.current?.querySelector("form")?.elements ?? [])) {
+      if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) || !el.name || el.type === "hidden" || el.type === "file") continue;
+      const vs = values.filter(([k]) => k === el.name).map(([, v]) => v);
+      if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) el.checked = vs.includes(el.value);
+      else el.value = vs[0] ?? "";
+    }
+    setSubmitted(true); // eslint-disable-line react-hooks/set-state-in-effect -- 다시 마운트된 팝업에 방금 제출의 에러를 보인다
+    open();
+  }, [storeKey]);
+
+  const remember = (form: HTMLFormElement) => {
+    const values = [...new FormData(form)].filter((e): e is [string, string] => typeof e[1] === "string");
+    sessionStorage.setItem(storeKey, JSON.stringify({ at: Date.now(), values }));
+  };
+
   return (
     <>
       <button type="button" className="btn" onClick={open}>
@@ -66,7 +91,10 @@ export function FormDialog({
         onClick={(e) => e.target === e.currentTarget && close()}
         className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-0 text-neutral-900 shadow-2xl transition-[opacity,scale] duration-150 backdrop:bg-neutral-900/40 starting:open:scale-95 starting:open:opacity-0 dark:bg-neutral-900 dark:text-neutral-100"
       >
-        <form action={action} onSubmit={() => setSubmitted(true)} className="flex max-h-[calc(100dvh-2rem)] flex-col">
+        <form action={action} onSubmit={(e) => {
+            setSubmitted(true);
+            remember(e.currentTarget);
+          }} className="flex max-h-[calc(100dvh-2rem)] flex-col">
           <div className="flex h-16 shrink-0 items-center gap-2 pr-3 pl-6">
             <h2 id={titleId} className="text-lg font-semibold">
               {title}
