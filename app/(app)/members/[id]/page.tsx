@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Loading from "@/app/loading";
+import Loading, { ListSkeleton } from "@/app/loading";
 import { notFound } from "next/navigation";
 import { ErrorNote } from "@/app/error-note";
 import { SubmitButton } from "@/app/submit-button";
@@ -10,10 +10,11 @@ import { checkIn } from "../../attendance/actions";
 import { deleteMember, updateMember } from "../actions";
 import { PageHeader } from "@/app/page-header";
 import { STATUS, STATUS_TONE } from "../status";
+import { ClassHistory } from "./class-history";
 
 async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">) {
   const { id } = await params;
-  const { supabase } = await requireGym();
+  const { supabase, gymId } = await requireGym();
   const [{ data: m }, { data: visits, count: visitCount }] = await Promise.all([
     supabase.from("members").select("*").eq("id", id).maybeSingle(),
     supabase.from("attendances").select("id, checked_in_at", { count: "exact" }).eq("member_id", id).order("checked_in_at", { ascending: false }).limit(30),
@@ -86,6 +87,10 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
           {!visits?.length && <li>출석 기록이 없습니다.</li>}
         </ul>
       </section>
+
+      <Suspense fallback={<ListSkeleton rows={3} />}>
+        <ClassHistory supabase={supabase} gymId={gymId} memberId={id} />
+      </Suspense>
     </div>
   );
 }

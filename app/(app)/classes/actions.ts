@@ -133,3 +133,11 @@ export async function setAllAttended(classId: string) {
   failIf(error, `/classes/${classId}`);
   done(`/classes/${classId}`, "all_attended");
 }
+
+// 회원 상세(수업 이력)에서 예약 취소. 돌아갈 경로는 서버에서 정한다 (bind 인자로 경로를 받지 않는다)
+export async function cancelBookingFromMember(memberId: string, classId: string) {
+  const { supabase } = await requireGym();
+  const { error } = await supabase.from("class_bookings").delete().eq("class_id", classId).eq("member_id", memberId);
+  failIf(error, `/members/${encodeURIComponent(memberId)}`);
+  done(`/members/${encodeURIComponent(memberId)}`, "booking_removed");
+}
