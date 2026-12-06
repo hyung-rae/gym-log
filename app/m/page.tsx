@@ -12,6 +12,7 @@ import { CanceledBadge } from "@/app/(app)/classes/class-fields";
 import { bookClass, cancelClass } from "./actions";
 import { MemberHeader } from "./header";
 import { memberHref, type MemberView } from "./path";
+import { MyRecord } from "./record";
 
 type Row = {
   id: string;
@@ -74,14 +75,14 @@ function ClassItem({ c, view, canBook, nowMs }: { c: Row; view: MemberView; canB
   );
 }
 
-// 회원 홈: 연결된 체육관의 이번 주·다음 주 시간표와 내 예약. PRD: docs/wiki/prd-member-app.md M3
+// 회원 홈: 연결된 체육관의 이번 주·다음 주 시간표, 내 예약(M3), 내 기록(M4). PRD: docs/wiki/prd-member-app.md
 async function Home({ searchParams }: PageProps<"/m">) {
   const sp = await searchParams;
   const { supabase, memberships } = await requireMember();
   if (!memberships.length) redirect("/m/link");
 
   const me = memberships.find((m) => m.gym_id === sp.gym) ?? memberships[0];
-  const tab = sp.tab === "mine" ? "mine" : "week";
+  const tab = sp.tab === "mine" ? "mine" : sp.tab === "record" ? "record" : "week";
   // 회원 예약은 2주 앞까지라(member_booking_window) 이번 주·다음 주만 보여 준다
   const thisMonday = mondayOf(kstDay());
   const nextMonday = addDays(thisMonday, 7);
@@ -92,7 +93,8 @@ async function Home({ searchParams }: PageProps<"/m">) {
   // 내 예약: 직원이 2주 넘게 앞서 넣은 예약도 보이게 member_classes가 허용하는 31일까지
   const [from, to] =
     tab === "week" ? [dayStartISO(week), dayStartISO(addDays(week, 7))] : [now.toISOString(), new Date(now.getTime() + 31 * 86_400_000).toISOString()];
-  const { data, error } = await supabase.rpc("member_classes", { p_gym_id: me.gym_id, p_from: from, p_to: to });
+  // 내 기록 탭은 MyRecord가 따로 읽는다
+  const { data, error } = tab === "record" ? { data: [], error: null } : await supabase.rpc("member_classes", { p_gym_id: me.gym_id, p_from: from, p_to: to });
   if (error) throw error;
   const rows = tab === "week" ? (data as Row[]) : (data as Row[]).filter((c) => c.mine);
   const byDay = Map.groupBy(rows, (c) => kstDay(c.starts_at));
@@ -123,12 +125,15 @@ async function Home({ searchParams }: PageProps<"/m">) {
 
       <ErrorNote searchParams={searchParams} />
 
-      <nav aria-label="보기" className="grid grid-cols-2 gap-1.5">
+      <nav aria-label="보기" className="grid grid-cols-3 gap-1.5">
         <Link href={memberHref({ gym: me.gym_id, tab: "week", week: null })} aria-current={tab === "week" ? "true" : undefined} className={tabClass(tab === "week")}>
           시간표
         </Link>
         <Link href={memberHref({ gym: me.gym_id, tab: "mine", week: null })} aria-current={tab === "mine" ? "true" : undefined} className={tabClass(tab === "mine")}>
           내 예약
+        </Link>
+        <Link href={memberHref({ gym: me.gym_id, tab: "record", week: null })} aria-current={tab === "record" ? "true" : undefined} className={tabClass(tab === "record")}>
+          내 기록
         </Link>
       </nav>
 
@@ -146,7 +151,9 @@ async function Home({ searchParams }: PageProps<"/m">) {
         </nav>
       )}
 
-      {rows.length ? (
+      {tab === "record" ? (
+        <MyRecord supabase={supabase} gymId={me.gym_id} />
+      ) : rows.length ? (
         [...byDay].map(([day, list]) => (
           <section key={day} className="card">
             <h2 className="text-xs font-medium text-neutral-500">
@@ -164,7 +171,7 @@ async function Home({ searchParams }: PageProps<"/m">) {
         <p className="card text-sm text-neutral-500">{tab === "week" ? "이 주에는 수업이 없습니다." : "앞으로 예약한 수업이 없습니다."}</p>
       )}
 
-      <p className="text-xs text-neutral-500">예약은 2주 앞까지, 취소는 수업 시작 전까지 할 수 있습니다.</p>
+      {tab !== "record" && <p className="text-xs text-neutral-500">예약은 2주 앞까지, 취소는 수업 시작 전까지 할 수 있습니다.</p>}
       <Link href="/m/link" className="btn-quiet w-full">
         다른 체육관 연결
       </Link>

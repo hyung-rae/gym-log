@@ -625,3 +625,56 @@ test("회원 예약: 남은 자리만 보이고, 시작 전·2주 안·유효 �
   await as(A, "update members set status = 'inactive' where id = $1", [me]);
   await assert.rejects(book(soon), { code: "MEM01" });
 });
+
+// 회원 내 기록 (PRD 회원용 화면 M4) ---------------------------------
+test("회원 내 기록: 본인의 이용권·최근 출석·지난 수업만, 연결 안 된 체육관은 거부", async () => {
+  const M4 = "00000000-0000-0000-0000-0000000000b4";
+  KAKAO.add(M4);
+  await db.query("insert into auth.users values ($1, null)", [M4]);
+  const me = (await one(A, "insert into members (gym_id, name) values ($1, '기록회원') returning id", [gymA])).id;
+  const other = (await one(A, "insert into members (gym_id, name) values ($1, '기록남') returning id", [gymA])).id;
+  assert.equal((await one(M4, "select public.redeem_link_code($1) as r", [(await one(A, "select public.create_link_code($1) as c", [me])).c])).r, "ok");
+  const record = async () => (await one(M4, "select public.member_record($1) as r", [gymA])).r;
+
+  // 연결 직후: 빈 기록
+  assert.deepEqual(await record(), { passes: [], checkins: [], month_checkins: 0, classes: [], month_classes: 0, month_attended: 0 });
+
+  const kst = "(now() at time zone 'Asia/Seoul')::date";
+  await as(A, `insert into memberships (gym_id, member_id, name, starts_on, ends_on, memo) values ($1, $2, '지난권', ${kst} - 60, ${kst} - 31, '직원메모'), ($1, $2, '지금권', ${kst} - 1, ${kst} + 30, null)`, [gymA, me]);
+  await as(A, "insert into attendances (gym_id, member_id, checked_in_at) values ($1, $2, now() - interval '40 days')", [gymA, me]);
+  await as(A, "insert into attendances (gym_id, member_id, checked_in_at) values ($1, $2, now() - interval '1 day')", [gymA, other]);
+
+  const at = (h) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const cls = async (h) => (await one(A, "insert into classes (gym_id, title, starts_at) values ($1, '기록수업', $2) returning id", [gymA, at(h)])).id;
+  const bookAs = (c, m, attended = false) => as(A, "insert into class_bookings (gym_id, class_id, member_id, attended) values ($1, $2, $3, $4)", [gymA, c, m, attended]);
+  const went = await cls(-48); // 참석 → 출석도 자동으로 생긴다 (attend_to_checkin)
+  const missed = await cls(-24);
+  const off = await cls(-72);
+  const old = await cls(-24 * 35);
+  const next = await cls(24);
+  await bookAs(went, me, true);
+  await bookAs(went, other, true);
+  await bookAs(missed, me);
+  await bookAs(off, me);
+  await as(A, "update classes set canceled_at = now() where id = $1", [off]);
+  await bookAs(old, me);
+  await bookAs(next, me); // 시작 전 예약은 "내 예약"에 있으므로 기록에 없다
+
+  const r = await record();
+  assert.deepEqual(r.passes.map((p) => [p.name, Object.keys(p).sort().join()]), [["지금권", "ends_on,name,starts_on"], ["지난권", "ends_on,name,starts_on"]]);
+  assert.equal(r.checkins.length, 2); // 40일 전 + 참석 수업. 다른 회원 출석은 없음
+  assert.ok(Math.abs(Date.parse(r.checkins[0]) - Date.parse(at(-48))) < 60_000); // 참석 수업 시각으로 생긴 출석이 가장 최근
+  assert.equal(r.month_checkins, 1);
+  assert.deepEqual(r.classes.map((c) => [c.id, c.attended, c.canceled]), [[missed, false, false], [went, true, false], [off, false, true], [old, false, false]]);
+  assert.deepEqual([r.month_classes, r.month_attended], [2, 1]); // 휴강·30일 지난 수업은 빼고
+  assert.deepEqual(Object.keys(r.classes[0]).sort(), ["attended", "canceled", "id", "starts_at", "title"]); // 강사·명단 등은 내보내지 않는다
+
+  // 정지·탈퇴해도 자기 기록은 본다 (연결 유지, 회원 PRD D-5). 다른 체육관·연결 안 된 계정은 거부
+  for (const status of ["paused", "inactive"]) {
+    await as(A, "update members set status = $2 where id = $1", [me, status]);
+    assert.equal((await record()).classes.length, 4, status);
+  }
+  await assert.rejects(as(M4, "select public.member_record($1)", [gymB]), { code: "42501" });
+  await assert.rejects(as(M2, "select public.member_record($1)", [gymA]), { code: "42501" });
+  await assert.rejects(as(null, "select public.member_record($1)", [gymA]), /permission denied/);
+});
