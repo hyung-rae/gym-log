@@ -22,8 +22,6 @@ const NOTICES: Record<string, string> = {
   booking_added: "예약을 추가했습니다.",
   booking_removed: "예약을 취소했습니다.",
   all_attended: "전원 참석 처리했습니다.",
-  invite_created: "초대 코드를 만들었습니다.",
-  invite_deleted: "초대 코드를 삭제했습니다.",
   staff_removed: "해제했습니다.",
   kiosk_approved: "기기를 연결했습니다.",
   staff_renamed: "이름을 바꿨습니다.",

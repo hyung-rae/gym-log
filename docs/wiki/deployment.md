@@ -7,8 +7,10 @@
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://<project>.supabase.co` | Supabase > Project Settings > API |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_...` | 같은 곳 (Publishable key) |
 
-두 값 모두 브라우저에 노출돼도 되는 값이다(권한은 RLS가 지킨다).
-**`service_role`/secret 키는 앱에 넣지 않는다** — RLS를 우회한다.
+| `SUPABASE_SECRET_KEY` | `sb_secret_...` | 같은 곳 (Secret key). **`NEXT_PUBLIC_` 접두사를 붙이지 않는다** |
+
+앞의 두 값은 브라우저에 노출돼도 되는 값이다(권한은 RLS가 지킨다).
+**secret 키는 RLS를 우회한다.** 서버 전용 `lib/supabase/admin.ts`(`import "server-only"`)에서만 읽고, 직원 계정 관리(`app/admin/staff/actions.ts`)에서 대표인지 먼저 확인한 뒤에만 쓴다. 로컬은 `.env.local`, 배포는 Vercel 환경 변수에 넣는다. 없으면 직원 추가가 실패한다.
 
 ## Supabase 설정
 
@@ -30,8 +32,8 @@
    현재 설정: 두 템플릿 모두 코드+링크로 변경, 가입 흐름 확인 완료 (2026-12-06). `20261206070000_email_registered` 원격 적용 완료.
    템플릿 Source 편집은 **custom SMTP를 설정해야** 열린다(Authentication > Emails > SMTP Settings). 기본 SMTP는 조직 팀원 주소로만, 시간당 몇 통만 보내므로 실사용 전에는 어차피 필요하다.
    현재 설정: Gmail SMTP (`smtp.gmail.com:587`, 앱 비밀번호, 하루 약 500통). 도메인이 생기면 Resend 등으로 옮긴다.
-5. **익명 로그인 켜기 (키오스크 기기 연결)** — Authentication > Sign In / Providers > **Allow anonymous sign-ins ON**. 입구 태블릿은 `/kiosk`를 열고 `/admin/staff`에서 만든 키오스크 코드만 입력한다(가입 없음). 꺼져 있으면 연결 화면에 `KSK05` 안내가 뜬다. 로컬 `supabase/config.jsonc`도 켜 두었다. 익명 계정은 키오스크 외에는 쓸 수 없게 DB가 막는다.
-5-1. (선택) 이메일 가입을 막으려면 Authentication > Sign In / Providers > Email에서 가입을 끈다. 이때 **카카오 가입은 켜 둔다**(회원 로그인). 직원 계정은 대시보드에서 만들고 `/admin/staff` 초대 코드로 합류.
+5. **익명 로그인 켜기 (키오스크 기기 연결)** — Authentication > Sign In / Providers > **Allow anonymous sign-ins ON**. 입구 태블릿은 `/kiosk`를 열면 연결 코드가 뜨고, 대표가 `/admin/staff` "기기 연결"에 그 코드와 기기 이름을 넣어 승인한다(가입 없음). 꺼져 있으면 연결 화면에 `KSK05` 안내가 뜬다. 로컬 `supabase/config.jsonc`도 켜 두었다. 익명 계정은 키오스크 외에는 쓸 수 없게 DB가 막는다.
+5-1. (선택) 이메일 가입을 막으려면 Authentication > Sign In / Providers > Email에서 가입을 끈다. 이때 **카카오 가입은 켜 둔다**(회원 로그인). 직원 계정은 대표가 `/admin/staff`에서 만든다(가입 불필요). 단, 그러면 새 대표의 `/signup`도 막힌다.
 6. **카카오 로그인 (회원 화면 `/m`)** — 메뉴 이름은 2026-12 Kakao·Supabase 문서 기준
    - **Kakao Developers** (developers.kakao.com)
      1. 앱 생성. [앱] > [일반] > [앱 기본 정보]의 "앱 대표 도메인"에 서비스 주소.
@@ -51,7 +53,7 @@
      | `KOE010` | 클라이언트 시크릿 불일치 | 위 4 코드를 다시 복사해 Supabase에 입력 |
      | `KOE205` | 앱에 설정하지 않은 동의항목 요청 (메시지에 항목 표시) | 해당 항목 설정. `account_email`이면 [앱] > [일반] > [비즈니스 정보]에서 **개인 개발자 비즈 앱** 전환(사업자번호 없이 본인인증·약관 동의) 후 이메일을 선택 동의로 |
      | `/m/login?error=login_failed` | 카카오에서 돌아왔지만 세션 발급 실패 | 위 3번 Redirect URLs, 시작한 브라우저에서 끝까지 진행했는지 |
-   - 카카오로 로그인한 계정은 회원 계정으로만 쓰인다 (`lib/gym.ts`의 `isMemberAccount`): 체육관 만들기·직원 초대 코드로 가지 않는다.
+   - 카카오로 로그인한 계정은 회원 계정으로만 쓰인다 (`lib/gym.ts`의 `isMemberAccount`): 체육관을 만들거나 관리 화면에 들어가지 않는다.
 
 ## Vercel
 

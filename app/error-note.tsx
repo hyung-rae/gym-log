@@ -32,10 +32,6 @@ const MESSAGES: Record<string, string> = {
   HLD05: "홀딩 중이 아닙니다.", // end_hold
   HLD06: "해제일은 홀딩 시작일부터 오늘 사이여야 합니다.", // end_hold
   HLD07: "홀딩 중인 회원은 상태를 바꿀 수 없습니다. 이용권의 ‘홀딩 해제’를 먼저 눌러 주세요.", // guard_hold_status 트리거
-  INV01: "초대 코드가 없거나 만료·사용되었습니다. 대표에게 새 코드를 받아 주세요.", // redeem_invite
-  INV02: "이미 체육관에 속한 계정입니다.", // redeem_invite
-  INV03: "코드를 너무 많이 틀렸습니다. 1시간 뒤에 다시 시도해 주세요.", // redeem_invite
-  INV04: "직원 초대 코드입니다. 키오스크 기기에는 ‘키오스크 코드’를 입력해 주세요.", // redeem_invite (익명 기기)
   KSK03: "기기 연결을 시작하지 못했습니다. 잠시 후 다시 시도하거나 대표에게 문의해 주세요.", // /kiosk/setup 익명 로그인 실패
   KSK04: "기기 연결 시도가 너무 많습니다. 1시간 뒤에 다시 시도해 주세요.", // /kiosk/setup 익명 로그인 429
   KSK05: "익명 로그인이 꺼져 있습니다. Supabase에서 Anonymous sign-ins를 켜 주세요.", // /kiosk/setup anonymous_provider_disabled

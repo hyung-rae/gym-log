@@ -84,6 +84,7 @@
 - 예전 방식(이메일 계정 + 키오스크 코드를 `/onboarding`에 입력)도 계속 동작한다.
 - 코드 대입: 익명 계정당 1시간 10회(`invite_attempts`) + Supabase 익명 로그인 태블릿 IP당 시간당 제한(기본 30회, 넘으면 `KSK04`). 32^8 코드 공간이라 충분. 익명 로그인이 꺼져 있으면 `KSK05`.
 - 로컬 `supabase/config.jsonc`도 `enable_anonymous_sign_ins: true` (`supabase config push`로 원격이 꺼지지 않게).
+**개정: 기기가 코드를 띄우고 대표가 승인 (2026-12-07, `20261206144000_kiosk_pairing.sql`)** — 위의 키오스크 코드 입력과 초대 코드(`gym_invites`·`create_invite`·`redeem_invite`, `INV01`~`INV04`)·`leave_kiosk`는 없앴다(`20261207090000_drop_invites.sql`). 태블릿 `/kiosk/setup`이 연결 코드를 띄우고, 대표가 `/admin/staff` "기기 연결"에 코드 + 기기 이름을 넣는다. 해제는 대표만. 직원도 초대 코드 대신 대표가 계정을 만든다([아키텍처](architecture.md) 인증).
 - shortcut: 연결 실패로 남은 익명 사용자는 지우지 않는다. 쌓이면 Supabase Auth 사용자 목록에서 정리.
 
 ### M2. 회원 로그인·연결 — P0

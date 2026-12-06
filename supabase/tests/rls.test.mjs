@@ -469,44 +469,21 @@ test("기록 있는 회원은 삭제할 수 없고(MEM02, 탈퇴로 유도), 기
   assert.equal(await exists(passed), false);
 });
 
-// 키오스크·초대 코드 (PRD 회원용 화면 M1) ---------------------------------
+// 직원·키오스크 소속 (PRD 회원용 화면 M1) ---------------------------------
 const K = "00000000-0000-0000-0000-0000000000a1"; // gymA 키오스크
 const S = "00000000-0000-0000-0000-0000000000a2"; // gymA 직원
 const X = "00000000-0000-0000-0000-0000000000a3"; // 어디에도 속하지 않은 계정
-const invite = async (user, role) => (await one(user, "select public.create_invite($1) as code", [role])).code;
 
-test("초대 코드: owner만 발급하고, 새 계정이 1회만 쓰며, 만료·이미 소속이면 거부", async () => {
+// 직원 계정은 대표가 관리자 API로 만들고(app/admin/staff/actions.ts), 키오스크는 기기 연결 코드로 붙는다. 여기서는 소속만 바로 넣는다
+test("직원·키오스크 목록은 owner만 보고, 초대 코드는 없앴다", async () => {
   // 테스트 안에서 넣는다: 최상위 await는 앞 테스트(역할 전환 중)와 겹칠 수 있다
   await db.query("insert into auth.users values ($1, 'kiosk@a.test'), ($2, 's@a.test'), ($3, 'x@a.test')", [K, S, X]);
-  const kcode = await invite(A, "kiosk");
-  assert.match(kcode, /^[A-HJ-NP-Z2-9]{8}$/);
-  const redeem = async (user, code) => (await one(user, "select public.redeem_invite($1) as r", [code])).r;
-  assert.equal(await redeem(B, kcode), "INV02"); // B는 이미 B짐 owner. 코드는 소모되지 않는다
-  assert.equal(await redeem(K, kcode.toLowerCase().replace(/(....)/, "$1-")), "kiosk"); // 소문자·하이픈 허용
-  assert.equal(await redeem(X, kcode), "INV01"); // 1회용
-
-  const scode = await invite(A, "staff");
-  assert.equal(await redeem(S, scode), "staff");
-  assert.equal(await redeem(S, await invite(A, "staff")), "INV02"); // 직원도 두 번째 소속 불가
-  await assert.rejects(as(S, "select public.create_invite('staff')"), { code: "42501" }); // 직원은 발급 불가
-  await assert.rejects(as(K, "select public.create_invite('kiosk')"), { code: "42501" });
-  await assert.rejects(as(A, "select public.create_invite('owner')"), /check constraint/);
-
-  const old = await invite(A, "staff");
-  await db.query("update gym_invites set expires_at = now() - interval '1 minute' where code = $1", [old]);
-  assert.equal(await redeem(X, old), "INV01");
-
-  // 틀린 코드는 1시간에 10번까지: 그 뒤엔 맞는 코드도 거부 (대입 방지)
-  for (let i = 0; i < 8; i++) assert.equal(await redeem(X, "WRONG" + i), "INV01");
-  assert.equal(await redeem(X, await invite(A, "staff")), "INV03");
-
-  // 목록은 owner만, 다른 체육관 코드는 안 보임
-  assert.ok((await as(A, "select code from gym_invites")).length >= 3);
-  assert.equal((await as(S, "select code from gym_invites")).length, 0);
-  assert.equal((await as(B, "select code from gym_invites")).length, 0);
+  await db.query("insert into gym_staff (gym_id, user_id, role) values ($1, $2, 'kiosk'), ($1, $3, 'staff')", [gymA, K, S]);
   const staff = await as(A, "select email, role from public.gym_staff_list()");
   assert.deepEqual(staff.map((r) => r.role).sort(), ["kiosk", "owner", "staff"]);
   assert.equal((await as(S, "select * from public.gym_staff_list()")).length, 0);
+  await assert.rejects(as(A, "select public.create_invite('staff')"), /does not exist/);
+  await assert.rejects(as(X, "select public.redeem_invite('ABCD2345')"), /does not exist/);
 });
 
 test("키오스크는 업무 테이블을 읽거나 쓸 수 없고, 직원은 읽기만 한다", async () => {
@@ -642,7 +619,7 @@ test("회원 연결: 대표가 코드 발급, 회원이 1회 사용, 본인 정�
   assert.equal((await as(M1, "select * from public.my_member_links()")).length, 0);
 });
 
-test("회원 연결: 만료·시도 초과·키오스크, 카카오 계정은 체육관 생성·직원 합류 불가", async () => {
+test("회원 연결: 만료·시도 초과·키오스크, 카카오 계정은 체육관 생성 불가", async () => {
   const m = (await one(A, "insert into members (gym_id, name) values ($1, '만료테스트') returning id", [gymA])).id;
   const redeem = async (user, c) => (await one(user, "select public.redeem_link_code($1) as r", [c])).r;
   const c = (await one(A, "select public.create_link_code($1) as c", [m])).c;
@@ -652,14 +629,13 @@ test("회원 연결: 만료·시도 초과·키오스크, 카카오 계정은 �
   // 해제되지 않은 키오스크도 코드 발급 불가
   const K2 = "00000000-0000-0000-0000-0000000000a4";
   await db.query("insert into auth.users values ($1, 'kiosk2@a.test')", [K2]);
-  await as(K2, "select public.redeem_invite($1)", [(await one(A, "select public.create_invite('kiosk') as c")).c]);
+  await db.query("insert into gym_staff (gym_id, user_id, role) values ($1, $2, 'kiosk')", [gymA, K2]);
   await assert.rejects(as(K2, "select public.create_link_code($1)", [m]), { code: "42501" });
 
-  // 카카오 계정은 체육관을 만들거나 초대 코드로 합류할 수 없다
+  // 카카오 계정은 체육관을 만들 수 없다
   await assert.rejects(as(M2, "select public.create_gym('회원짐')"), { code: "42501" });
-  await assert.rejects(as(M2, "select public.redeem_invite($1)", [(await one(A, "select public.create_invite('staff') as c")).c]), { code: "42501" });
 
-  // 틀린 코드는 초대 코드와 합쳐 1시간 10회: M2는 앞에서 2번 틀렸다
+  // 틀린 코드는 1시간 10회 (invite_attempts, 키오스크 승인과 함께 센다): M2는 앞에서 2번 틀렸다
   for (let i = 0; i < 8; i++) assert.equal(await redeem(M2, "WRONG" + i), "LNK01");
   assert.equal(await redeem(M2, (await one(A, "select public.create_link_code($1) as c", [m])).c), "LNK03");
 });
@@ -813,27 +789,18 @@ test("회원 앱 홀딩: 연결 목록에 홀딩 시작일이 나오고, 홀딩 
 });
 
 // 키오스크 기기 연결 코드 (익명 로그인) ---------------------------------
-test("키오스크 기기: 익명 계정은 키오스크 코드로만 합류하고, 체육관을 만들지 못한다", async () => {
+test("키오스크 기기: 익명 계정은 체육관을 만들거나 회원 연결을 못 하고, 키오스크로 붙으면 키오스크 RPC만 쓴다", async () => {
   const D1 = "00000000-0000-0000-0000-0000000000d1";
   const D2 = "00000000-0000-0000-0000-0000000000d2";
   ANON.add(D1);
   ANON.add(D2);
   await db.query("insert into auth.users values ($1, null), ($2, null)", [D1, D2]);
-  const redeem = async (user, code) => (await one(user, "select public.redeem_invite($1) as r", [code])).r;
 
-  // 직원 코드는 익명 계정이 쓸 수 없고, 코드도 소모되지 않는다
-  const staffCode = (await one(A, "select public.create_invite('staff') as c")).c;
-  const tries = async () => (await db.query("select count(*)::int as n from invite_attempts where user_id = $1", [D2])).rows[0].n;
-  assert.equal(await redeem(D2, staffCode), "INV04");
-  assert.equal((await one(A, "select used_at from gym_invites where code = $1", [staffCode])).used_at, null);
-  assert.equal(await tries(), 0); // 맞는 코드라 틀린 시도로 세지 않는다
   await assert.rejects(as(D2, "select public.create_gym('몰래짐')"), { code: "42501" });
-  await assert.rejects(as(D2, "select public.create_invite('kiosk')"), { code: "42501" });
   assert.equal((await one(D2, "select public.redeem_link_code('ABCD2345') as r")).r, "LNK04"); // 회원 연결도 안 된다
 
-  // 키오스크 코드는 그대로 합류 → 키오스크 RPC 사용 가능, 업무 테이블은 못 읽음
-  const kioskCode = (await one(A, "select public.create_invite('kiosk') as c")).c;
-  assert.equal(await redeem(D1, kioskCode.toLowerCase()), "kiosk");
+  // 연결된 키오스크(승인 흐름은 아래 B안 테스트) → 키오스크 RPC 사용 가능, 업무 테이블은 못 읽음
+  await db.query("insert into gym_staff (gym_id, user_id, role, name) values ($1, $2, 'kiosk', '입구')", [gymA, D1]);
   assert.deepEqual(await as(D1, "select role from gym_staff"), [{ role: "kiosk" }]);
   assert.ok(Array.isArray(await as(D1, "select * from public.kiosk_find('1234')")));
   assert.equal((await as(D1, "select * from members")).length, 0);

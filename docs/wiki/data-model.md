@@ -14,8 +14,9 @@ gyms ─┬─< gym_staff >── auth.users
 | 테이블 | 용도 | 핵심 컬럼 / 제약 |
 |---|---|---|
 | `gyms` | 체육관(테넌트) | `name` 비어 있으면 안 됨 |
-| `gym_staff` | 직원·키오스크 소속 | PK `(gym_id, user_id)`, `role in ('owner','staff','kiosk')`. 키오스크는 업무 테이블 RLS를 통과하지 못하고 키오스크 RPC만 쓴다 |
-| `gym_invites` | 직원·키오스크 초대 코드 | PK `code`(8자리, 0/O/1/I 제외), `role in ('staff','kiosk')`, 24시간·1회용(`used_at`). owner만 읽기·삭제, 발급·사용은 RPC |
+| `gym_staff` | 대표·직원·키오스크 소속 | PK `(gym_id, user_id)`, `role in ('owner','staff','kiosk')`, `name`(직원·기기 이름 1~40자), `last_seen_at`(키오스크 마지막 출석), `password_changed_at`(직원이 직접 바꾼 시각, null = 대표가 정한 초기 비밀번호). 키오스크는 업무 테이블 RLS를 통과하지 못하고 키오스크 RPC만 쓴다 |
+| `kiosk_pairings` | 키오스크 기기 연결 코드 | PK `code`(8자리, 0/O/1/I 제외), `user_id`(익명 기기, unique), 10분. 기기가 만들고 대표가 승인하면 지워진다. RPC로만 |
+| `invite_attempts` | 틀린 코드 시도 기록 | 회원 연결 코드·키오스크 승인을 합쳐 계정당 1시간 10회. 정책 없음, RPC 안에서만 |
 | `members` | 회원 | `name` 필수, `status in ('active','paused','inactive')`, `unique (gym_id, id)`, `unique (gym_id, phone)` (phone은 숫자만), `user_id`(카카오 회원 계정, `unique (gym_id, user_id)`, 연결 코드 RPC로만 변경), `birth_date`(1900-01-01 이후, 선택)·`gender`(`male`/`female`/null) |
 | `member_link_codes` | 회원 앱 연결 코드 | PK `code`(8자리), FK `(gym_id, member_id) → members` cascade, 24시간·1회용, 회원마다 사용 가능한 코드 1개. 직원만 읽기, 발급·사용은 RPC |
 | `memberships` | 이용권(기간권) | `starts_on ≤ ends_on`, FK `(gym_id, member_id) → members` cascade, 내용 컬럼(`name`, 날짜, `memo`)만 수정 가능. 상태는 저장하지 않고 `lib/membership.ts`에서 계산 |
@@ -35,7 +36,7 @@ gyms ─┬─< gym_staff >── auth.users
 - **휴강**: 수업은 지우지 않고 `canceled_at`으로 휴강 처리한다. 휴강 수업은 새 예약(`check_class_capacity`), 참석 체크(`check_attend_not_canceled`), 예약 취소(`check_unbook_not_canceled`)가 거부된다(`CLS03`, 참석 해제는 허용). 예약을 비워 수업을 삭제하는 우회를 막기 위해서다. 체육관 삭제의 cascade는 통과(예약 있는 회원의 직접 삭제는 `MEM02`로 먼저 막힌다). 예약이 있는 수업의 직접 삭제는 `check_class_deletable`이 거부(`CLS04`)하지만, 체육관 삭제 같은 FK cascade는 `pg_trigger_depth() > 1`이라 통과한다.
 - **참석 → 출석**: 예약의 `attended`가 켜지면 `attend_to_checkin`이 그 회원의 수업 날짜(KST)에 출석이 없을 때만 출석 1건을 수업 시작 시각으로 만든다. 참석을 꺼도 출석은 남고, 정지·탈퇴 회원과 **아직 시작 전인 수업**은 출석만 건너뛴다(미래 출석 방지). 처음부터 `attended=true`로 넣은 예약도 같다.
 - **반복 수업**: 등록 시점에 회차를 개별 `classes` 행으로 펼치고 `series_id`로 묶는다. 반복 규칙은 저장하지 않는다. 생성·"이후 모두" 수정·휴강은 RPC 하나(= 문장 하나)라 전부 되거나 전부 안 된다. 시리즈 부모 테이블을 두지 않는 이유: classes를 cascade로 지우면 `check_class_deletable`이 막지 못한다.
-- **역할**: 업무 테이블(`members`·`attendances`·`classes`·`class_bookings`·`memberships`) RLS는 `role in ('owner','staff')`만 통과한다. 키오스크 계정은 `gyms`(이름)와 자기 `gym_staff` 행만 읽고, 출석은 `kiosk_find`·`kiosk_check_in`으로만 한다. 앱에서는 `requireGym()`이 키오스크를 `/kiosk`로 보낸다.
+- **역할**: 업무 테이블(`members`·`attendances`·`classes`·`class_bookings`·`memberships`) RLS는 읽기만 `role in ('owner','staff')`, 쓰기(insert·update·delete)는 `can_write(gym_id)` = owner만 통과한다 (`20261206143000`, 직원은 읽기 전용). 앱은 `requireGym()`의 `canWrite`로 쓰기 버튼을 숨긴다. 키오스크 계정은 `gyms`(이름)와 자기 `gym_staff` 행만 읽고, 출석은 `kiosk_find`·`kiosk_check_in`으로만 한다. 앱에서는 `requireGym()`이 키오스크를 `/kiosk`로 보낸다.
 - **키오스크 출석**: 전화번호 뒷자리 4자리로 찾아 가린 이름(`김*수`)만 돌려준다. 오늘(KST) 이미 출석했으면 새로 만들지 않는다(`already`). 정지·탈퇴는 `MEM01`, 유효 이용권이 없으면 `MEM03` (`20261206001000`, 이용권 입력 후 배포). 직원 화면 출석은 이용권이 없어도 허용하고 검색 결과에 경고 배지만 단다.
 - **시간**: 모든 시각은 `timestamptz`(UTC 저장). 화면·"오늘" 계산은 KST (`lib/time.ts`).
 
@@ -44,14 +45,16 @@ gyms ─┬─< gym_staff >── auth.users
 | 함수 | 종류 | 설명 |
 |---|---|---|
 | `create_gym(name)` | security definer RPC | 체육관 + owner 행을 한 번에 생성. 익명·키오스크 계정 호출 불가 |
-| `create_invite(role)` | security definer RPC | owner만. 초대 코드 발급 (아니면 `42501`) |
-| `redeem_invite(code)` | security definer RPC | 아직 어느 체육관에도 속하지 않은 계정만. 성공하면 역할, 실패하면 코드를 **반환**(예외 아님: 틀린 시도 기록이 롤백되지 않게): 없음·만료·사용됨 `INV01`, 이미 소속 `INV02`, 틀린 코드 1시간 10회 초과 `INV03`(`invite_attempts`). 소문자·하이픈 허용. 익명 계정(키오스크 기기)은 키오스크 코드만: 직원 코드면 소모하지 않고 `INV04` |
-| `is_anonymous_account()` | 내부 함수 | JWT `is_anonymous`. 키오스크 기기 계정 판별 (`create_gym` 거부, `redeem_invite`는 키오스크 코드만) |
-| `leave_kiosk()` | security definer RPC | 익명 키오스크 기기가 자기 `gym_staff` 행을 지운다 (연결 끊기). 이메일 계정은 그대로 |
-| `gym_staff_list()` / `remove_gym_staff(user_id)` | security definer RPC | owner만. 직원·키오스크 목록(이메일 포함) / 해제(owner는 해제 안 됨) |
-| `create_link_code(member_id)` / `unlink_member(member_id)` | security definer RPC | 그 회원 체육관의 owner/staff만 (`42501`). 연결 코드 발급(이전 코드 삭제) / 연결 해제 |
-| `redeem_link_code(code)` | security definer RPC | 회원이 코드 입력. 결과 코드를 **반환**: `ok`, 없음·만료·사용됨 `LNK01`, 이미 연결 `LNK02`, 시도 초과 `LNK03`(초대 코드와 합산), 카카오 계정이 아니거나 직원·키오스크 `LNK04` |
-| `is_kakao_account()` | 내부 함수 | JWT `app_metadata.provider = 'kakao'`. 회원 계정 판별 (`create_gym`·`redeem_invite`는 거부, `redeem_link_code`는 이것만 허용) |
+| `can_write(gym_id)` | 함수 (security definer) | 그 체육관의 owner인가. 업무 테이블 쓰기 정책과 직원용 RPC(`is_member_staff` 경유)가 쓴다 |
+| `kiosk_request_pairing()` | security definer RPC | 익명 기기만. 10분짜리 연결 코드 `(code, expires_at)` 발급(이전 코드 교체). 이미 연결된 기기면 `KSK06` |
+| `approve_kiosk(code, name)` | security definer RPC | owner만. 코드의 기기를 이름과 함께 키오스크로 연결. 결과 코드를 **반환**(틀린 시도 기록이 롤백되지 않게): `ok`, 없음·만료 `KSK07`, 1시간 10회 초과 `KSK08`. 빈 이름은 `23514` |
+| `rename_gym_staff(user_id, name)` | security definer RPC | owner만. 직원·키오스크 이름 변경 |
+| `mark_password_changed()` | security definer RPC | 본인 `gym_staff.password_changed_at = now()` (직원이 비밀번호를 바꾼 뒤) |
+| `is_anonymous_account()` | 내부 함수 | JWT `is_anonymous`. 키오스크 기기 계정 판별 (`create_gym`·`redeem_link_code` 거부, `kiosk_request_pairing`은 이것만 허용) |
+| `gym_staff_list()` / `remove_gym_staff(user_id)` | security definer RPC | owner만. 대표·직원·키오스크 목록(이메일·이름·마지막 출석·비밀번호 변경 시각) / 해제(owner는 해제 안 됨). 직원 계정 삭제는 서버 액션이 관리자 API로 auth 사용자를 지운다(cascade) |
+| `create_link_code(member_id)` / `unlink_member(member_id)` | security definer RPC | 그 회원 체육관의 owner만 (`42501`). 연결 코드 발급(이전 코드 삭제) / 연결 해제 |
+| `redeem_link_code(code)` | security definer RPC | 회원이 코드 입력. 결과 코드를 **반환**: `ok`, 없음·만료·사용됨 `LNK01`, 이미 연결 `LNK02`, 시도 초과 `LNK03`(키오스크 승인과 합산), 카카오 계정이 아니거나 직원·키오스크 `LNK04` |
+| `is_kakao_account()` | 내부 함수 | JWT `app_metadata.provider = 'kakao'`. 회원 계정 판별 (`create_gym`은 거부, `redeem_link_code`는 이것만 허용) |
 | `member_classes(gym_id, from, to)` | security definer RPC | 연결된 회원만. 기간(8일 전부터, 한 번에 31일까지) 수업과 인원 수·내 예약 여부·휴강. 명단은 없음 |
 | `member_book(class_id)` / `member_cancel(class_id)` | security definer RPC | 회원 본인 예약·취소. `MEM01` 상태, `MEM03` 이용권(`has_valid_pass`), `CLS09` 이미 시작, `CLS10` 2주 넘음, 정원·휴강은 기존 트리거 |
 | `member_record(gym_id)` | security definer RPC | 연결된 회원 본인 기록(JSON): `passes`(최근 10개, 메모 제외), `checkins`(최근 30회), `classes`(시작한 수업 최근 20개, 참석·휴강), `month_checkins`(오늘 포함 30일)·`month_classes`·`month_attended`(`[오늘-30일, 오늘)` KST, 휴강 제외) |
@@ -64,7 +67,7 @@ gyms ─┬─< gym_staff >── auth.users
 | `set_class_series_canceled(class_id, canceled)` | RPC (invoker) | 기준 회차 포함 이후 회차 일괄 휴강/되돌리기. 이미 같은 상태인 회차는 그대로. 반복 수업이 아니면 `CLS08` |
 | `check_member_active()` | 트리거 | 정지·탈퇴 회원 출석 차단 (`MEM01`) |
 | `has_valid_pass(member_id)` | 함수 (invoker) | 오늘(KST)을 포함하는 이용권이 있는가. 셀프 채널 RPC(`kiosk_check_in`, `member_book`)가 `MEM03` 판단에, `member_overview`가 목록 필터에 쓴다. invoker라 RLS 범위 안에서만 보인다(키오스크·회원 계정이 직접 부르면 항상 false) |
-| `start_hold(member_id, on)` / `end_hold(member_id, on)` | security definer RPC | 직원만. 시작: 그날 유효한 이용권에 홀딩 기록 + `status = paused` (`HLD01` 유효 이용권 없음, `HLD02` 이미 홀딩, `HLD03` 활성 아님, `HLD04` 미래). 해제: 미룬 일수(해제일 − 시작일)만큼 홀딩한 이용권 종료일과, 홀딩 시작 뒤에 시작하는 이용권(재등록)의 시작·종료일을 미루고 `status = active` (`HLD05` 홀딩 아님, `HLD06` 해제일 범위). `on` null = 오늘 |
+| `start_hold(member_id, on)` / `end_hold(member_id, on)` | security definer RPC | owner만 (`is_member_staff` → `can_write`). 시작: 그날 유효한 이용권에 홀딩 기록 + `status = paused` (`HLD01` 유효 이용권 없음, `HLD02` 이미 홀딩, `HLD03` 활성 아님, `HLD04` 미래). 해제: 미룬 일수(해제일 − 시작일)만큼 홀딩한 이용권 종료일과, 홀딩 시작 뒤에 시작하는 이용권(재등록)의 시작·종료일을 미루고 `status = active` (`HLD05` 홀딩 아님, `HLD06` 해제일 범위). `on` null = 오늘 |
 | `guard_hold_status()` | 트리거 | 홀딩 중인 회원의 `status`를 직접 바꾸는 것 차단 (`HLD07`). 해제는 `end_hold`로만 |
 | `pass_ends_on(member_id)` | 함수 (invoker) | 이용 종료일: 오늘 이후 끝나는 이용권 중 가장 늦은 종료일 |
 | `kst_today()` | 함수 | 오늘 날짜(KST) |
@@ -83,7 +86,8 @@ Supabase는 public 스키마의 새 테이블·함수에 `anon`/`authenticated` 
 - `anon`: 아무것도 접근 불가. `alter default privileges`로 이후 만드는 테이블도 마찬가지.
 - `authenticated`: `gyms`, `gym_staff`는 읽기만, `members`·`attendances`·`classes`는 CRUD, `class_bookings`는 읽기·추가·삭제 + `attended`만 수정. 실제 범위는 RLS가 제한.
 - **새 테이블은 `authenticated`에 기본 전체 권한이 생긴다** — RLS를 반드시 켜고, 필요하면 권한을 좁힌다.
-- `gym_staff` 쓰기 정책은 없다. 직원·키오스크 추가는 `redeem_invite`, 해제는 `remove_gym_staff`로만.
+- `gym_staff` 쓰기 정책은 없다. 직원 추가는 서버 액션이 관리자 API(`service_role`, `select·insert·update`만 grant)로, 키오스크 추가는 `approve_kiosk`, 이름 변경은 `rename_gym_staff`, 해제는 `remove_gym_staff`로만.
+- 원격 DB는 마이그레이션이 만든 함수·테이블을 `authenticated`·`service_role`에 자동으로 열지 않는다. 앱이 부르는 RPC는 `grant execute ... to authenticated`를 마이그레이션에 적는다 (`rls.test.mjs`의 grant 검사가 잡는다).
 
 ## 마이그레이션 규칙
 

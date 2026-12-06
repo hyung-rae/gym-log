@@ -68,7 +68,7 @@ async function Staff({ searchParams }: PageProps<"/admin/staff">) {
         {kiosks.length ? (
           <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
             {kiosks.map((k) => {
-              const label = k.name ?? "이름 없는 기기"; // 이름을 받기 전(초대 코드)에 연결된 기기
+              const label = k.name ?? "이름 없는 기기"; // 이름을 받기 전(예전 초대 코드)에 연결된 기기
               return (
                 <li key={k.user_id} className="space-y-1 py-2">
                   <div className="flex flex-wrap items-center gap-2">

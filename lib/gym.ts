@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 // 회원 계정 = 카카오로 로그인한 계정. 직원·키오스크는 이메일 계정이다 (PRD 회원용 화면 M2).
 // shortcut: 직원이 카카오로 로그인하는 경우는 지원하지 않는다. 필요해지면 계정 종류를 별도 표로 둔다.
 export const isMemberAccount = (claims: JwtPayload) => claims.app_metadata?.provider === "kakao";
-// 키오스크 기기 = 익명 로그인 계정 (기기 연결 코드, /kiosk/setup). 키오스크 외에는 아무 데도 합류하지 못한다 (DB redeem_invite·create_gym)
+// 키오스크 기기 = 익명 로그인 계정 (기기 연결 코드, /kiosk/setup). 키오스크 외에는 아무 데도 합류하지 못한다 (DB create_gym·redeem_link_code)
 export const isAnonymousAccount = (claims: JwtPayload) => claims.is_anonymous === true;
 
 // 직원 아이디는 내부 주소로 저장한다 (가입·메일 없음. .invalid는 실제로 없는 도메인이라 메일이 갈 수 없다)

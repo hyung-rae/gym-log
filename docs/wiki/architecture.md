@@ -32,13 +32,15 @@ Postgres RLS ─────── 실제 권한 검사: gym_id ∈ 내 gym_staf
 
 | 단계 | 위치 |
 |---|---|
-| 로그인·로그아웃 | `app/login/actions.ts` (서버 액션), 화면 `/login` |
+| 로그인·로그아웃 | `app/login/actions.ts` (서버 액션), 화면 `/login` "이메일 또는 아이디": 대표는 이메일, 직원은 아이디(`@` 없으면 `아이디@staff.gymlog.invalid`로 바꿔 로그인, `lib/gym.ts` `staffEmail`) |
 | 이메일 인증 링크 처리 | `app/auth/callback/route.ts` (`token_hash` 또는 `code` → 세션) |
 | 가입 + 체육관 생성 | `app/signup/` 3단계. ① 이메일 → 가입을 마친(비밀번호 있는) 이메일이면 RPC `email_registered`로 걸러 `/login`으로, 아니면 `signInWithOtp` 인증 코드 메일 (이메일은 `signup_email` 쿠키) ② 코드 입력 → `verifyOtp` = 이메일 인증 + 세션 (메일 링크 `/auth/callback?next=/signup`도 같은 곳으로) ③ `updateUser({ password })` + RPC `create_gym` (생성자 = owner) → `/admin`. 단계는 페이지가 세션·쿠키로 정하고, 이미 체육관이 있는 계정은 `/admin`으로 보낸다 |
-| 직원 가입·합류 | `/signup?staff`: ③에서 비밀번호만 정하고 `/onboarding`에서 초대 코드. `/onboarding`은 체육관 직접 만들기도 남아 있다(옛 계정·실패 대비) |
+| 직원 계정 | 가입 없음. 대표가 `/admin/staff`에서 이름·아이디·초기 비밀번호로 만들고, 비밀번호 재설정·삭제도 한다 (`app/admin/staff/actions.ts`, 관리자 API `lib/supabase/admin.ts` + `SUPABASE_SECRET_KEY`, 호출 전에 대표인지 확인). 직원은 `/admin/password`에서 비밀번호를 바꾼다 (`mark_password_changed`, 초기 비밀번호면 안내 배너). 직원은 읽기 전용(`canWrite`, DB `can_write`) |
+| 키오스크 기기 | 가입 없음. 태블릿 `/kiosk/setup`이 익명 로그인 후 연결 코드를 띄우고(`kiosk_request_pairing`), 대표가 `/admin/staff` "기기 연결"에 코드 + 기기 이름을 넣어 승인(`approve_kiosk`). 해제는 대표만 |
+| 체육관 직접 만들기 | `/onboarding`: 이메일 인증은 마쳤지만 체육관이 없는 계정(가입 ③ 실패 등)이 체육관만 만든다 |
 | 세션 갱신 | `proxy.ts` (`getClaims()`), 서버 컴포넌트에서는 쿠키 쓰기 불가 |
 
-직원만 로그인한다. 회원(`members`)은 로그인 계정이 아니라 데이터다.
+관리 화면(`/admin`)은 대표·직원만 로그인한다. 회원은 카카오로 로그인해 `/m`을 쓰고, 연결 코드로 `members` 행과 이어진다. 입구는 랜딩 `/`에서 "체육관 관리자"(`/signup`·`/login`)와 "회원"(카카오)으로 나뉜다.
 
 ## 멀티테넌트
 

@@ -157,6 +157,7 @@
   - 패널 안 필드는 한 줄에 하나(세로로 쌓기). 짧은 숫자 두 개 정도만 `grid grid-cols-2`.
   - 네이티브 `<dialog>`(`showModal`)로 화면 가운데 열린다: 폭 448px(모바일은 좌우 16px 여백), `rounded-2xl` + 그림자, 화면 전체에 어두운 막(`backdrop:bg-neutral-900/40`). 내용이 길면 팝업 안에서 스크롤된다.
   - 취소·등록 버튼, Esc·배경 클릭 닫기, 포커스 가두기·닫은 뒤 버튼으로 복귀, 첫 입력 포커스, 성공 시 닫기, 실패 시 입력값 유지와 에러 표시는 컴포넌트가 처리한다.
+  - 실패(`?error=`)로 돌아오면 페이지가 다시 마운트되어 팝업이 닫힌다. 그래서 제출할 때 입력값을 `sessionStorage`(`form-dialog:제목`, 30초)에 두었다가 다시 열고 되돌린다. 비밀번호 칸은 저장하지 않아 다시 입력해야 하고, `Select`·`DatePicker`(숨은 input)는 처음 값으로 돌아간다. 같은 화면에 `FormDialog`가 여럿이면 `title`을 서로 다르게 둔다.
   - 다른 화면에서 바로 등록 팝업을 열려면 링크에 `?new`(= `openParam`)를 붙인다. 예: 대시보드 `/admin/members?new`.
 - 기존 항목 수정은 상세 화면 안에서: 카드 안 `grid gap-3 sm:grid-cols-2` 폼, 자주 안 쓰는 수정은 `<details className="card">`로 접어 둔다.
 - 버튼은 `SubmitButton` ([`app/submit-button.tsx`](../../app/submit-button.tsx)): 전송 중 비활성, `confirm="…"`으로 확인 창.
@@ -214,7 +215,7 @@
 - 결과 화면은 3초, 고르는 중 자리를 뜨면 20초 뒤 처음 화면으로 돌아간다 (앞사람 이름이 남지 않게). 처음으로 돌아간 뒤 늦게 온 응답은 버린다.
 - 네트워크 오류도 화면이 멈추지 않게 결과 화면("잠시 후 다시 시도해 주세요")으로 처리하고, 그래도 깨지면 `app/kiosk/error.tsx`가 몇 초 뒤 스스로 다시 시도한다.
 - 회원 이름은 가운데를 가린 형태(`김*수`)만, 전화번호·회원 ID는 보이지 않는다.
-- 기기 연결 화면(`/kiosk/setup`)은 직원이 한 번 조작하는 화면이라 키보다 작게: 안내 `text-base`, 코드 입력 `.input h-14 text-center font-mono text-2xl`, 버튼 `.btn h-14 rounded-xl text-lg`. 오류 화면은 자동 재시도 없이 직원 로그인 링크를 둔다 (`app/kiosk/setup/error.tsx`).
+- 기기 연결 화면(`/kiosk/setup`)은 태블릿이 코드를 **보여 주는** 화면이다 (`app/kiosk/setup/pairing-code.tsx`): 코드 `font-mono text-4xl tracking-widest`(4자씩 띄움) + 남은 시간, 안내 `text-base`. 만료 10초 전에 새 코드로 바꾸고, 3초마다 연결됐는지 확인해 연결되면 `/kiosk`로 간다. 다른 계정으로 로그인된 기기면 먼저 확인을 받고 이 기기에서만 로그아웃한다. 대표 쪽 입력은 `/admin/staff`의 `FormDialog` "기기 연결"(코드 + 기기 이름). 오류 화면은 자동 재시도 없이 관리자 로그인 링크를 둔다 (`app/kiosk/setup/error.tsx`).
 
 ## 14. 회원 화면 (`/m`)
 
