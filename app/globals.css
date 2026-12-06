@@ -25,7 +25,8 @@
 
 /* 컨트롤은 마우스에선 36px, 터치 기기(pointer-coarse)에선 44px 터치 영역 유지 */
 @layer components {
-  .input { @apply min-h-9 w-full rounded-lg border border-neutral-500 bg-white px-3 py-1.5 text-sm text-neutral-900 pointer-coarse:min-h-11 focus-visible:border-brand focus-visible:outline-offset-0 dark:bg-neutral-900 dark:text-neutral-100 dark:focus-visible:border-brand-light; }
+  /* 입력·선택·날짜 공통 상자 (Select·DatePicker 버튼도 이 클래스). 테두리는 흰 바탕 대비 3:1 이상 유지 */
+  .input { @apply min-h-10 w-full rounded-xl border border-neutral-500/80 bg-white px-3.5 py-2 text-sm text-neutral-900 transition-colors placeholder:text-neutral-400 pointer-coarse:min-h-11 hover:border-neutral-600 focus-visible:border-brand focus-visible:outline-offset-0 disabled:bg-neutral-50 data-[state=open]:border-brand dark:bg-neutral-900 dark:text-neutral-100 dark:hover:border-neutral-400 dark:focus-visible:border-brand-light dark:data-[state=open]:border-brand-light; }
   .btn { @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-brand px-4 text-sm font-medium text-white pointer-coarse:min-h-11 hover:bg-brand/90; }
   .btn-ghost { @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-neutral-300 bg-white px-4 text-sm pointer-coarse:min-h-11 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-transparent dark:hover:bg-neutral-800; }
   .btn-danger { @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-red-300 bg-white px-4 text-sm text-red-600 pointer-coarse:min-h-11 hover:bg-red-50 dark:border-red-800 dark:bg-transparent dark:hover:bg-red-950; }
@@ -45,5 +46,35 @@
   button:disabled { @apply cursor-not-allowed opacity-50; }
   /* 로딩 자리표시. 움직임 줄이기 설정이면 깜빡이지 않는다 */
   .skeleton { @apply rounded-md bg-neutral-200/70 motion-safe:animate-pulse dark:bg-neutral-800; }
-  .label { @apply flex flex-col gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-400; }
+  .label { @apply flex flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400; }
+}
+
+/* 선택 목록·달력 팝오버가 열릴 때 */
+@keyframes pop {
+  from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+
+/* react-day-picker 달력: 브랜드색, 선택한 날은 채운 원 */
+:root .rdp-root {
+  --rdp-accent-color: var(--color-brand);
+  --rdp-accent-background-color: color-mix(in oklab, var(--color-brand) 10%, transparent);
+  --rdp-today-color: var(--color-brand);
+  --rdp-day-height: 2.5rem;
+  --rdp-day-width: 2.5rem;
+  --rdp-day_button-height: 2.25rem;
+  --rdp-day_button-width: 2.25rem;
+  --rdp-day_button-border-radius: 9999px;
+  --rdp-selected-border: 0;
+  --rdp-nav-height: 2.5rem;
+  font-size: 0.875rem;
+}
+:root .rdp-day_button:hover:not(:disabled) { background: var(--color-neutral-100); }
+:root .rdp-selected { font-weight: 600; font-size: inherit; }
+:root .rdp-selected .rdp-day_button,
+:root .rdp-selected .rdp-day_button:hover { background: var(--color-brand); color: white; }
+:root .rdp-caption_label { font-weight: 600; }
+:root .rdp-weekday { font-size: 0.75rem; color: var(--color-neutral-500); }
+@media (prefers-color-scheme: dark) {
+  :root .rdp-root { --rdp-today-color: var(--color-brand-light); }
+  :root .rdp-day_button:hover:not(:disabled) { background: var(--color-neutral-800); }
 }

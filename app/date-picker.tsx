@@ -1,0 +1,174 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Popover } from "radix-ui";
+import { DayPicker } from "react-day-picker";
+import { ko } from "react-day-picker/locale";
+import "react-day-picker/style.css";
+import { Select } from "@/app/select";
+
+// 값은 <input type="date">와 같은 "YYYY-MM-DD" 문자열 (서버 액션은 그대로)
+const toDate = (s: string) => {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
+const toStr = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const fmt = new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "short" });
+
+const calendarIcon = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 text-neutral-400" aria-hidden>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M16 3v4M8 3v4M3 10h18" />
+  </svg>
+);
+
+// <input type="date"> 대신 쓰는 날짜 선택. 버튼을 누르면 달력 팝오버가 열린다.
+// required는 버튼 위에 겹친 투명 input이 브라우저 검증 말풍선을 띄운다.
+export function DatePicker({
+  name,
+  defaultValue = "",
+  required,
+  min,
+  max,
+  placeholder = "날짜 선택",
+  onChange,
+}: {
+  name?: string; // DateTimePicker처럼 값을 직접 받는 쪽은 생략
+  defaultValue?: string;
+  required?: boolean;
+  min?: string;
+  max?: string;
+  placeholder?: string;
+  onChange?: (value: string) => void;
+}) {
+  const [value, setValue] = useState(defaultValue);
+  const [open, setOpen] = useState(false);
+  const [container, setContainer] = useState<HTMLElement | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const findDialog = useCallback((el: HTMLElement | null) => setContainer(el?.closest("dialog") ?? null), []);
+
+  const set = (v: string) => {
+    setValue(v);
+    onChange?.(v);
+  };
+
+  // form.reset()(등록 성공 후)이면 처음 값으로
+  useEffect(() => {
+    const form = input.current?.form;
+    const reset = () => setValue(defaultValue);
+    form?.addEventListener("reset", reset);
+    return () => form?.removeEventListener("reset", reset);
+  }, [defaultValue]);
+
+  const selected = value ? toDate(value) : undefined;
+  const start = min ? toDate(min) : new Date(new Date().getFullYear() - 100, 0);
+  const end = max ? toDate(max) : new Date(new Date().getFullYear() + 10, 11);
+  const today = new Date();
+  const todayOk = (!min || toStr(today) >= min) && (!max || toStr(today) <= max);
+
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <div className="relative">
+        <Popover.Trigger ref={findDialog} className="input flex items-center gap-2 text-left">
+          {calendarIcon}
+          <span className={`truncate ${value ? "" : "text-neutral-400"}`}>{selected ? fmt.format(selected) : placeholder}</span>
+        </Popover.Trigger>
+        <input
+          ref={input}
+          name={name}
+          value={value}
+          required={required}
+          onChange={() => {}}
+          tabIndex={-1}
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-0"
+        />
+      </div>
+      <Popover.Portal container={container ?? undefined}>
+        <Popover.Content
+          align="start"
+          sideOffset={6}
+          collisionPadding={8}
+          className="z-50 rounded-2xl bg-white p-3 text-neutral-900 shadow-xl ring-1 ring-neutral-900/5 data-[state=open]:animate-[pop_120ms_ease-out] dark:bg-neutral-900 dark:text-neutral-100 dark:ring-white/10"
+        >
+          <DayPicker
+            mode="single"
+            locale={ko}
+            captionLayout="dropdown"
+            startMonth={start}
+            endMonth={end}
+            defaultMonth={selected ?? (today > end ? end : today < start ? start : today)}
+            disabled={[...(min ? [{ before: start }] : []), ...(max ? [{ after: end }] : [])]}
+            selected={selected}
+            required={required}
+            onSelect={(d?: Date) => {
+              if (d) set(toStr(d));
+              setOpen(false);
+            }}
+          />
+          <div className="mt-2 flex justify-between gap-2 border-t border-neutral-100 pt-2 dark:border-neutral-800">
+            {required ? (
+              <span />
+            ) : (
+              <button type="button" className="btn-quiet" onClick={() => (set(""), setOpen(false))}>
+                지우기
+              </button>
+            )}
+            {todayOk && (
+              <button type="button" className="btn-quiet text-brand dark:text-brand-light" onClick={() => (set(toStr(today)), setOpen(false))}>
+                오늘
+              </button>
+            )}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+const HOURS = Array.from({ length: 24 }, (_, h) => ({
+  value: String(h).padStart(2, "0"),
+  label: `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}시`,
+}));
+const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
+
+// <input type="datetime-local"> 대신: 날짜 선택 + 시·분 선택(5분 단위). 값은 "YYYY-MM-DDTHH:mm" (localInputToISO가 그대로 읽는다)
+export function DateTimePicker({ name, defaultValue = "", required }: { name: string; defaultValue?: string; required?: boolean }) {
+  const d0 = defaultValue.slice(0, 10);
+  const h0 = defaultValue.slice(11, 13);
+  const m0 = defaultValue.slice(14, 16) || "00";
+  const [date, setDate] = useState(d0);
+  const [hour, setHour] = useState(h0);
+  const [minute, setMinute] = useState(m0);
+  const hidden = useRef<HTMLInputElement>(null);
+  // 예전에 5분 단위가 아닌 시각으로 만든 수업도 그대로 보이게
+  const minutes = (MINUTES.includes(m0) ? MINUTES : [...MINUTES, m0].sort()).map((m) => ({ value: m, label: `${m}분` }));
+
+  useEffect(() => {
+    const form = hidden.current?.form;
+    const reset = () => (setDate(d0), setHour(h0), setMinute(m0));
+    form?.addEventListener("reset", reset);
+    return () => form?.removeEventListener("reset", reset);
+  }, [d0, h0, m0]);
+
+  return (
+    <div className="grid grid-cols-[1fr_7rem_5.5rem] gap-2">
+      <DatePicker defaultValue={d0} required={required} onChange={setDate} />
+      {/* 시를 안 골랐으면 이 투명 input이 필수 검증 말풍선을 띄운다 (날짜는 DatePicker가 따로 검사) */}
+      <div className="relative">
+        <Select defaultValue={h0} options={HOURS} placeholder="시" onChange={setHour} aria-label="시" />
+        <input
+          ref={hidden}
+          name={name}
+          value={date && hour ? `${date}T${hour}:${minute}` : ""}
+          required={required && !!date}
+          onChange={() => {}}
+          tabIndex={-1}
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-0"
+        />
+      </div>
+      <Select defaultValue={m0} options={minutes} onChange={setMinute} aria-label="분" />
+    </div>
+  );
+}

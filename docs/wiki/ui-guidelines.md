@@ -121,7 +121,7 @@
 | `.btn-ghost` | 보조 행동. 검색, 취소성 이동, 토글의 꺼진 상태 |
 | `.btn-quiet` | 덜 중요한 행동, 표·목록 행 안의 행동, 아이콘 버튼. 행 안에서 위험한 행동이면 `hover:text-red-600` 추가 |
 | `.btn-danger` | 삭제 등 되돌릴 수 없는 행동 (항상 `confirm`) |
-| `.input` | `input`, `select`, `textarea` 전부 |
+| `.input` | 텍스트 `input`, `textarea` (높이 40px, `rounded-xl`). 선택·날짜는 아래 컴포넌트를 쓴다 |
 | `.label` | `<label className="label">라벨 <input …/></label>` 형태로 감싼다 |
 | `.card` | 내용 묶음 (흰 둥근 면, 테두리 없음). 표는 자체가 흰 면이라 카드로 감싸지 않는다 (6절) |
 | `.badge` + 톤 | 상태 표시. 회원 상태는 `STATUS_TONE` ([`members/status.ts`](../../app/(app)/members/status.ts)) |
@@ -154,7 +154,11 @@
 - 기존 항목 수정은 상세 화면 안에서: 카드 안 `grid gap-3 sm:grid-cols-2` 폼, 자주 안 쓰는 수정은 `<details className="card">`로 접어 둔다.
 - 버튼은 `SubmitButton` ([`app/submit-button.tsx`](../../app/submit-button.tsx)): 전송 중 비활성, `confirm="…"`으로 확인 창.
 - 회원을 골라 행동하는 UI(출석, 예약, 앞으로 이용권 배정 등)는 드롭다운이 아니라 **`MemberSearch`** ([`app/member-search.tsx`](../../app/member-search.tsx)).
-- 필수 표시는 HTML `required`, 입력 형식은 `type="tel"`, `type="number"`, `type="datetime-local"` 등 맞는 타입과 `autoComplete`를 쓴다.
+- **선택 상자는 `<select>` 대신 `Select`** ([`app/select.tsx`](../../app/select.tsx), Radix Select): `<Select name="gender" defaultValue="" options={[{ value: "", label: "선택 안 함" }, …]} />`. 값 `""`도 쓸 수 있다.
+- **날짜는 `<input type="date">` 대신 `DatePicker`**, 날짜+시각은 `DateTimePicker`(날짜 달력 + 시·분 `Select`, 5분 단위) ([`app/date-picker.tsx`](../../app/date-picker.tsx), react-day-picker 달력 팝오버): `<DatePicker name="starts_on" defaultValue={today} min=… max=… required />`. 값은 기존과 같은 `YYYY-MM-DD` / `YYYY-MM-DDTHH:mm` 문자열이라 서버 액션은 그대로 읽는다. 필수가 아니면 달력에 "지우기"가 생긴다.
+  - 둘 다 `FormDialog` 안에서는 목록·달력을 팝업 안에 그려 가려지지 않고, 폼 `reset`(등록 성공 후)에 처음 값으로 돌아간다.
+- 여러 개 고르는 짧은 선택(요일 등)은 체크박스를 숨긴 원형 칩: `has-checked:bg-brand` (`classes/class-fields.tsx` `RepeatFields`).
+- 필수 표시는 HTML `required`, 입력 형식은 `type="tel"`, `type="number"` 등 맞는 타입과 `autoComplete`를 쓴다.
 - 에러는 서버 액션 `failIf()` → `?error=코드` → `ErrorNote`. 문구는 `app/error-note.tsx`의 `MESSAGES`에만 둔다.
 
 ## 8. 상태 (빠뜨리지 않기)

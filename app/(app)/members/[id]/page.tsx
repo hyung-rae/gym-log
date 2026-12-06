@@ -1,3 +1,5 @@
+import { DatePicker } from "@/app/date-picker";
+import { Select } from "@/app/select";
 import { Suspense } from "react";
 import Loading, { ListSkeleton } from "@/app/loading";
 import { notFound } from "next/navigation";
@@ -100,26 +102,17 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
               <span className="input text-neutral-500">{STATUS[m.status as keyof typeof STATUS]} (홀딩 중 · 이용권에서 해제)</span>
             </>
           ) : (
-            <select className="input" name="status" defaultValue={m.status}>
-              {Object.entries(STATUS).map(([v, l]) => (
-                <option key={v} value={v}>{l}</option>
-              ))}
-            </select>
+            <Select name="status" defaultValue={m.status} options={Object.entries(STATUS).map(([value, label]) => ({ value, label }))} />
           )}
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="label">
             생년월일
-            <input className="input" name="birth_date" type="date" min="1900-01-01" max={today} defaultValue={m.birth_date ?? ""} />
+            <DatePicker name="birth_date" min="1900-01-01" max={today} defaultValue={m.birth_date ?? ""} placeholder="선택 안 함" />
           </label>
           <label className="label">
             성별
-            <select className="input" name="gender" defaultValue={m.gender ?? ""}>
-              <option value="">선택 안 함</option>
-              {Object.entries(GENDER).map(([v, l]) => (
-                <option key={v} value={v}>{l}</option>
-              ))}
-            </select>
+            <Select name="gender" defaultValue={m.gender ?? ""} options={[{ value: "", label: "선택 안 함" }, ...Object.entries(GENDER).map(([value, label]) => ({ value, label }))]} />
           </label>
         </div>
         <label className="label sm:col-span-2">

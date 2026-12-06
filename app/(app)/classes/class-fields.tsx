@@ -1,3 +1,4 @@
+import { DatePicker, DateTimePicker } from "@/app/date-picker";
 import { isoToLocalInput } from "@/lib/time";
 
 // 수업 목록·상세 공통 휴강 표시 (주의 = amber, ui-guidelines 4절)
@@ -21,13 +22,7 @@ export function ClassFields({ c }: { c?: Values }) {
       </label>
       <label className="label">
         시작 시간
-        <input
-          className="input"
-          name="starts_at"
-          type="datetime-local"
-          required
-          defaultValue={c && isoToLocalInput(c.starts_at)}
-        />
+        <DateTimePicker name="starts_at" required defaultValue={c && isoToLocalInput(c.starts_at)} />
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="label">
@@ -50,10 +45,14 @@ export function RepeatFields() {
   return (
     <fieldset className="space-y-2">
       <legend className="text-sm text-neutral-600 dark:text-neutral-400">매주 반복 (선택)</legend>
-      <div className="flex flex-wrap gap-x-3 gap-y-1">
+      <div className="flex flex-wrap gap-1.5">
         {WEEKDAYS.map((d, i) => (
-          <label key={d} className="inline-flex items-center gap-1.5 text-sm pointer-coarse:min-h-11">
-            <input type="checkbox" name="weekdays" value={i + 1} />
+          // 요일 칩: 체크박스는 숨기고 고르면 브랜드색으로 채운다 (키보드 포커스는 칩 윤곽으로)
+          <label
+            key={d}
+            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full border border-neutral-300 text-sm select-none hover:bg-neutral-100 has-checked:border-brand has-checked:bg-brand has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand pointer-coarse:size-11 dark:border-neutral-700 dark:hover:bg-neutral-800"
+          >
+            <input type="checkbox" name="weekdays" value={i + 1} className="sr-only" />
             {d}
           </label>
         ))}
@@ -61,7 +60,7 @@ export function RepeatFields() {
       <div className="grid grid-cols-2 gap-3">
         <label className="label">
           종료일
-          <input className="input" name="until" type="date" />
+          <DatePicker name="until" />
         </label>
         <label className="label">
           횟수

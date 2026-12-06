@@ -1,3 +1,5 @@
+import { DatePicker } from "@/app/date-picker";
+import { Select } from "@/app/select";
 import { FormDialog } from "@/app/form-dialog";
 import { SubmitButton } from "@/app/submit-button";
 import { passState, type Pass } from "@/lib/membership";
@@ -40,20 +42,19 @@ export function PassSection({
           </label>
           <label className="label">
             시작일
-            <input className="input" name="starts_on" type="date" defaultValue={today} required />
+            <DatePicker name="starts_on" defaultValue={today} required />
           </label>
           <label className="label">
             기간
-            <select className="input" name="months" defaultValue="1">
-              {[1, 3, 6, 12].map((n) => (
-                <option key={n} value={n}>{n}개월</option>
-              ))}
-              <option value="">종료일 직접 입력</option>
-            </select>
+            <Select
+              name="months"
+              defaultValue="1"
+              options={[...[1, 3, 6, 12].map((n) => ({ value: String(n), label: `${n}개월` })), { value: "", label: "종료일 직접 입력" }]}
+            />
           </label>
           <label className="label">
             종료일 <span className="text-xs text-neutral-500">기간을 &lsquo;종료일 직접 입력&rsquo;으로 골랐을 때만 씁니다</span>
-            <input className="input" name="ends_on" type="date" />
+            <DatePicker name="ends_on" />
           </label>
           <label className="label">
             메모
@@ -69,7 +70,7 @@ export function PassSection({
           </p>
           <label className="label">
             해제일 <span className="text-xs text-neutral-500">이날부터 다시 이용</span>
-            <input className="input" name="on" type="date" min={hold.starts_on} max={today} defaultValue={today} required />
+            <DatePicker name="on" min={hold.starts_on} max={today} defaultValue={today} required />
           </label>
           <SubmitButton className="btn">홀딩 해제</SubmitButton>
         </form>
@@ -80,7 +81,7 @@ export function PassSection({
             <form action={startHold.bind(null, memberId)} className="flex flex-wrap items-end gap-2 pt-2">
               <label className="label">
                 시작일 <span className="text-xs text-neutral-500">이날부터 이용 안 함</span>
-                <input className="input" name="on" type="date" max={today} defaultValue={today} required />
+                <DatePicker name="on" max={today} defaultValue={today} required />
               </label>
               <SubmitButton className="btn-ghost" confirm="홀딩하는 동안 회원 상태가 정지로 바뀌어 출석할 수 없습니다. 계속할까요?">
                 홀딩 시작
@@ -111,11 +112,11 @@ export function PassSection({
                   <div className="grid grid-cols-2 gap-3">
                     <label className="label">
                       시작일
-                      <input className="input" name="starts_on" type="date" defaultValue={p.starts_on} required />
+                      <DatePicker name="starts_on" defaultValue={p.starts_on} required />
                     </label>
                     <label className="label">
                       종료일
-                      <input className="input" name="ends_on" type="date" defaultValue={p.ends_on} required />
+                      <DatePicker name="ends_on" defaultValue={p.ends_on} required />
                     </label>
                   </div>
                   <label className="label sm:col-span-2">

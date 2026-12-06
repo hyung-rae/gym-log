@@ -1,3 +1,5 @@
+import { DatePicker } from "@/app/date-picker";
+import { Select } from "@/app/select";
 import { Suspense } from "react";
 import Loading from "@/app/loading";
 import Link from "next/link";
@@ -81,16 +83,11 @@ async function MemberList({ searchParams }: PageProps<"/members">) {
           <div className="grid grid-cols-2 gap-3">
             <label className="label">
               생년월일
-              <input className="input" name="birth_date" type="date" min="1900-01-01" max={today} />
+              <DatePicker name="birth_date" min="1900-01-01" max={today} placeholder="선택 안 함" />
             </label>
             <label className="label">
               성별
-              <select className="input" name="gender" defaultValue="">
-                <option value="">선택 안 함</option>
-                {Object.entries(GENDER).map(([v, l]) => (
-                  <option key={v} value={v}>{l}</option>
-                ))}
-              </select>
+              <Select name="gender" options={[{ value: "", label: "선택 안 함" }, ...Object.entries(GENDER).map(([value, label]) => ({ value, label }))]} />
             </label>
           </div>
           <label className="label">
@@ -104,11 +101,7 @@ async function MemberList({ searchParams }: PageProps<"/members">) {
       <form className="flex flex-wrap gap-2">
         {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
         <input className="input min-w-0 flex-1" name="q" defaultValue={term} placeholder="이름 또는 전화번호 검색" aria-label="회원 검색" />
-        <select className="input w-auto" name="sort" defaultValue={sort} aria-label="정렬">
-          {Object.entries(SORTS).map(([k, l]) => (
-            <option key={k} value={k}>{l}</option>
-          ))}
-        </select>
+        <Select name="sort" defaultValue={sort} aria-label="정렬" className="w-auto" options={Object.entries(SORTS).map(([value, label]) => ({ value, label }))} />
         <button className="btn-ghost shrink-0">검색</button>
       </form>
 
