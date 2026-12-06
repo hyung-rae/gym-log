@@ -813,7 +813,7 @@ test("회원 앱 홀딩: 연결 목록에 홀딩 시작일이 나오고, 홀딩 
 });
 
 // 키오스크 기기 연결 코드 (익명 로그인) ---------------------------------
-test("키오스크 기기: 익명 계정은 키오스크 코드로만 합류하고, 체육관을 만들지 못하며, 연결을 스스로 끊는다", async () => {
+test("키오스크 기기: 익명 계정은 키오스크 코드로만 합류하고, 체육관을 만들지 못한다", async () => {
   const D1 = "00000000-0000-0000-0000-0000000000d1";
   const D2 = "00000000-0000-0000-0000-0000000000d2";
   ANON.add(D1);
@@ -838,15 +838,67 @@ test("키오스크 기기: 익명 계정은 키오스크 코드로만 합류하�
   assert.ok(Array.isArray(await as(D1, "select * from public.kiosk_find('1234')")));
   assert.equal((await as(D1, "select * from members")).length, 0);
 
-  // 연결 끊기: 익명 기기는 자기 행을 지운다, 이메일 키오스크 계정(K)과 직원은 그대로
-  await as(D1, "select public.leave_kiosk()");
-  assert.equal((await as(D1, "select * from gym_staff")).length, 0);
-  const before = (await as(K, "select * from gym_staff")).length;
-  await as(K, "select public.leave_kiosk()");
-  await as(A, "select public.leave_kiosk()");
-  assert.equal((await as(K, "select * from gym_staff")).length, before);
-  assert.equal((await as(A, "select role from gym_staff where gym_id = $1", [gymA]))[0].role, "owner");
+  await assert.rejects(as(D1, "select public.leave_kiosk()"), /does not exist/); // 태블릿 "연결 끊기"는 없앴다
   await assert.rejects(as(D1, "select public.is_anonymous_account()"), /permission denied/);
+});
+
+test("키오스크 연결(B안): 익명 기기가 코드를 띄우고 대표가 이름과 함께 승인, 10분·1회·시도 제한, 이름 변경·마지막 출석", async () => {
+  const D3 = "00000000-0000-0000-0000-0000000000d3";
+  const D4 = "00000000-0000-0000-0000-0000000000d4";
+  ANON.add(D3);
+  ANON.add(D4);
+  await db.query("insert into auth.users values ($1, null), ($2, null)", [D3, D4]);
+  const request = (user) => one(user, "select * from public.kiosk_request_pairing()");
+  const approve = async (user, code, name) => (await one(user, "select public.approve_kiosk($1, $2) as r", [code, name])).r;
+
+  // 요청은 익명 기기만. 다시 부르면 새 코드로 바뀌고 기기당 하나만 남는다. 표는 직접 못 읽는다
+  await assert.rejects(request(A), { code: "42501" });
+  const old = await request(D3);
+  const { code } = await request(D3);
+  assert.match(code, /^[A-HJ-NP-Z2-9]{8}$/);
+  assert.equal((await db.query("select count(*)::int as n from kiosk_pairings where user_id = $1", [D3])).rows[0].n, 1);
+  await assert.rejects(as(D3, "select * from kiosk_pairings"), /permission denied/);
+
+  // 승인은 대표만, 이름 필수(실패해도 코드는 남는다), 소문자·하이픈 허용, 1회용
+  await assert.rejects(as(S, "select public.approve_kiosk($1, '입구')", [code]), { code: "42501" });
+  await assert.rejects(as(K, "select public.approve_kiosk($1, '입구')", [code]), { code: "42501" });
+  if (old.code !== code) assert.equal(await approve(A, old.code, "입구"), "KSK07");
+  await assert.rejects(as(A, "select public.approve_kiosk($1, '  ')", [code]), { code: "23514" });
+  assert.equal(await approve(A, code.toLowerCase().replace(/(....)/, "$1-"), " 1층 입구 "), "ok");
+  assert.equal(await approve(A, code, "다시"), "KSK07");
+  assert.deepEqual(await as(D3, "select role, name from gym_staff"), [{ role: "kiosk", name: "1층 입구" }]);
+  await assert.rejects(request(D3), { code: "KSK06" }); // 이미 연결된 기기
+
+  // 만료된 코드는 거부
+  const late = await request(D4);
+  await db.query("update kiosk_pairings set expires_at = now() - interval '1 second' where user_id = $1", [D4]);
+  assert.equal(await approve(A, late.code, "2층"), "KSK07");
+
+  // 틀린 코드는 1시간에 10번까지: 그 뒤엔 맞는 코드도 거부 (대입 방지)
+  const fresh = await request(D4);
+  for (let i = 0; i < 10 && (await approve(A, "WRONG" + i, "x")) === "KSK07"; i++);
+  assert.equal(await approve(A, fresh.code, "2층"), "KSK08");
+  await db.query("delete from invite_attempts where user_id = $1", [A]);
+  assert.equal(await approve(A, fresh.code, "2층"), "ok");
+
+  // 이름 변경은 대표만, 빈 이름 거부, 대표 행은 바뀌지 않는다
+  await as(A, "select public.rename_gym_staff($1, ' 정문 ')", [D3]);
+  await as(A, "select public.rename_gym_staff($1, '대표 이름 바꾸기')", [A]);
+  await assert.rejects(as(S, "select public.rename_gym_staff($1, '몰래')", [D3]), { code: "42501" });
+  await assert.rejects(as(A, "select public.rename_gym_staff($1, '')", [D3]), { code: "23514" });
+  const list = await as(A, "select user_id, role, name, last_seen_at from public.gym_staff_list()");
+  assert.deepEqual(
+    list.filter((r) => [A, D3].includes(r.user_id)).map((r) => [r.role, r.name, r.last_seen_at]),
+    [["owner", null, null], ["kiosk", "정문", null]],
+  );
+
+  // 출석하면 그 기기의 마지막 출석 시각이 남는다
+  const m = (await one(A, "insert into members (gym_id, name, phone) values ($1, '출석기기', '01099998888') returning id", [gymA])).id;
+  await as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) select $1, $2, '권', d - 1, d + 30 from (select (now() at time zone 'Asia/Seoul')::date d) t", [gymA, m]);
+  assert.equal((await one(D3, "select public.kiosk_check_in($1) as r", [m])).r, "checked_in");
+  const seen = await as(A, "select user_id, last_seen_at from public.gym_staff_list()");
+  assert.ok(seen.find((r) => r.user_id === D3).last_seen_at);
+  assert.equal(seen.find((r) => r.user_id === D4).last_seen_at, null);
 });
 
 test("가입 ①단계: 비밀번호까지 정한 이메일만 가입됨(대소문자·공백 무시), 인증만 하고 멈춘 계정·없는 이메일은 아님", async () => {

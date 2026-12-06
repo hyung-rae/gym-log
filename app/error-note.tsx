@@ -37,6 +37,8 @@ const MESSAGES: Record<string, string> = {
   KSK03: "기기 연결을 시작하지 못했습니다. 잠시 후 다시 시도하거나 대표에게 문의해 주세요.", // /kiosk/setup 익명 로그인 실패
   KSK04: "기기 연결 시도가 너무 많습니다. 1시간 뒤에 다시 시도해 주세요.", // /kiosk/setup 익명 로그인 429
   KSK05: "익명 로그인이 꺼져 있습니다. Supabase에서 Anonymous sign-ins를 켜 주세요.", // /kiosk/setup anonymous_provider_disabled
+  KSK07: "연결 코드가 없거나 만료되었습니다. 태블릿 화면에 지금 보이는 코드를 입력해 주세요.", // approve_kiosk
+  KSK08: "코드를 너무 많이 틀렸습니다. 1시간 뒤에 다시 시도해 주세요.", // approve_kiosk
   LNK01: "연결 코드가 없거나 만료·사용되었습니다. 데스크에서 새 코드를 받아 주세요.", // redeem_link_code
   LNK02: "이미 연결된 회원입니다.", // redeem_link_code, create_link_code
   LNK03: "코드를 너무 많이 틀렸습니다. 1시간 뒤에 다시 시도해 주세요.", // redeem_link_code
