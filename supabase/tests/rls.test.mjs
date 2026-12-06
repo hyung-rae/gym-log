@@ -341,8 +341,34 @@ test("이용권 판단: SQL(has_valid_pass·pass_ends_on)과 화면용 passState
     assert.equal(sql.valid, ts.state === "valid" || ts.state === "soon", name);
     assert.equal(sql.ends, ts.endsOn, name);
   }
-  // 직원·키오스크가 직접 부를 수는 없다 (definer RPC 안에서만)
-  await assert.rejects(as(A, "select public.has_valid_pass($1)", [memberA]), /permission denied/);
+  // 직원은 (목록 뷰를 위해) 부를 수 있지만 RLS 범위 안에서만: 다른 체육관 회원은 이용권이 안 보인다
+  const valid = (await one(A, "select id from members where name = '판단유효'")).id;
+  assert.equal((await one(A, "select public.has_valid_pass($1) as v", [valid])).v, true);
+  assert.equal((await one(B, "select public.has_valid_pass($1) as v, public.pass_ends_on($1) as e", [valid])).v, false);
+  await assert.rejects(as(null, "select public.has_valid_pass($1)", [valid]), /permission denied/);
+});
+
+test("회원 목록 뷰: 이용권·마지막 방문·30일 미방문을 계산하고, 다른 체육관은 0행", async () => {
+  const today = (await db.query("select public.kst_today()::text as d")).rows[0].d;
+  const rows = await as(A, "select name, has_valid_pass, pass_ends_on::text as ends, passes, no_visit_30d, last_visit_at from member_overview where name like '판단%'");
+  assert.equal(rows.length, 8);
+  for (const r of rows) {
+    const ts = passState(r.passes, today); // 뷰의 passes(JSON)로 화면 배지를 계산해도 SQL 판단과 같다
+    assert.equal(r.has_valid_pass, ts.state === "valid" || ts.state === "soon", r.name);
+    assert.equal(r.ends, ts.endsOn, r.name);
+    assert.equal(r.no_visit_30d, true, r.name); // 방문 기록 없음 = 미방문
+  }
+
+  const m = (await one(A, "insert into members (gym_id, name) values ($1, '방문회원') returning id", [gymA])).id;
+  await as(A, "insert into attendances (gym_id, member_id, checked_in_at) values ($1, $2, now() - interval '40 days')", [gymA, m]);
+  assert.equal((await one(A, "select no_visit_30d from member_overview where id = $1", [m])).no_visit_30d, true);
+  await as(A, "insert into attendances (gym_id, member_id, checked_in_at) values ($1, $2, now() - interval '2 days')", [gymA, m]);
+  const r = await one(A, "select no_visit_30d, last_visit_at from member_overview where id = $1", [m]);
+  assert.equal(r.no_visit_30d, false);
+  assert.ok(Date.now() - r.last_visit_at.getTime() < 3 * 86_400_000);
+
+  assert.equal((await as(B, "select * from member_overview where gym_id = $1", [gymA])).length, 0);
+  await assert.rejects(as(null, "select * from member_overview"), /permission denied/);
 });
 
 test("이용권이 없어도 직원 화면에서는 활성 회원 출석이 된다 (PRD D-2 개정: 직원은 경고만)", async () => {
@@ -398,7 +424,7 @@ test("초대 코드: owner만 발급하고, 새 계정이 1회만 쓰며, 만료
 });
 
 test("키오스크는 업무 테이블을 읽거나 쓸 수 없고, 직원은 그대로 쓴다", async () => {
-  for (const t of ["members", "attendances", "classes", "class_bookings", "memberships"])
+  for (const t of ["members", "attendances", "classes", "class_bookings", "memberships", "member_overview"])
     assert.equal((await as(K, `select * from ${t}`)).length, 0, t);
   await assert.rejects(as(K, "insert into members (gym_id, name) values ($1, '몰래')", [gymA]), /row-level security/);
   await assert.rejects(as(K, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, memberA]), /row-level security/);

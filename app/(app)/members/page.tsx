@@ -7,23 +7,68 @@ import { fmtPhone, memberFilter, searchTerm } from "@/lib/form";
 import { requireGym } from "@/lib/gym";
 import { createMember } from "./actions";
 import { PageHeader } from "@/app/page-header";
-import { fmt } from "@/lib/time";
-import { STATUS, STATUS_TONE } from "./status";
+import { addDays, fmt, kstDay } from "@/lib/time";
+import { passState, SOON_DAYS, type Pass } from "@/lib/membership";
+import { PASS_TONE, passLabel, STATUS, STATUS_TONE } from "./status";
+
+// 목록 필터·정렬 (회원 PRD L-2·L-3). URL 값은 이 목록에 있을 때만 쓴다
+const FILTERS = {
+  all: "전체",
+  using: "이용 중",
+  soon: `${SOON_DAYS}일 내 만료`,
+  nopass: "이용권 없음·만료",
+  idle: "30일 미방문",
+  paused: "정지",
+  left: "탈퇴",
+} as const;
+const SORTS = { name: "이름순", ends: "이용 종료일 빠른 순", visit: "오래 안 온 순" } as const;
+type Filter = keyof typeof FILTERS;
+type Sort = keyof typeof SORTS;
+const pick = <T extends string>(v: unknown, keys: Record<T, string>, fallback: T) =>
+  typeof v === "string" && v in keys ? (v as T) : fallback;
 
 async function MemberList({ searchParams }: PageProps<"/members">) {
   const { supabase, gymId } = await requireGym();
-  const { q } = await searchParams;
-  const term = searchTerm(q);
+  const sp = await searchParams;
+  const term = searchTerm(sp.q);
+  const filter = pick<Filter>(sp.filter, FILTERS, "all");
+  const sort = pick<Sort>(sp.sort, SORTS, "name");
+  const today = kstDay();
 
   const LIMIT = 200;
-  let query = supabase.from("members").select("id, name, phone, status, created_at").eq("gym_id", gymId).order("name").limit(LIMIT);
+  let query = supabase
+    .from("member_overview")
+    .select("id, name, phone, status, last_visit_at, passes")
+    .eq("gym_id", gymId)
+    .limit(LIMIT);
   if (term) query = query.or(memberFilter(term));
-  const { data: members, error } = await query;
+  // 탈퇴 회원은 "탈퇴" 탭에서만 본다
+  if (filter === "left") query = query.eq("status", "inactive");
+  else if (filter === "paused") query = query.eq("status", "paused");
+  else query = query.neq("status", "inactive");
+  if (filter === "using") query = query.eq("has_valid_pass", true);
+  if (filter === "soon") query = query.eq("has_valid_pass", true).lte("pass_ends_on", addDays(today, SOON_DAYS));
+  if (filter === "nopass") query = query.eq("has_valid_pass", false);
+  if (filter === "idle") query = query.eq("status", "active").eq("no_visit_30d", true);
+  if (sort === "ends") query = query.order("pass_ends_on", { ascending: true, nullsFirst: false });
+  if (sort === "visit") query = query.order("last_visit_at", { ascending: true, nullsFirst: true });
+  const { data: members, error } = await query.order("name");
   if (error) throw error;
+
+  // 필터 탭·정렬을 바꿔도 다른 조건은 유지
+  const href = (next: { filter?: Filter; sort?: Sort }) => {
+    const p = new URLSearchParams();
+    if (term) p.set("q", term);
+    const f = next.filter ?? filter;
+    const so = next.sort ?? sort;
+    if (f !== "all") p.set("filter", f);
+    if (so !== "name") p.set("sort", so);
+    return p.size ? `/members?${p}` : "/members";
+  };
 
   return (
     <div className="space-y-4">
-      <PageHeader title="회원" description={term ? `‘${term}’ 검색 결과 ${members.length}명` : undefined}>
+      <PageHeader title="회원" description={term || filter !== "all" ? `${term ? `‘${term}’ ` : ""}${FILTERS[filter]} ${members.length}명` : undefined}>
         <FormDrawer label="회원 등록" title="회원 등록" action={createMember} openParam="new" error={<ErrorNote searchParams={searchParams} />}>
           <label className="label">
             이름
@@ -41,38 +86,70 @@ async function MemberList({ searchParams }: PageProps<"/members">) {
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
 
-      <form className="flex gap-2">
-        <input className="input" name="q" defaultValue={term} placeholder="이름 또는 전화번호 검색" aria-label="회원 검색" />
+      <form className="flex flex-wrap gap-2">
+        {filter !== "all" && <input type="hidden" name="filter" value={filter} />}
+        <input className="input min-w-0 flex-1" name="q" defaultValue={term} placeholder="이름 또는 전화번호 검색" aria-label="회원 검색" />
+        <select className="input w-auto" name="sort" defaultValue={sort} aria-label="정렬">
+          {Object.entries(SORTS).map(([k, l]) => (
+            <option key={k} value={k}>{l}</option>
+          ))}
+        </select>
         <button className="btn-ghost shrink-0">검색</button>
       </form>
+
+      <nav aria-label="회원 필터" className="flex gap-1.5 overflow-x-auto">
+        {(Object.keys(FILTERS) as Filter[]).map((f) => (
+          <Link key={f} href={href({ filter: f })} aria-current={f === filter ? "page" : undefined} className={`shrink-0 ${f === filter ? "btn-ghost" : "btn-quiet"}`}>
+            {FILTERS[f]}
+          </Link>
+        ))}
+      </nav>
 
       <div className="overflow-x-auto">
         <table className="data-table">
           <thead>
             <tr>
               <th>이름</th>
-              <th>전화번호</th>
+              <th className="hidden sm:table-cell">전화번호</th>
               <th>상태</th>
-              <th className="hidden sm:table-cell">등록일</th>
+              <th>이용권</th>
+              <th className="hidden sm:table-cell">마지막 방문</th>
             </tr>
           </thead>
           <tbody>
-            {members.map((m) => (
-              <tr key={m.id}>
-                <td>
-                  <Link href={`/members/${m.id}`} className="row-link">{m.name}</Link>
-                </td>
-                <td className="whitespace-nowrap text-neutral-500 tabular-nums">{fmtPhone(m.phone)}</td>
-                <td>
-                  <span className={`badge ${STATUS_TONE[m.status as keyof typeof STATUS_TONE]}`}>{STATUS[m.status as keyof typeof STATUS]}</span>
-                </td>
-                <td className="hidden whitespace-nowrap text-neutral-500 tabular-nums sm:table-cell">{fmt(m.created_at, { dateStyle: "medium" })}</td>
-              </tr>
-            ))}
+            {members.map((m) => {
+              const pass = passState(m.passes as Pass[], today);
+              return (
+                <tr key={m.id}>
+                  <td>
+                    <Link href={`/members/${m.id}`} className="row-link">{m.name}</Link>
+                  </td>
+                  <td className="hidden whitespace-nowrap text-neutral-500 tabular-nums sm:table-cell">{fmtPhone(m.phone)}</td>
+                  <td>
+                    <span className={`badge ${STATUS_TONE[m.status as keyof typeof STATUS_TONE]}`}>{STATUS[m.status as keyof typeof STATUS]}</span>
+                  </td>
+                  <td>
+                    <span className={`badge whitespace-nowrap ${PASS_TONE[pass.state]}`}>{passLabel(pass)}</span>
+                  </td>
+                  <td className="hidden whitespace-nowrap text-neutral-500 tabular-nums sm:table-cell">
+                    {m.last_visit_at ? fmt(m.last_visit_at, { dateStyle: "medium" }) : "방문 없음"}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
         {!members.length && (
-          <p className="px-4 py-8 text-center text-sm text-neutral-500">{term ? "검색 결과가 없습니다." : "아직 등록된 회원이 없습니다. 오른쪽 위 ‘회원 등록’으로 추가하세요."}</p>
+          <p className="px-4 py-8 text-center text-sm text-neutral-500">
+            {term || filter !== "all" ? (
+              <>
+                조건에 맞는 회원이 없습니다.{" "}
+                <Link href="/members" className="font-medium text-brand underline dark:text-brand-light">전체 보기</Link>
+              </>
+            ) : (
+              "아직 등록된 회원이 없습니다. 오른쪽 위 ‘회원 등록’으로 추가하세요."
+            )}
+          </p>
         )}
         {members.length === LIMIT && (
           <p className="border-t border-neutral-100 px-4 py-2 text-center text-xs text-neutral-500 dark:border-neutral-800">{LIMIT}명까지만 표시합니다. 검색으로 좁혀 주세요.</p>

@@ -2,15 +2,19 @@ import Link from "next/link";
 import { PageHeader } from "@/app/page-header";
 import { icon, paths } from "@/app/icons";
 import { requireGym } from "@/lib/gym";
-import { fmt, todayStartISO } from "@/lib/time";
+import { addDays, fmt, kstDay, todayStartISO } from "@/lib/time";
+import { SOON_DAYS } from "@/lib/membership";
 
 export default async function Dashboard() {
   const { supabase, gymId, gymName, role } = await requireGym();
   const today = todayStartISO();
   const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString();
 
-  const [members, checkins, classes] = await Promise.all([
-    supabase.from("members").select("*", { count: "exact", head: true }).eq("gym_id", gymId).eq("status", "active"),
+  // 이용 중 = 활성 상태 + 오늘 유효한 이용권 (회원 PRD S-4)
+  const using = () => supabase.from("member_overview").select("*", { count: "exact", head: true }).eq("gym_id", gymId).eq("status", "active").eq("has_valid_pass", true);
+  const [members, expiring, checkins, classes] = await Promise.all([
+    using(),
+    using().lte("pass_ends_on", addDays(kstDay(), SOON_DAYS)),
     supabase.from("attendances").select("*", { count: "exact", head: true }).eq("gym_id", gymId).gte("checked_in_at", today),
     supabase
       .from("classes")
@@ -23,7 +27,8 @@ export default async function Dashboard() {
   ]);
 
   const stats = [
-    { label: "활성 회원", value: members.count ?? 0, unit: "명", href: "/members", icon: paths.members },
+    { label: "이용 중 회원", value: members.count ?? 0, unit: "명", href: "/members?filter=using", icon: paths.members },
+    { label: `${SOON_DAYS}일 내 만료`, value: expiring.count ?? 0, unit: "명", href: "/members?filter=soon", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
     { label: "오늘 출석", value: checkins.count ?? 0, unit: "회", href: "/attendance", icon: paths.attendance },
     { label: "오늘 수업", value: classes.data?.length ?? 0, unit: "개", href: "/classes", icon: paths.classes },
   ];
@@ -46,7 +51,7 @@ export default async function Dashboard() {
         <Link href="/attendance" className="btn">출석 체크</Link>
       </PageHeader>
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         {stats.map((s) => (
           <Link key={s.label} href={s.href} className="card group flex flex-col gap-2 transition-colors hover:bg-neutral-50 sm:flex-row sm:items-center sm:gap-3 dark:hover:bg-neutral-800/50">
             <span className="grid size-8 shrink-0 place-items-center rounded-md bg-brand/10 text-brand sm:size-10 dark:bg-brand/20 dark:text-brand-light">{icon(s.icon, "size-4 sm:size-5")}</span>

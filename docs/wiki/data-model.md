@@ -19,6 +19,7 @@ gyms ─┬─< gym_staff >── auth.users
 | `members` | 회원 | `name` 필수, `status in ('active','paused','inactive')`, `unique (gym_id, id)`, `unique (gym_id, phone)` (phone은 숫자만), `user_id`(카카오 회원 계정, `unique (gym_id, user_id)`, 연결 코드 RPC로만 변경) |
 | `member_link_codes` | 회원 앱 연결 코드 | PK `code`(8자리), FK `(gym_id, member_id) → members` cascade, 24시간·1회용, 회원마다 사용 가능한 코드 1개. 직원만 읽기, 발급·사용은 RPC |
 | `memberships` | 이용권(기간권) | `starts_on ≤ ends_on`, FK `(gym_id, member_id) → members` cascade, 내용 컬럼(`name`, 날짜, `memo`)만 수정 가능. 상태는 저장하지 않고 `lib/membership.ts`에서 계산 |
+| `member_overview` (뷰) | 회원 목록·대시보드 | `security_invoker`(RLS 그대로). 회원 + `last_visit_at`, `no_visit_30d`, `has_valid_pass`, `pass_ends_on`, `passes`(JSON, 화면 배지용). 읽기만 |
 | `attendances` | 입장 출석 | FK `(gym_id, member_id) → members` cascade, 활성 회원만 insert 가능 |
 | `classes` | 수업 일정 | `starts_at` 필수, `duration_min > 0`, `capacity > 0` 또는 null(무제한), `canceled_at` null = 정상 / 값 = 휴강, `series_id` 같은 값 = 같은 반복 수업(부모 테이블 없음) |
 | `class_bookings` | 수업 예약·참석 | PK `(class_id, member_id)`, `attended` boolean, 두 복합 FK cascade |
@@ -58,7 +59,7 @@ gyms ─┬─< gym_staff >── auth.users
 | `update_class_series(class_id, ...)` | RPC (invoker) | 기준 회차 포함 이후 회차 일괄 수정. 날짜는 회차별 유지·시각만 변경, 날짜 변경 시 `CLS07` |
 | `set_class_series_canceled(class_id, canceled)` | RPC (invoker) | 기준 회차 포함 이후 회차 일괄 휴강/되돌리기. 이미 같은 상태인 회차는 그대로. 반복 수업이 아니면 `CLS08` |
 | `check_member_active()` | 트리거 | 정지·탈퇴 회원 출석 차단 (`MEM01`) |
-| `has_valid_pass(member_id)` | 함수 (invoker) | 오늘(KST)을 포함하는 이용권이 있는가. 셀프 채널 RPC(`kiosk_check_in`, `member_book`)가 `MEM03` 판단에 쓴다. 직원은 직접 호출 불가 |
+| `has_valid_pass(member_id)` | 함수 (invoker) | 오늘(KST)을 포함하는 이용권이 있는가. 셀프 채널 RPC(`kiosk_check_in`, `member_book`)가 `MEM03` 판단에, `member_overview`가 목록 필터에 쓴다. invoker라 RLS 범위 안에서만 보인다(키오스크·회원 계정이 직접 부르면 항상 false) |
 | `pass_ends_on(member_id)` | 함수 (invoker) | 이용 종료일: 오늘 이후 끝나는 이용권 중 가장 늦은 종료일 |
 | `kst_today()` | 함수 | 오늘 날짜(KST) |
 | `normalize_member_phone()` | 트리거 | 회원 전화번호를 숫자만 남겨 저장 |
