@@ -47,7 +47,9 @@ const MESSAGES: Record<string, string> = {
   user_already_exists: "이미 가입된 이메일입니다.",
   weak_password: "비밀번호가 너무 약합니다.",
   over_email_send_rate_limit: "잠시 후 다시 시도해 주세요.",
-  check_email: "인증 메일을 보냈습니다. 메일의 링크를 눌러 주세요.",
+  password_mismatch: "비밀번호가 서로 다릅니다. 다시 입력해 주세요.",
+  email_address_invalid: "이메일 주소가 올바르지 않습니다.",
+  signup_disabled: "지금은 가입을 받지 않습니다.",
   bad_link: "인증 링크가 만료되었거나 잘못되었습니다. 이미 인증했다면 로그인해 보세요.",
 };
 
