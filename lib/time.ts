@@ -6,6 +6,8 @@ const OFFSET = "+09:00";
 export const kstDay = (iso: string | Date = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(iso));
 export const dayStartISO = (day: string) => new Date(`${day}T00:00:00${OFFSET}`).toISOString();
 export const todayStartISO = () => dayStartISO(kstDay());
+// KST 하루 중 몇 분째인지 (0–1439)
+export const kstMinutes = (iso: string) => Math.floor(Date.parse(iso) / 60_000 + 540) % 1440;
 
 // 날짜 산술은 UTC 자정으로 해서 시간대 영향을 받지 않게 한다
 const utc = (day: string) => new Date(`${day}T00:00:00Z`);
@@ -14,6 +16,10 @@ export const addDays = (day: string, n: number) => {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
+// 그 달 1일 / n달 뒤 1일. 1일 + 31일은 항상 다음 달 안이다
+export const monthStart = (day: string) => `${day.slice(0, 8)}01`;
+export const addMonths = (day: string, n: number): string =>
+  n === 0 ? monthStart(day) : addMonths(addDays(monthStart(day), n > 0 ? 31 : -1), n - Math.sign(n));
 export const mondayOf = (day: string) => addDays(day, -((utc(day).getUTCDay() + 6) % 7));
 // URL 등 외부 값 검증: 실제로 있는 날짜면 그대로, 아니면 null (2026-02-30 → null).
 // 연도는 2000–2099만: 0001년 등은 DB가 범위 밖이라 거부하고, 9999년 말은 다음 날이 5자리 연도가 된다

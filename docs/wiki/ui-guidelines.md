@@ -145,6 +145,14 @@
 - 긴 텍스트 열은 `min-w-0 truncate`, 숫자·날짜·전화번호 열은 `whitespace-nowrap`.
 - 한 번에 많이 불러오는 목록은 `limit`을 두고, 잘렸으면 “N개까지만 표시합니다. 검색으로 좁혀 주세요.”를 표 아래에 쓴다.
 
+### 시간표 (수업 월·주·일, [`classes/calendar.tsx`](../../app/admin/classes/calendar.tsx))
+
+- 흰 `.card p-0` 한 장 위에 격자. 칸·시간 선은 `neutral-100`(다크 `neutral-800`), 요일 머리줄 아래만 `neutral-200`.
+- 오늘(현재 위치)은 날짜 숫자를 `bg-brand text-white` 원으로, 주간 열 바탕은 `bg-brand/5`. `aria-current="date"`.
+- 수업 블록: `bg-brand/10`(호버 `/15`, 다크 `/20`·`/30`) `rounded-lg`, 휴강은 회색 바탕 + 취소선 + `휴강` 배지. 블록 안 보조 글자는 대비 때문에 `neutral-600`.
+- 시각은 시간표 안에서 24시간 `19:00`.
+- 좁은 칸(월간)에는 배지 대신 빨간 점(`마감`)과 `title`·`sr-only`로 뜻을 함께 준다. 폰·터치에서 작은 링크를 누르게 하지 않고 칸 전체를 일간 링크로.
+
 ## 7. 폼
 
 - **새 항목 추가(등록)는 가운데 팝업 `FormDialog`** ([`app/form-dialog.tsx`](../../app/form-dialog.tsx)). 버튼은 `PageHeader` 오른쪽, 폼 필드만 children으로 넘긴다:
