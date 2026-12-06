@@ -509,7 +509,7 @@ test("초대 코드: owner만 발급하고, 새 계정이 1회만 쓰며, 만료
   assert.equal((await as(S, "select * from public.gym_staff_list()")).length, 0);
 });
 
-test("키오스크는 업무 테이블을 읽거나 쓸 수 없고, 직원은 그대로 쓴다", async () => {
+test("키오스크는 업무 테이블을 읽거나 쓸 수 없고, 직원은 읽기만 한다", async () => {
   for (const t of ["members", "attendances", "classes", "class_bookings", "memberships", "member_overview"])
     assert.equal((await as(K, `select * from ${t}`)).length, 0, t);
   await assert.rejects(as(K, "insert into members (gym_id, name) values ($1, '몰래')", [gymA]), /row-level security/);
@@ -521,7 +521,26 @@ test("키오스크는 업무 테이블을 읽거나 쓸 수 없고, 직원은 �
     /row-level security/,
   );
   await assert.rejects(as(K, "select public.create_gym('키오스크짐')"), { code: "42501" });
-  assert.ok((await as(S, "select * from members")).length > 0);
+  // 직원(staff)은 읽기 전용: 읽기는 되고, 쓰기는 테이블 · 쓰기 RPC 모두 막힌다 (can_write = 대표만)
+  for (const t of ["members", "attendances", "classes", "memberships", "member_overview"])
+    assert.ok((await as(S, `select * from ${t}`)).length > 0, t);
+  await assert.rejects(as(S, "insert into members (gym_id, name) values ($1, '직원등록')", [gymA]), /row-level security/);
+  await assert.rejects(as(S, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, memberA]), /row-level security/);
+  await as(S, "update members set name = 'hacked' where id = $1", [memberA]);
+  await as(S, "delete from attendances where gym_id = $1", [gymA]);
+  assert.equal((await one(A, "select name from members where id = $1", [memberA])).name, "김철수");
+  assert.ok((await as(A, "select id from attendances where gym_id = $1", [gymA])).length > 0);
+  await assert.rejects(
+    as(S, "select public.create_class_series($1, '직원수업', null, '2026-12-07', '19:00', array[1], null, 2)", [gymA]),
+    /row-level security/,
+  );
+  await assert.rejects(as(S, "select public.start_hold($1, null)", [memberA]), { code: "42501" });
+  await assert.rejects(as(S, "select public.end_hold($1, null)", [memberA]), { code: "42501" });
+  await assert.rejects(as(S, "select public.create_link_code($1)", [memberA]), { code: "42501" });
+  await assert.rejects(as(S, "select public.unlink_member($1)", [memberA]), { code: "42501" });
+  assert.equal(await one(A, "select public.can_write($1) as w", [gymA]).then((r) => r.w), true);
+  assert.equal(await one(S, "select public.can_write($1) as w", [gymA]).then((r) => r.w), false);
+  assert.equal(await one(A, "select public.can_write($1) as w", [gymB]).then((r) => r.w), false);
 });
 
 test("키오스크 출석: 뒷자리로 가린 이름을 찾고, 하루 1건, 정지 회원·이용권 없음·다른 체육관은 거부", async () => {
@@ -576,7 +595,7 @@ const M1 = "00000000-0000-0000-0000-0000000000b1"; // 카카오 회원 계정
 const M2 = "00000000-0000-0000-0000-0000000000b2";
 KAKAO.add(M1).add(M2);
 
-test("회원 연결: 직원이 코드 발급, 회원이 1회 사용, 본인 정보만 보이고 업무 테이블은 못 읽는다", async () => {
+test("회원 연결: 대표가 코드 발급, 회원이 1회 사용, 본인 정보만 보이고 업무 테이블은 못 읽는다", async () => {
   // 테스트 안에서 넣는다: 최상위 await는 앞 테스트(역할 전환 중)와 겹칠 수 있다
   await db.query("insert into auth.users values ($1, null), ($2, null)", [M1, M2]); // 이메일 없는 카카오 계정
   const m = (await one(A, "insert into members (gym_id, name, phone) values ($1, '연결회원', '01055550001') returning id", [gymA])).id;
@@ -584,7 +603,8 @@ test("회원 연결: 직원이 코드 발급, 회원이 1회 사용, 본인 정�
   const redeem = async (user, c) => (await one(user, "select public.redeem_link_code($1) as r", [c])).r;
 
   await assert.rejects(as(B, "select public.create_link_code($1)", [m]), { code: "42501" }); // 다른 체육관 직원
-  const first = await code(S, m); // 직원도 발급 가능
+  await assert.rejects(as(S, "select public.create_link_code($1)", [m]), { code: "42501" }); // 직원은 읽기 전용
+  const first = await code(A, m);
   const c = await code(A, m); // 다시 발급하면 이전 코드는 무효
   assert.match(c, /^[A-HJ-NP-Z2-9]{8}$/);
   assert.equal(await redeem(M1, first), "LNK01");
@@ -615,9 +635,10 @@ test("회원 연결: 직원이 코드 발급, 회원이 1회 사용, 본인 정�
   await assert.rejects(as(A, "select public.create_link_code($1)", [m]), { code: "LNK02" }); // 연결된 회원엔 발급 안 함
   await assert.rejects(as(A, "select public.random_code()"), /permission denied/);
 
-  // 해제: 다른 체육관 직원은 불가, 같은 체육관 직원은 가능
+  // 해제: 대표만 (다른 체육관 대표 · 같은 체육관 직원은 불가)
   await assert.rejects(as(B, "select public.unlink_member($1)", [m]), { code: "42501" });
-  await as(S, "select public.unlink_member($1)", [m]);
+  await assert.rejects(as(S, "select public.unlink_member($1)", [m]), { code: "42501" }); // 직원은 읽기 전용
+  await as(A, "select public.unlink_member($1)", [m]);
   assert.equal((await as(M1, "select * from public.my_member_links()")).length, 0);
 });
 
