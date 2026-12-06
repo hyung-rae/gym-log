@@ -16,7 +16,7 @@ gyms ─┬─< gym_staff >── auth.users
 | `gyms` | 체육관(테넌트) | `name` 비어 있으면 안 됨 |
 | `gym_staff` | 직원·키오스크 소속 | PK `(gym_id, user_id)`, `role in ('owner','staff','kiosk')`. 키오스크는 업무 테이블 RLS를 통과하지 못하고 키오스크 RPC만 쓴다 |
 | `gym_invites` | 직원·키오스크 초대 코드 | PK `code`(8자리, 0/O/1/I 제외), `role in ('staff','kiosk')`, 24시간·1회용(`used_at`). owner만 읽기·삭제, 발급·사용은 RPC |
-| `members` | 회원 | `name` 필수, `status in ('active','paused','inactive')`, `unique (gym_id, id)`, `unique (gym_id, phone)` (phone은 숫자만), `user_id`(카카오 회원 계정, `unique (gym_id, user_id)`, 연결 코드 RPC로만 변경) |
+| `members` | 회원 | `name` 필수, `status in ('active','paused','inactive')`, `unique (gym_id, id)`, `unique (gym_id, phone)` (phone은 숫자만), `user_id`(카카오 회원 계정, `unique (gym_id, user_id)`, 연결 코드 RPC로만 변경), `birth_date`(1900-01-01 이후, 선택)·`gender`(`male`/`female`/null) |
 | `member_link_codes` | 회원 앱 연결 코드 | PK `code`(8자리), FK `(gym_id, member_id) → members` cascade, 24시간·1회용, 회원마다 사용 가능한 코드 1개. 직원만 읽기, 발급·사용은 RPC |
 | `memberships` | 이용권(기간권) | `starts_on ≤ ends_on`, FK `(gym_id, member_id) → members` cascade, 내용 컬럼(`name`, 날짜, `memo`)만 수정 가능. 상태는 저장하지 않고 `lib/membership.ts`에서 계산 |
 | `member_overview` (뷰) | 회원 목록·대시보드 | `security_invoker`(RLS 그대로). 회원 + `last_visit_at`, `no_visit_30d`, `has_valid_pass`, `pass_ends_on`, `passes`(JSON, 화면 배지용). 읽기만 |

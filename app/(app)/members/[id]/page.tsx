@@ -10,7 +10,7 @@ import { fmtPhone } from "@/lib/form";
 import { checkIn } from "../../attendance/actions";
 import { deleteMember, updateMember } from "../actions";
 import { PageHeader } from "@/app/page-header";
-import { PASS_TONE, passLabel, STATUS, STATUS_TONE } from "../status";
+import { fmtDay, GENDER, PASS_TONE, passLabel, STATUS, STATUS_TONE } from "../status";
 import { ClassHistory } from "./class-history";
 import { MemberLink } from "./member-link";
 import { PassSection } from "./pass-section";
@@ -27,6 +27,21 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
   if (passError) throw passError;
   const today = kstDay();
   const pass = passState(passes, today);
+  // 날짜(KST) 차이 일수: 마지막 방문 "N일 전", 이용권 "D-N"
+  const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+  const lastVisit = visits?.[0]?.checked_in_at;
+  const visitAgo = lastVisit ? daysBetween(kstDay(lastVisit), today) : null;
+  const daysLeft = pass.endsOn ? daysBetween(today, pass.endsOn) : null;
+  const summary = [
+    {
+      label: "이용 종료일",
+      value: pass.endsOn ? fmtDay(pass.endsOn) : "—",
+      sub: { upcoming: "시작 전", expired: "만료", none: "이용권 없음" }[pass.state as string] ?? (daysLeft === 0 ? "오늘 종료" : `D-${daysLeft}`),
+    },
+    { label: "마지막 방문", value: lastVisit ? fmt(lastVisit, { dateStyle: "medium" }) : "—", sub: visitAgo === null ? "방문 없음" : visitAgo === 0 ? "오늘" : `${visitAgo}일 전` },
+    { label: "총 출석", value: `${visitCount ?? 0}회`, sub: null },
+    { label: "등록일", value: fmt(m.created_at, { dateStyle: "medium" }), sub: null },
+  ];
 
   return (
     <div className="space-y-4">
@@ -50,6 +65,17 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
 
+      {/* 상단 요약 (회원 PRD P-1). 상태·이용권 배지는 제목 옆 */}
+      <dl className="card grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {summary.map((s) => (
+          <div key={s.label} className="min-w-0">
+            <dt className="text-xs text-neutral-500">{s.label}</dt>
+            <dd className="truncate font-medium tabular-nums">{s.value}</dd>
+            {s.sub && <dd className="text-xs text-neutral-500 tabular-nums">{s.sub}</dd>}
+          </div>
+        ))}
+      </dl>
+
       <form action={updateMember.bind(null, id)} className="card grid gap-3 sm:grid-cols-2">
         <label className="label">
           이름
@@ -67,9 +93,20 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
             ))}
           </select>
         </label>
-        <div className="label">
-          등록일
-          <span className="py-1.5 text-neutral-900 dark:text-neutral-100">{fmt(m.created_at, { dateStyle: "medium" })}</span>
+        <div className="grid grid-cols-2 gap-3">
+          <label className="label">
+            생년월일
+            <input className="input" name="birth_date" type="date" min="1900-01-01" max={today} defaultValue={m.birth_date ?? ""} />
+          </label>
+          <label className="label">
+            성별
+            <select className="input" name="gender" defaultValue={m.gender ?? ""}>
+              <option value="">선택 안 함</option>
+              {Object.entries(GENDER).map(([v, l]) => (
+                <option key={v} value={v}>{l}</option>
+              ))}
+            </select>
+          </label>
         </div>
         <label className="label sm:col-span-2">
           메모
@@ -91,7 +128,7 @@ async function MemberDetail({ params, searchParams }: PageProps<"/members/[id]">
       <PassSection memberId={id} passes={passes} today={today} error={<ErrorNote searchParams={searchParams} />} />
 
       <section className="card">
-        <h2 className="mb-2 font-semibold">출석 총 {visitCount ?? 0}회 <span className="text-sm font-normal text-neutral-500">(최근 30건 표시)</span></h2>
+        <h2 className="mb-2 font-semibold">최근 출석 <span className="text-sm font-normal text-neutral-500">(최근 30건)</span></h2>
         <ul className="space-y-1 text-sm text-neutral-600 dark:text-neutral-400">
           {visits?.map((v) => <li key={v.id}>{fmt(v.checked_in_at)}</li>)}
           {!visits?.length && <li>출석 기록이 없습니다.</li>}

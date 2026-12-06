@@ -371,6 +371,14 @@ test("회원 목록 뷰: 이용권·마지막 방문·30일 미방문을 계산�
   await assert.rejects(as(null, "select * from member_overview"), /permission denied/);
 });
 
+test("회원 생년월일·성별: 선택 입력, 정해진 값만 저장", async () => {
+  const ins = "insert into members (gym_id, name, birth_date, gender) values ($1, $2, $3, $4) returning birth_date::text as b, gender";
+  assert.deepEqual(await one(A, ins, [gymA, "정보있음", "1990-05-17", "female"]), { b: "1990-05-17", gender: "female" });
+  assert.deepEqual(await one(A, ins, [gymA, "정보없음", null, null]), { b: null, gender: null });
+  await assert.rejects(as(A, ins, [gymA, "성별오류", null, "x"]), { code: "23514" });
+  await assert.rejects(as(A, ins, [gymA, "생일오류", "1899-12-31", null]), { code: "23514" });
+});
+
 test("이용권이 없어도 직원 화면에서는 활성 회원 출석이 된다 (PRD D-2 개정: 직원은 경고만)", async () => {
   const m = (await one(A, "insert into members (gym_id, name) values ($1, '이용권없음') returning id", [gymA])).id;
   await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, m]);

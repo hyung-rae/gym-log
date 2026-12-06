@@ -4,6 +4,8 @@ import { dayStartISO, fmt } from "@/lib/time";
 // 직원이 정하는 회원 상태. "만료"는 이용권 상태에만 쓴다 (회원 PRD S-1)
 export const STATUS = { active: "활성", paused: "정지", inactive: "탈퇴" } as const;
 
+export const GENDER = { male: "남", female: "여" } as const;
+
 export const STATUS_TONE = {
   active: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
   paused: "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",

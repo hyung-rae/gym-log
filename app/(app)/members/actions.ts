@@ -9,6 +9,8 @@ const fields = (fd: FormData) => ({
   phone: text(fd, "phone"),
   status: text(fd, "status") ?? "active",
   memo: text(fd, "memo"),
+  birth_date: text(fd, "birth_date"),
+  gender: text(fd, "gender"), // "" = 선택 안 함 → null
 });
 
 export async function createMember(fd: FormData) {

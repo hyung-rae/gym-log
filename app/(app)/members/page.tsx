@@ -9,7 +9,7 @@ import { createMember } from "./actions";
 import { PageHeader } from "@/app/page-header";
 import { addDays, fmt, kstDay } from "@/lib/time";
 import { passState, SOON_DAYS, type Pass } from "@/lib/membership";
-import { PASS_TONE, passLabel, STATUS, STATUS_TONE } from "./status";
+import { GENDER, PASS_TONE, passLabel, STATUS, STATUS_TONE } from "./status";
 
 // 목록 필터·정렬 (회원 PRD L-2·L-3). URL 값은 이 목록에 있을 때만 쓴다
 const FILTERS = {
@@ -78,6 +78,21 @@ async function MemberList({ searchParams }: PageProps<"/members">) {
             전화번호
             <input className="input" name="phone" type="tel" autoComplete="off" />
           </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="label">
+              생년월일
+              <input className="input" name="birth_date" type="date" min="1900-01-01" max={today} />
+            </label>
+            <label className="label">
+              성별
+              <select className="input" name="gender" defaultValue="">
+                <option value="">선택 안 함</option>
+                {Object.entries(GENDER).map(([v, l]) => (
+                  <option key={v} value={v}>{l}</option>
+                ))}
+              </select>
+            </label>
+          </div>
           <label className="label">
             메모
             <textarea className="input" name="memo" rows={3} />
