@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Loading from "@/app/loading";
 import Link from "next/link";
 import { ErrorNote } from "@/app/error-note";
-import { FormDrawer } from "@/app/form-drawer";
+import { FormDialog } from "@/app/form-dialog";
 import { requireGym } from "@/lib/gym";
 import { fmt, todayStartISO } from "@/lib/time";
 import type { Supabase } from "@/lib/supabase/server";
@@ -29,10 +29,10 @@ async function ClassList({ searchParams }: PageProps<"/classes">) {
   return (
     <div className="space-y-4">
       <PageHeader title="수업" description={view.description}>
-        <FormDrawer label="수업 등록" title="수업 등록" action={createClass} error={<ErrorNote searchParams={searchParams} />}>
+        <FormDialog label="수업 등록" title="수업 등록" action={createClass} error={<ErrorNote searchParams={searchParams} />}>
           <ClassFields />
           <RepeatFields />
-        </FormDrawer>
+        </FormDialog>
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
 

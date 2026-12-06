@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Loading from "@/app/loading";
 import Link from "next/link";
 import { ErrorNote } from "@/app/error-note";
-import { FormDrawer } from "@/app/form-drawer";
+import { FormDialog } from "@/app/form-dialog";
 import { fmtPhone, memberFilter, searchTerm } from "@/lib/form";
 import { requireGym } from "@/lib/gym";
 import { createMember } from "./actions";
@@ -69,7 +69,7 @@ async function MemberList({ searchParams }: PageProps<"/members">) {
   return (
     <div className="space-y-4">
       <PageHeader title="회원" description={term || filter !== "all" ? `${term ? `‘${term}’ ` : ""}${FILTERS[filter]} ${members.length}명` : undefined}>
-        <FormDrawer label="회원 등록" title="회원 등록" action={createMember} openParam="new" error={<ErrorNote searchParams={searchParams} />}>
+        <FormDialog label="회원 등록" title="회원 등록" action={createMember} openParam="new" error={<ErrorNote searchParams={searchParams} />}>
           <label className="label">
             이름
             <input className="input" name="name" required />
@@ -97,7 +97,7 @@ async function MemberList({ searchParams }: PageProps<"/members">) {
             메모
             <textarea className="input" name="memo" rows={3} />
           </label>
-        </FormDrawer>
+        </FormDialog>
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
 

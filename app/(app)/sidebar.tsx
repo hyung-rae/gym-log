@@ -45,7 +45,7 @@ export function Sidebar({
     // 자식(서버 컴포넌트 포함)은 group-data-[collapsed]:hidden으로 라벨을 숨긴다
     <aside
       data-collapsed={collapsed ? "" : undefined}
-      className="group mb-2 ml-2 hidden w-60 shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl bg-neutral-900 p-3 text-white transition-[width] duration-150 data-[collapsed]:w-16 lg:flex dark:bg-neutral-800/60"
+      className="group my-2 ml-2 hidden w-60 shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl bg-neutral-900 p-3 text-white transition-[width] duration-150 data-[collapsed]:w-16 lg:flex dark:bg-neutral-800/60"
     >
       <div className="flex h-10 items-center gap-1">
         <div className="min-w-0 flex-1 truncate group-data-[collapsed]:hidden">{brand}</div>

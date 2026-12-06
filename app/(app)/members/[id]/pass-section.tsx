@@ -1,4 +1,4 @@
-import { FormDrawer } from "@/app/form-drawer";
+import { FormDialog } from "@/app/form-dialog";
 import { SubmitButton } from "@/app/submit-button";
 import { passState, type Pass } from "@/lib/membership";
 import { createMembership, deleteMembership, endHold, startHold, updateMembership } from "../actions";
@@ -33,7 +33,7 @@ export function PassSection({
     <section className="card space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold">이용권</h2>
-        <FormDrawer label="이용권 추가" title="이용권 추가" action={createMembership.bind(null, memberId)} submitLabel="추가" error={error}>
+        <FormDialog label="이용권 추가" title="이용권 추가" action={createMembership.bind(null, memberId)} submitLabel="추가" error={error}>
           <label className="label">
             이름
             <input className="input" name="name" placeholder="예: 3개월권" required />
@@ -59,7 +59,7 @@ export function PassSection({
             메모
             <textarea className="input" name="memo" rows={2} />
           </label>
-        </FormDrawer>
+        </FormDialog>
       </div>
 
       {hold ? (

@@ -36,18 +36,10 @@ const logoutIcon = (
   </svg>
 );
 
-// 데스크톱(lg+): 노션 데스크톱 앱처럼 맨 위 화면 탭 줄 → 아래 왼쪽 사이드바 + 오른쪽(경로 줄 + 본문). 모바일: 상단 바 + 하단 탭.
+// 데스크톱(lg+): 왼쪽 사이드바(전체 높이) + 오른쪽(화면 탭 줄 → 경로 줄 → 본문). 모바일: 상단 바 + 하단 탭.
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="lg:flex lg:h-dvh lg:flex-col">
-      <Suspense
-        fallback={
-          <div className="hidden h-11 shrink-0 bg-neutral-100 lg:block dark:bg-neutral-950" />
-        }
-      >
-        <TabBar />
-      </Suspense>
-
       <div className="lg:flex lg:min-h-0 lg:flex-1">
         <Sidebar
           brand={<span className="px-2 text-base font-bold tracking-tight text-white">Gym Log</span>}
@@ -71,6 +63,13 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         </Sidebar>
 
         <div className="flex min-w-0 flex-1 flex-col">
+          <Suspense
+            fallback={
+              <div className="hidden h-11 shrink-0 bg-neutral-100 lg:block dark:bg-neutral-950" />
+            }
+          >
+            <TabBar />
+          </Suspense>
           <header className="sticky top-0 z-20 flex h-12 items-center gap-1 border-b border-neutral-200 bg-white px-3 lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
             <span className="text-sm font-semibold tracking-tight">Gym Log</span>
             <span className="text-neutral-300 dark:text-neutral-700">/</span>
@@ -88,16 +87,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <Breadcrumbs />
           </Suspense>
 
-          <div className="relative flex min-h-0 flex-1 flex-col">
-            <main className="flex-1 lg:overflow-y-auto">
-              <div className="mx-auto max-w-6xl px-4 pt-4 pb-20 lg:px-12 lg:pt-6 lg:pb-16">{children}</div>
-            </main>
-            {/* 등록 드로어(FormDrawer)가 열리는 자리: 본문 영역만 덮는다. 탭 줄·사이드바·경로 줄·모바일 상하단 바보다 아래 */}
-            <div
-              id="drawer-root"
-              className="pointer-events-none fixed inset-x-0 top-12 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 overflow-hidden lg:absolute lg:inset-0"
-            />
-          </div>
+          <main className="flex-1 lg:overflow-y-auto">
+            <div className="mx-auto max-w-6xl px-4 pt-4 pb-20 lg:px-12 lg:pt-6 lg:pb-16">{children}</div>
+          </main>
         </div>
       </div>
 

@@ -16,7 +16,7 @@
 
 사용자는 체육관 프런트 직원. 데스크톱(마우스)과 태블릿·폰(터치)을 모두 쓴다. 기준은 **여유 있는 기본 밀도, 터치로도 누를 수 있게**.
 
-**디자인 기준: 회색 캔버스 위 둥근 면 + 노션식 화면 탭.** 맨 위 화면 탭 줄(항상 유지), 연회색 캔버스, 둥근 어두운 사이드바(현재 메뉴는 브랜드색 알약), 둥근 흰 카드·표, 알약 모양 버튼·배지, 큰 페이지 제목. 색은 브랜드색 하나(`#3265e4`)와 그 투명도만 쓴다.
+**디자인 기준: 회색 캔버스 위 둥근 면 + 노션식 화면 탭.** 본문 영역 맨 위 화면 탭 줄(항상 유지, 사이드바 위로 올리지 않는다), 연회색 캔버스, 둥근 어두운 사이드바(현재 메뉴는 브랜드색 알약), 둥근 흰 카드·표, 알약 모양 버튼·배지, 큰 페이지 제목. 색은 브랜드색 하나(`#3265e4`)와 그 투명도만 쓴다.
 
 ## 1. 앱 셸 (손대지 말고 재사용)
 
@@ -24,15 +24,15 @@
 
 | 영역 | 데스크톱 (`lg` 1024px+) | 모바일 |
 |---|---|---|
-| 화면 탭 | 맨 위 전체 폭 탭 줄: 뒤로·앞으로 + 탭. 모든 탭이 같은 둥근 모양이고 색으로만 구분한다: 선택 `white` + `shadow-card`, 비선택 `neutral-200/70` (`tabs.tsx` `TabBar`) | 없음 |
-| 내비게이션 | 탭 줄 아래 왼쪽 둥근 어두운 사이드바(`neutral-900`, `rounded-2xl`) 240px, 접으면 64px 아이콘 레일 (`sidebar.tsx`) | 하단 탭 4개 (`nav.tsx` `variant="tab"`) |
+| 화면 탭 | 사이드바 오른쪽 본문 영역 맨 위 탭 줄: 뒤로·앞으로 + 탭. 모든 탭이 같은 둥근 모양이고 색으로만 구분한다: 선택 `white` + `shadow-card`, 비선택 `neutral-200/70` (`tabs.tsx` `TabBar`) | 없음 |
+| 내비게이션 | 왼쪽 전체 높이 둥근 어두운 사이드바(`neutral-900`, `rounded-2xl`) 240px, 접으면 64px 아이콘 레일 (`sidebar.tsx`) | 하단 탭 4개 (`nav.tsx` `variant="tab"`) |
 | 서비스·체육관 | 사이드바 맨 위 `Gym Log` + 그 아래 로그인 계정의 체육관 | 상단 바 `Gym Log / 체육관` |
 | 경로 줄 | 본문 위 `메뉴 / 상세 제목` (`tabs.tsx` `Breadcrumbs`, 상세 제목은 `PageHeader`가 알린 탭 제목) | 없음 |
 | 본문 | 회색 캔버스(`neutral-100`) 위 흰 카드·표, `max-w-6xl`, 좌우 `px-12` | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
 
 - **메뉴 추가**는 [`nav.tsx`](../../app/(app)/nav.tsx)의 `NAV`에 `{ href, label, icon }` 한 줄. 사이드바·하단 탭·탭 기본 이름이 모두 여기서 나온다. 하단 탭은 4칸이라 5번째 메뉴부터는 모바일 구조를 먼저 정한다.
 - 페이지 안에서 셸(사이드바·탭 바)을 다시 그리거나 `position: fixed` 요소를 새로 만들지 않는다.
-- **위계(위에 오는 순서)**: 토스트 > 탭 줄·사이드바·경로 줄·모바일 상하단 바 > 드로어 > 본문. 드로어·오버레이는 레이아웃의 `#drawer-root`(본문 영역)에만 그려서 내비게이션을 덮지 않는다. 화면 전체를 덮는 모달은 쓰지 않는다.
+- **위계(위에 오는 순서)**: 등록 팝업(`FormDialog`, 화면 전체를 덮는 모달) > 토스트 > 탭 줄·사이드바·경로 줄·모바일 상하단 바 > 본문. 모달은 `FormDialog` 하나만 쓰고 새로 만들지 않는다.
 - **셸 밖 화면**(로그인·온보딩)은 가운데 좁은 카드: `<main className="mx-auto mt-24 max-w-sm space-y-4 p-6">` + 제목 `text-xl font-bold` + `.card` 폼.
 
 ## 2. 화면 구조
@@ -42,7 +42,7 @@
 ```tsx
 <div className="space-y-4">
   <PageHeader title="회원" description="보조 설명(선택)" icon={/* 노션 페이지 아이콘(선택) */}>
-    <FormDrawer label="회원 등록" …>…</FormDrawer>   {/* 오른쪽, 최대 2개 */}
+    <FormDialog label="회원 등록" …>…</FormDialog>   {/* 오른쪽, 최대 2개 */}
   </PageHeader>
   <ErrorNote searchParams={searchParams} />
   {/* 도구 줄: 검색 */}
@@ -95,7 +95,7 @@
 | 그 외 모든 것 | neutral | 텍스트, 테두리, 배경, 호버(`neutral-200/60`) |
 
 - 브랜드색은 **위 용도에만** 쓴다. 본문 제목·배지·장식에는 쓰지 않는다. 호버는 회색(사이드바 안은 `white/10`).
-- 모양: 버튼·배지 `rounded-full`(알약), 입력·행 안 버튼 `rounded-lg`, 아이콘 칩·사이드바 항목 `rounded-xl`, 카드·표·사이드바 `rounded-2xl`. 카드는 테두리·그림자 없이 회색 캔버스와 흰 면의 차이로 구분한다. 드로어·토스트처럼 떠 있는 것과 선택된 탭(`shadow-card`)만 그림자.
+- 모양: 버튼·배지 `rounded-full`(알약), 입력·행 안 버튼 `rounded-lg`, 아이콘 칩·사이드바 항목 `rounded-xl`, 카드·표·사이드바 `rounded-2xl`. 카드는 테두리·그림자 없이 회색 캔버스와 흰 면의 차이로 구분한다. 팝업·토스트처럼 떠 있는 것과 선택된 탭(`shadow-card`)만 그림자.
 
 면(surface) 단계:
 
@@ -140,17 +140,17 @@
 
 ## 7. 폼
 
-- **새 항목 추가(등록)는 오른쪽 드로어 `FormDrawer`** ([`app/form-drawer.tsx`](../../app/form-drawer.tsx)). 버튼은 `PageHeader` 오른쪽, 폼 필드만 children으로 넘긴다:
+- **새 항목 추가(등록)는 가운데 팝업 `FormDialog`** ([`app/form-dialog.tsx`](../../app/form-dialog.tsx)). 버튼은 `PageHeader` 오른쪽, 폼 필드만 children으로 넘긴다:
   ```tsx
-  <FormDrawer label="회원 등록" title="회원 등록" action={createMember} openParam="new"
+  <FormDialog label="회원 등록" title="회원 등록" action={createMember} openParam="new"
               error={<ErrorNote searchParams={searchParams} />}>
     <label className="label">이름<input className="input" name="name" required /></label>
-  </FormDrawer>
+  </FormDialog>
   ```
   - 패널 안 필드는 한 줄에 하나(세로로 쌓기). 짧은 숫자 두 개 정도만 `grid grid-cols-2`.
-  - 본문 영역 오른쪽에서 열리고(폭 448px, 모바일은 상하단 바 사이 전체), 열려 있어도 사이드바·탭은 그대로 쓸 수 있다.
-  - 취소·등록 버튼, Esc·배경 클릭 닫기, 첫 입력 포커스, 성공 시 닫기, 실패 시 입력값 유지와 에러 표시는 컴포넌트가 처리한다.
-  - 다른 화면에서 바로 등록 패널을 열려면 링크에 `?new`(= `openParam`)를 붙인다. 예: 대시보드 `/members?new`.
+  - 네이티브 `<dialog>`(`showModal`)로 화면 가운데 열린다: 폭 448px(모바일은 좌우 16px 여백), `rounded-2xl` + 그림자, 화면 전체에 어두운 막(`backdrop:bg-neutral-900/40`). 내용이 길면 팝업 안에서 스크롤된다.
+  - 취소·등록 버튼, Esc·배경 클릭 닫기, 포커스 가두기·닫은 뒤 버튼으로 복귀, 첫 입력 포커스, 성공 시 닫기, 실패 시 입력값 유지와 에러 표시는 컴포넌트가 처리한다.
+  - 다른 화면에서 바로 등록 팝업을 열려면 링크에 `?new`(= `openParam`)를 붙인다. 예: 대시보드 `/members?new`.
 - 기존 항목 수정은 상세 화면 안에서: 카드 안 `grid gap-3 sm:grid-cols-2` 폼, 자주 안 쓰는 수정은 `<details className="card">`로 접어 둔다.
 - 버튼은 `SubmitButton` ([`app/submit-button.tsx`](../../app/submit-button.tsx)): 전송 중 비활성, `confirm="…"`으로 확인 창.
 - 회원을 골라 행동하는 UI(출석, 예약, 앞으로 이용권 배정 등)는 드롭다운이 아니라 **`MemberSearch`** ([`app/member-search.tsx`](../../app/member-search.tsx)).
