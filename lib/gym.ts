@@ -65,6 +65,6 @@ export async function requireMember() {
   if (error) throw error;
   return {
     supabase,
-    memberships: data as { gym_id: string; gym_name: string; member_id: string; name: string; status: "active" | "paused" | "inactive" }[],
+    memberships: data as { gym_id: string; gym_name: string; member_id: string; name: string; status: "active" | "paused" | "inactive"; hold_since: string | null }[], // hold_since: 열린 홀딩 시작일(KST 날짜)
   };
 }

@@ -7,7 +7,7 @@ import { ErrorNote } from "@/app/error-note";
 import { SubmitButton } from "@/app/submit-button";
 import { requireMember } from "@/lib/gym";
 import { addDays, dayStartISO, fmt, kstDay, mondayOf, parseDay } from "@/lib/time";
-import { STATUS, STATUS_TONE } from "@/app/(app)/members/status";
+import { STATUS, STATUS_TONE, fmtDay } from "@/app/(app)/members/status";
 import { CanceledBadge } from "@/app/(app)/classes/class-fields";
 import { bookClass, cancelClass } from "./actions";
 import { MemberHeader } from "./header";
@@ -99,6 +99,8 @@ async function Home({ searchParams }: PageProps<"/m">) {
   const rows = tab === "week" ? (data as Row[]) : (data as Row[]).filter((c) => c.mine);
   const byDay = Map.groupBy(rows, (c) => kstDay(c.starts_at));
   const canBook = me.status === "active";
+  // 홀딩하면 상태가 정지(paused)가 된다: 회원에게는 "정지" 대신 홀딩으로 보여 준다 (hold_since는 정지일 때만 온다)
+  const holdSince = me.status === "paused" ? me.hold_since : null;
   const tabClass = (on: boolean) => (on ? "btn" : "btn-ghost");
 
   return (
@@ -116,11 +118,17 @@ async function Home({ searchParams }: PageProps<"/m">) {
       <section className="card space-y-1">
         <p className="text-xs text-neutral-500">{me.gym_name}</p>
         <p className="flex items-center gap-2 font-semibold">
-          {me.name} 님<span className={`badge ${STATUS_TONE[me.status]}`}>{STATUS[me.status]}</span>
+          {me.name} 님<span className={`badge ${STATUS_TONE[holdSince ? "paused" : me.status]}`}>{holdSince ? "홀딩 중" : STATUS[me.status]}</span>
         </p>
         {/* 탈퇴해도 연결은 유지한다 (회원 PRD D-5): 종료 안내만, 예약은 MEM01 */}
         {me.status === "inactive" && <p className="text-sm text-neutral-500">이용이 종료되었습니다.</p>}
-        {me.status === "paused" && <p className="text-sm text-neutral-500">이용이 정지된 상태입니다. 데스크에 문의해 주세요.</p>}
+        {holdSince ? (
+          <p className="text-sm text-neutral-500">
+            {fmtDay(holdSince)}부터 홀딩 중입니다. 해제하면 홀딩한 기간만큼 이용권 날짜가 뒤로 밀립니다. 해제는 데스크에 문의해 주세요.
+          </p>
+        ) : (
+          me.status === "paused" && <p className="text-sm text-neutral-500">이용이 정지된 상태입니다. 데스크에 문의해 주세요.</p>
+        )}
       </section>
 
       <ErrorNote searchParams={searchParams} />
@@ -152,7 +160,7 @@ async function Home({ searchParams }: PageProps<"/m">) {
       )}
 
       {tab === "record" ? (
-        <MyRecord supabase={supabase} gymId={me.gym_id} />
+        <MyRecord supabase={supabase} gymId={me.gym_id} holdSince={holdSince} />
       ) : rows.length ? (
         [...byDay].map(([day, list]) => (
           <section key={day} className="card">

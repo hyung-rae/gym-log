@@ -734,3 +734,29 @@ test("회원 내 기록: 본인의 이용권·최근 출석·지난 수업만, �
   await assert.rejects(as(M2, "select public.member_record($1)", [gymA]), { code: "42501" });
   await assert.rejects(as(null, "select public.member_record($1)", [gymA]), /permission denied/);
 });
+
+// 회원 앱 홀딩 표시 (회원용 화면 M4 + 회원 PRD 홀딩) ---------------------------------
+test("회원 앱 홀딩: 연결 목록에 홀딩 시작일이 나오고, 홀딩 중에는 예약이 MEM01, 해제하면 사라진다", async () => {
+  const M5 = "00000000-0000-0000-0000-0000000000b5";
+  KAKAO.add(M5);
+  await db.query("insert into auth.users values ($1, null)", [M5]);
+  const me = (await one(A, "insert into members (gym_id, name) values ($1, '홀딩회원') returning id", [gymA])).id;
+  assert.equal((await one(M5, "select public.redeem_link_code($1) as r", [(await one(A, "select public.create_link_code($1) as c", [me])).c])).r, "ok");
+  await as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) select $1, $2, '권', d - 5, d + 30 from (select public.kst_today() d) t", [gymA, me]);
+  const link = () => one(M5, "select status, hold_since::text as hold from public.my_member_links()");
+  const c = (await one(A, "insert into classes (gym_id, title, starts_at) values ($1, '홀딩수업', now() + interval '1 day') returning id", [gymA])).id;
+
+  const m1Before = await as(M1, "select * from public.my_member_links()");
+  assert.deepEqual(await link(), { status: "active", hold: null });
+  await as(A, "select public.start_hold($1, public.kst_today() - 3)", [me]); // 지난 날짜로 늦게 입력
+  const since = (await db.query("select (public.kst_today() - 3)::text as d")).rows[0].d;
+  assert.deepEqual(await link(), { status: "paused", hold: since });
+  assert.deepEqual(await as(M1, "select * from public.my_member_links()"), m1Before); // 다른 회원 계정에는 영향 없음
+  await assert.rejects(as(M5, "select public.member_book($1)", [c]), { code: "MEM01" });
+  // 홀딩이 열린 채 상태만 활성으로 바꾸는 것은 DB가 막는다 (guard_hold_status, HLD07)
+  await assert.rejects(as(A, "update members set status = 'active' where id = $1", [me]), { code: "HLD07" });
+  assert.deepEqual(await link(), { status: "paused", hold: since });
+  await as(A, "select public.end_hold($1, null)", [me]);
+  assert.deepEqual(await link(), { status: "active", hold: null });
+  await as(M5, "select public.member_book($1)", [c]);
+});

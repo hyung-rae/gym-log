@@ -14,7 +14,7 @@ type MemberRecord = {
 };
 
 // 회원 "내 기록": 이용권, 지난 수업 참석, 최근 출석. PRD: docs/wiki/prd-member-app.md M4
-export async function MyRecord({ supabase, gymId }: { supabase: Supabase; gymId: string }) {
+export async function MyRecord({ supabase, gymId, holdSince }: { supabase: Supabase; gymId: string; holdSince: string | null }) {
   const { data, error } = await supabase.rpc("member_record", { p_gym_id: gymId });
   if (error) throw error;
   const r = data as MemberRecord;
@@ -31,8 +31,13 @@ export async function MyRecord({ supabase, gymId }: { supabase: Supabase; gymId:
     <>
       <section className="card space-y-1">
         <h2 className="text-xs font-medium text-neutral-500">이용권</h2>
+        {/* 홀딩 중에는 날짜가 해제 때 밀리므로(end_hold) 지금 날짜로 계산한 만료·임박 배지를 보이지 않는다 */}
         <p>
-          <span className={`badge ${PASS_TONE[pass.state]}`}>{passLabel(pass)}</span>
+          {holdSince ? (
+            <span className={`badge ${PASS_TONE.soon}`}>홀딩 중</span>
+          ) : (
+            <span className={`badge ${PASS_TONE[pass.state]}`}>{passLabel(pass)}</span>
+          )}
         </p>
         <ul className="space-y-0.5 text-sm">
           {current && (
@@ -48,11 +53,16 @@ export async function MyRecord({ supabase, gymId }: { supabase: Supabase; gymId:
           )}
           {!current && !next && last && (
             <li>
-              <span className="font-medium">{last.name}</span> <span className="text-neutral-500 tabular-nums">{fmtDay(last.ends_on)}에 끝났습니다</span>
+              <span className="font-medium">{last.name}</span>{" "}
+              <span className="text-neutral-500 tabular-nums">{holdSince ? span(last) : `${fmtDay(last.ends_on)}에 끝났습니다`}</span>
             </li>
           )}
         </ul>
-        {(pass.state === "expired" || pass.state === "none") && <p className="text-xs text-neutral-500">이용권은 데스크에서 등록할 수 있습니다.</p>}
+        {holdSince ? (
+          <p className="text-xs text-neutral-500">날짜는 홀딩을 해제할 때 홀딩한 기간만큼 뒤로 밀립니다.</p>
+        ) : (
+          (pass.state === "expired" || pass.state === "none") && <p className="text-xs text-neutral-500">이용권은 데스크에서 등록할 수 있습니다.</p>
+        )}
       </section>
 
       <section className="card space-y-1">
