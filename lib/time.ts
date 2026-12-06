@@ -15,9 +15,10 @@ export const addDays = (day: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 export const mondayOf = (day: string) => addDays(day, -((utc(day).getUTCDay() + 6) % 7));
-// URL 등 외부 값 검증: 실제로 있는 날짜면 그대로, 아니면 null (2026-02-30 → null)
+// URL 등 외부 값 검증: 실제로 있는 날짜면 그대로, 아니면 null (2026-02-30 → null).
+// 연도는 2000–2099만: 0001년 등은 DB가 범위 밖이라 거부하고, 9999년 말은 다음 날이 5자리 연도가 된다
 export const parseDay = (v: unknown) =>
-  typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(utc(v).getTime()) && utc(v).toISOString().slice(0, 10) === v ? v : null;
+  typeof v === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(utc(v).getTime()) && utc(v).toISOString().slice(0, 10) === v ? v : null;
 
 // <input type="datetime-local"> 값(시간대 없음, 초가 붙을 수 있음)을 KST로 해석. 형식이 틀리면 null.
 export function localInputToISO(v: string | null) {

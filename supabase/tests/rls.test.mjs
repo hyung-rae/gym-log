@@ -252,6 +252,23 @@ test("수업 참석 체크는 그날 출석이 없을 때만 수업 시각으로
   await attend(c3, m3, true);
   assert.equal((await as(A, "select attended from class_bookings where class_id = $1", [c3]))[0].attended, true);
   assert.equal((await visits(m3)).length, 0);
+
+  // 시작 전 수업: 참석은 켜지지만 출석은 만들지 않는다 (미래 출석이 "오늘 출석"에 잡히지 않게)
+  const m4 = await newMember("참석4");
+  const c4 = await newClass(new Date(Date.now() + 7 * 864e5).toISOString());
+  await book(c4, m4);
+  await attend(c4, m4, true);
+  assert.equal((await visits(m4)).length, 0);
+
+  // 처음부터 attended=true로 넣어도 같은 규칙, 한 문장 여러 행(전원 참석)도 회원마다 따로 판단
+  const m5 = await newMember("참석5");
+  const m6 = await newMember("참석6");
+  const c5 = await newClass("2026-11-05T19:00:00+09:00");
+  await as(A, "insert into class_bookings (gym_id, class_id, member_id, attended) values ($1, $2, $3, true)", [gymA, c5, m5]);
+  assert.deepEqual(await visits(m5), ["2026-11-05T10:00:00.000Z"]);
+  await book(c5, m6);
+  await as(A, "update class_bookings set attended = true where class_id = $1 and attended = false", [c5]);
+  assert.equal((await visits(m6)).length, 1);
 });
 
 test("나중에 추가되는 테이블도 익명에게 열리지 않는다", async () => {
