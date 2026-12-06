@@ -28,5 +28,7 @@
   /* 행 전체 클릭: 첫 링크의 ::after가 tr을 덮는다 */
   .row-link { @apply font-medium after:absolute after:inset-0; }
   button:disabled { @apply cursor-not-allowed opacity-50; }
+  /* 로딩 자리표시. 움직임 줄이기 설정이면 깜빡이지 않는다 */
+  .skeleton { @apply rounded bg-neutral-200 motion-safe:animate-pulse dark:bg-neutral-800; }
   .label { @apply flex flex-col gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-400; }
 }

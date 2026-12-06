@@ -1,8 +1,7 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { requireGym } from "@/lib/gym";
-import { failIf, text } from "@/lib/form";
+import { done, failIf, text } from "@/lib/form";
 import { passEnd } from "@/lib/membership";
 
 const fields = (fd: FormData) => ({
@@ -20,22 +19,22 @@ export async function createMember(fd: FormData) {
     .select("id")
     .single();
   failIf(error, "/members");
-  redirect(`/members/${data!.id}`);
+  done(`/members/${data!.id}`, "member_created");
 }
 
-// 성공 시에도 redirect: 이전 ?error= 를 URL에서 지운다
+// 성공 시에도 done()으로 이동: 이전 ?error= 를 URL에서 지운다
 export async function updateMember(id: string, fd: FormData) {
   const { supabase } = await requireGym();
   const { error } = await supabase.from("members").update(fields(fd)).eq("id", id);
   failIf(error, `/members/${id}`);
-  redirect(`/members/${id}`);
+  done(`/members/${id}`, "saved");
 }
 
 export async function deleteMember(id: string) {
   const { supabase } = await requireGym();
   const { error } = await supabase.from("members").delete().eq("id", id);
   failIf(error, `/members/${id}`);
-  redirect("/members");
+  done("/members", "member_deleted");
 }
 
 // 이용권 (PRD docs/prd/members.md M-1·M-4). 개월 수를 고르면 종료일을 계산하고, 아니면 입력한 종료일을 쓴다.
@@ -51,7 +50,7 @@ export async function createMembership(memberId: string, fd: FormData) {
   const { supabase, gymId } = await requireGym();
   const { error } = await supabase.from("memberships").insert({ gym_id: gymId, member_id: memberId, ...passFields(fd) });
   failIf(error, `/members/${memberId}`);
-  redirect(`/members/${memberId}`);
+  done(`/members/${memberId}`, "pass_created");
 }
 
 // member_id 조건: bind된 memberId가 실제 이용권 주인과 다르면 아무것도 바뀌지 않는다
@@ -59,12 +58,12 @@ export async function updateMembership(memberId: string, id: string, fd: FormDat
   const { supabase } = await requireGym();
   const { error } = await supabase.from("memberships").update(passFields(fd)).eq("id", id).eq("member_id", memberId);
   failIf(error, `/members/${memberId}`);
-  redirect(`/members/${memberId}`);
+  done(`/members/${memberId}`, "saved");
 }
 
 export async function deleteMembership(memberId: string, id: string) {
   const { supabase } = await requireGym();
   const { error } = await supabase.from("memberships").delete().eq("id", id).eq("member_id", memberId);
   failIf(error, `/members/${memberId}`);
-  redirect(`/members/${memberId}`);
+  done(`/members/${memberId}`, "pass_deleted");
 }

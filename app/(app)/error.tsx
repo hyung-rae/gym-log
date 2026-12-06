@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
+import { StatusPanel } from "@/app/status-panel";
+
 export default function Error({ retry }: { error: unknown; retry: () => void }) {
   return (
-    <div className="card space-y-3">
-      <p className="text-sm">화면을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
-      <button className="btn-ghost" onClick={retry}>다시 시도</button>
-    </div>
+    <StatusPanel tone="danger" title="화면을 불러오지 못했습니다" description="잠시 후 다시 시도해 주세요. 계속되면 새로고침해 주세요.">
+      <button className="btn" onClick={retry}>다시 시도</button>
+      <Link href="/" className="btn-ghost">대시보드로</Link>
+    </StatusPanel>
   );
 }

@@ -8,6 +8,13 @@ import { Toaster } from "@/app/toaster";
 
 // 로그인한 계정의 체육관 (서비스 이름 Gym Log 아래 표시)
 function GymChip({ name }: { name: string | null }) {
+  if (name === null)
+    return (
+      <div className="flex h-8 min-w-0 items-center gap-2 px-1.5" aria-hidden>
+        <span className="skeleton size-5 shrink-0" />
+        <span className="skeleton h-3 w-24 group-data-[collapsed]:hidden" />
+      </div>
+    );
   return (
     <div className="flex h-8 min-w-0 items-center gap-2 px-1.5 text-sm font-medium" title={name ?? undefined}>
       <span className="grid size-5 shrink-0 place-items-center rounded bg-neutral-900 text-[11px] font-bold text-white dark:bg-white dark:text-black">
