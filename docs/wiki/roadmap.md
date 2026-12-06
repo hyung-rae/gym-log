@@ -8,7 +8,7 @@
 | 결제 기록 | 이용권 판매 내역 수기 기록 → 이후 PG 연동 |
 | ~~직원 초대~~ | ✅ 2026-12-06 초대 코드 방식, 키오스크 계정 발급과 함께 (`/staff`, [PRD: 회원용 화면](prd-member-app.md) M1) |
 | 지점 전환 | 여러 체육관 소속 시 선택 gym_id를 쿠키에 저장 (`lib/gym.ts` shortcut) |
-| ~~회원용 화면~~ | ✅ 2026-12-06 키오스크 출석, 카카오 로그인·연결, 시간표·예약·취소, 내 기록 → [PRD: 회원용 화면](prd-member-app.md). 원격 마이그레이션·카카오 설정은 [배포](deployment.md) 6 |
+| ~~회원용 화면~~ | ✅ 2026-12-06 키오스크 출석, 카카오 로그인·연결, 시간표·예약·취소, 내 기록 → [PRD: 회원용 화면](prd-member-app.md). 마이그레이션 원격 적용 완료, 카카오 설정은 [배포](deployment.md) 6 |
 | DB 타입 생성 | `supabase gen types typescript` → `createServerClient<Database>` |
 | 체육관별 시간대 | `gyms.timezone` (`lib/time.ts` shortcut) |
 | 체육관 생성 제한 | 가입자 누구나 `create_gym` 무제한 호출 가능. SaaS 공개 전에 가입 차단 또는 승인제 |
