@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 // 서버 액션 성공 코드(?notice=) → 문구. lib/form.ts의 done(path, 코드)가 보낸다. 새 코드는 여기에 추가.
 const NOTICES: Record<string, string> = {
   saved: "저장했습니다.",
+  gym_created: "체육관을 만들었습니다. 회원 등록부터 시작해 보세요.",
   member_created: "회원을 등록했습니다.",
   member_deleted: "회원을 삭제했습니다.",
   pass_created: "이용권을 추가했습니다.",

@@ -20,9 +20,13 @@
    - Site URL: 프로덕션 주소
    - Redirect URLs: `http://localhost:3000/auth/callback**`, `https://<도메인>/auth/callback**`, 프리뷰 배포를 쓰면 `https://*-<팀>.vercel.app/auth/callback**`
      (끝의 `**`: 회원 카카오 로그인은 `/auth/callback?next=/m`으로 돌아오므로 쿼리까지 허용)
-4. **이메일 인증 템플릿 변경 (권장)** — Authentication > Emails > Confirm signup 의 링크를
-   `{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email` 로 바꾼다.
-   기본 템플릿(PKCE `code`)은 **가입한 브라우저에서만** 인증된다. PC에서 가입하고 휴대폰 메일로 열면 실패 화면이 뜬다.
+4. **가입 인증 메일 템플릿 변경 (필수)** — 가입(`/signup`)은 메일로 받은 **인증 코드를 화면에 입력**해야 다음 단계로 넘어간다.
+   Authentication > Emails 에서 **Confirm signup** 과 **Magic Link** 두 템플릿 모두(처음 보는 이메일은 앞의 것, 이미 있는 이메일은 뒤의 것이 나간다) 본문에 코드와 링크를 넣는다:
+   ```html
+   <p>Gym Log 인증 코드: <strong>{{ .Token }}</strong></p>
+   <p>이 기기에서 열었다면 <a href="{{ .SiteURL }}/auth/callback?next=/signup&token_hash={{ .TokenHash }}&type=email">여기를 눌러도 됩니다</a>.</p>
+   ```
+   `{{ .Token }}`이 없으면 코드가 메일에 안 나와 가입을 마칠 수 없다. 링크는 `next=/signup`이 있어야 가입 3단계(비밀번호·체육관)로 돌아온다. 코드 길이·만료는 Authentication > Providers > Email의 OTP 설정(기본 6자리·1시간).
    템플릿 Source 편집은 **custom SMTP를 설정해야** 열린다(Authentication > Emails > SMTP Settings). 기본 SMTP는 조직 팀원 주소로만, 시간당 몇 통만 보내므로 실사용 전에는 어차피 필요하다.
    현재 설정: Gmail SMTP (`smtp.gmail.com:587`, 앱 비밀번호, 하루 약 500통). 도메인이 생기면 Resend 등으로 옮긴다.
 5. **익명 로그인 켜기 (키오스크 기기 연결)** — Authentication > Sign In / Providers > **Allow anonymous sign-ins ON**. 입구 태블릿은 `/kiosk`를 열고 `/admin/staff`에서 만든 키오스크 코드만 입력한다(가입 없음). 꺼져 있으면 연결 화면에 `KSK05` 안내가 뜬다. 로컬 `supabase/config.jsonc`도 켜 두었다. 익명 계정은 키오스크 외에는 쓸 수 없게 DB가 막는다.

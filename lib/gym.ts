@@ -9,18 +9,6 @@ export const isMemberAccount = (claims: JwtPayload) => claims.app_metadata?.prov
 // 키오스크 기기 = 익명 로그인 계정 (기기 연결 코드, /kiosk/setup). 키오스크 외에는 아무 데도 합류하지 못한다 (DB redeem_invite·create_gym)
 export const isAnonymousAccount = (claims: JwtPayload) => claims.is_anonymous === true;
 
-// 대표 가입(/signup)에서 받은 체육관 이름(user_metadata.gym_name)으로 체육관을 만든다: 가입 직후(인증 꺼짐) 또는 인증 링크(/auth/callback).
-// 이미 소속이 있으면(링크 두 번·재로그인) 건너뛴다. 실패해도 막지 않는다 → requireGym이 /onboarding으로 보내 다시 만들게 한다
-export async function createPendingGym(supabase: Awaited<ReturnType<typeof createClient>>) {
-  const { data: auth } = await supabase.auth.getClaims();
-  const name = auth?.claims.user_metadata?.gym_name;
-  if (typeof name !== "string" || !name.trim()) return;
-  const { data: staff, error } = await supabase.from("gym_staff").select("gym_id").limit(1);
-  if (error || staff.length) return;
-  const { error: rpcError } = await supabase.rpc("create_gym", { gym_name: name });
-  if (rpcError) console.error("createPendingGym", rpcError);
-}
-
 // 모든 페이지·서버 액션의 진입점: 로그인 직원(owner/staff) + 소속 체육관. 키오스크 계정은 /kiosk로.
 // 나중에 AI 에이전트 도구도 이 함수로 같은 세션·같은 RLS 범위에서 CRUD하면 된다.
 export async function requireGym() {

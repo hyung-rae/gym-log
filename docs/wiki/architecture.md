@@ -32,10 +32,10 @@ Postgres RLS ─────── 실제 권한 검사: gym_id ∈ 내 gym_staf
 
 | 단계 | 위치 |
 |---|---|
-| 가입·로그인·로그아웃 | `app/login/actions.ts` (서버 액션). 로그인 `/login`, 가입 `/signup` |
+| 로그인·로그아웃 | `app/login/actions.ts` (서버 액션), 화면 `/login` |
 | 이메일 인증 링크 처리 | `app/auth/callback/route.ts` (`token_hash` 또는 `code` → 세션) |
-| 체육관 생성 | 대표 가입(`/signup`)에서 이름을 받아 `user_metadata.gym_name`에 두고, 세션이 생기는 순간(인증 꺼짐: 가입 직후 / 켜짐: 인증 링크 콜백) `createPendingGym()` → RPC `create_gym` (생성자 = owner). 이미 소속이 있으면 건너뛴다 |
-| 직원 가입·합류 | `/signup?staff`(체육관 없이 가입) → `/onboarding`에서 초대 코드. 체육관 생성 실패 시 대비로 `/onboarding`에서 직접 만들 수도 있다 |
+| 가입 + 체육관 생성 | `app/signup/` 3단계. ① 이메일 → 가입을 마친(비밀번호 있는) 이메일이면 RPC `email_registered`로 걸러 `/login`으로, 아니면 `signInWithOtp` 인증 코드 메일 (이메일은 `signup_email` 쿠키) ② 코드 입력 → `verifyOtp` = 이메일 인증 + 세션 (메일 링크 `/auth/callback?next=/signup`도 같은 곳으로) ③ `updateUser({ password })` + RPC `create_gym` (생성자 = owner) → `/admin`. 단계는 페이지가 세션·쿠키로 정하고, 이미 체육관이 있는 계정은 `/admin`으로 보낸다 |
+| 직원 가입·합류 | `/signup?staff`: ③에서 비밀번호만 정하고 `/onboarding`에서 초대 코드. `/onboarding`은 체육관 직접 만들기도 남아 있다(옛 계정·실패 대비) |
 | 세션 갱신 | `proxy.ts` (`getClaims()`), 서버 컴포넌트에서는 쿠키 쓰기 불가 |
 
 직원만 로그인한다. 회원(`members`)은 로그인 계정이 아니라 데이터다.

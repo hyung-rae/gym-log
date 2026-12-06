@@ -13,7 +13,7 @@ const db = new PGlite();
 await db.exec(`
   create role anon; create role authenticated;
   create schema auth;
-  create table auth.users (id uuid primary key, email text);
+  create table auth.users (id uuid primary key, email text, encrypted_password text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create function auth.jwt() returns jsonb language sql stable as
@@ -826,4 +826,14 @@ test("키오스크 기기: 익명 계정은 키오스크 코드로만 합류하�
   assert.equal((await as(K, "select * from gym_staff")).length, before);
   assert.equal((await as(A, "select role from gym_staff where gym_id = $1", [gymA]))[0].role, "owner");
   await assert.rejects(as(D1, "select public.is_anonymous_account()"), /permission denied/);
+});
+
+test("가입 ①단계: 비밀번호까지 정한 이메일만 가입됨(대소문자·공백 무시), 인증만 하고 멈춘 계정·없는 이메일은 아님", async () => {
+  const [done, halfway] = ["00000000-0000-0000-0000-0000000000e1", "00000000-0000-0000-0000-0000000000e2"];
+  await db.query("insert into auth.users values ($1, 'owner@e.test', '$2a$10$hash'), ($2, 'halfway@e.test', '')", [done, halfway]);
+  const registered = async (email) => (await one(null, "select public.email_registered($1) as r", [email])).r;
+  assert.equal(await registered("owner@e.test"), true);
+  assert.equal(await registered("  Owner@E.test "), true);
+  assert.equal(await registered("halfway@e.test"), false);
+  assert.equal(await registered("nobody@e.test"), false);
 });
