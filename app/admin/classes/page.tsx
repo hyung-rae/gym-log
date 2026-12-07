@@ -30,10 +30,11 @@ const VIEWS = [
 async function ClassList({ searchParams }: PageProps<"/admin/classes">) {
   const sp = await searchParams;
   const view = VIEWS.find((v) => v.key === sp.view) ?? VIEWS[3];
-  const date = parseDay(sp.date) ?? kstDay();
   const n = Math.floor(Number(sp.page));
   const page = Number.isFinite(n) && n > 0 ? Math.min(n, 10_000) : 1; // Infinity·1e21은 PostgREST range가 거부
   const { supabase, gymId, canWrite } = await requireGym();
+  // 오늘(kstDay)은 요청 시점 값이라 requireGym(안에서 connection()) 뒤에 읽는다: 앞에서 읽으면 프리렌더 중 new Date() 오류
+  const date = parseDay(sp.date) ?? kstDay();
   // 시간표(월·주·일)는 보던 날짜를 이어서 본다
   const link = (key: string) =>
     key === "upcoming" ? "/admin/classes" : key === "past" ? "/admin/classes?view=past" : `/admin/classes?view=${key}${sp.date ? `&date=${date}` : ""}`;

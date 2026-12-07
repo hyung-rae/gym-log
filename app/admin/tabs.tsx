@@ -117,7 +117,7 @@ export function TabBar() {
               <SortableTab
                 key={t.id}
                 id={t.id}
-                onAuxClick={(e) => e.button === 1 && close(t.id)}
+                onAuxClick={(e) => e.button === 1 && tabs.length > 1 && close(t.id)}
                 className={`group/tab @container flex h-8 w-48 items-center rounded-md text-sm ${
                   selected
                     ? "min-w-20 border bg-background font-medium text-foreground shadow-xs"
@@ -137,7 +137,8 @@ export function TabBar() {
                   {loading ? <Spinner className="size-4 shrink-0" /> : menu && icon(menu.icon)}
                   <span className="hidden truncate @[4.5rem]:inline">{label}</span>
                 </button>
-                {/* 좁아진 탭(4.5rem 미만)은 아이콘만 남기고 닫기 버튼도 숨긴다 (가운데 클릭이나 선택 후 닫기) */}
+                {/* 좁아진 탭(4.5rem 미만)은 아이콘만 남기고 닫기 버튼도 숨긴다 (가운데 클릭이나 선택 후 닫기). 탭이 하나뿐이면 닫지 않는다 */}
+                {tabs.length > 1 && (
                 <button
                   type="button"
                   onClick={() => close(t.id)}
@@ -150,6 +151,7 @@ export function TabBar() {
                     <path d="M6 6l12 12M18 6 6 18" />
                   </svg>
                 </button>
+                )}
               </SortableTab>
             );
           })}

@@ -25,7 +25,7 @@
 
 | 영역 | 데스크톱 (`lg` 1024px+) | 모바일 |
 |---|---|---|
-| 화면 탭 | 사이드바 오른쪽 본문 영역 맨 위 탭 줄: 뒤로·앞으로 + 탭. 모든 탭이 같은 모양이고 색으로만 구분한다: 선택 `bg-background border shadow-xs`, 비선택 `bg-muted text-muted-foreground` (`tabs.tsx` `TabBar`). 제목 앞에 그 메뉴 아이콘(사이드바와 같은 것), 여는 중(선택 탭 주소가 아직 안 바뀜)에는 그 자리에 스피너. 탭이 많으면 좁아져서 4.5rem 미만은 아이콘만 남는다. 탭은 끌어서 순서를 바꾼다(`@dnd-kit/sortable`, 5px 넘게 움직여야 드래그) | 없음 |
+| 화면 탭 | 사이드바 오른쪽 본문 영역 맨 위 탭 줄: 뒤로·앞으로 + 탭. 모든 탭이 같은 모양이고 색으로만 구분한다: 선택 `bg-background border shadow-xs`, 비선택 `bg-muted text-muted-foreground` (`tabs.tsx` `TabBar`). 제목 앞에 그 메뉴 아이콘(사이드바와 같은 것), 여는 중(선택 탭 주소가 아직 안 바뀜)에는 그 자리에 스피너. 탭이 많으면 좁아져서 4.5rem 미만은 아이콘만 남는다. 탭이 하나뿐이면 닫기(×)를 두지 않는다. 탭은 끌어서 순서를 바꾼다(`@dnd-kit/sortable`, 5px 넘게 움직여야 드래그) | 없음 |
 | 내비게이션 | 왼쪽 **짙은 회색 떠 있는 사이드바**: 바탕에서 띄운(`my-2 ml-2`) `rounded-2xl bg-sidebar shadow-lg` 240px, 접으면 64px 아이콘 레일 (`sidebar.tsx`). 항목은 `nav.tsx` `SIDE_ITEM`(흐린 흰 글자, 호버·현재 메뉴 `bg-sidebar-accent`, 현재 메뉴는 `aria-current`로). 접기 버튼은 lucide `PanelLeftClose`/`PanelLeftOpen` | 하단 탭 4개 (`nav.tsx` `variant="tab"`). 회원은 시간표 · 내 예약 · 내 기록 · 내 정보 (`app/m/member-nav.tsx`) |
 | 서비스·체육관 | 사이드바 맨 위 앱 아이콘만(`size-7`, `alt="Gym Log"`) + 그 아래 로그인 계정의 체육관 (`GymChip`). 회원이 여러 체육관이면 그 줄을 눌러 드롭다운(`Popover`, 체육관 링크 + 지금 체육관 체크)에서 전환 (`app/m/member-nav.tsx` `MemberGyms`) | 상단 바 `Gym Log / 체육관` |
 | 내 정보 · 로그아웃 | 사이드바 맨 아래 프로필 칩(`ProfileChip`: 사진·이름 한 줄, 로그아웃 아이콘 버튼과 같은 높이 `h-9`(터치 `h-11`), 내 정보 화면이면 켜짐) + 로그아웃 아이콘 버튼 | 상단 바 오른쪽 프로필 사진 버튼 (회원은 하단 탭에도) |
@@ -169,7 +169,8 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
   - 취소·등록 버튼, Esc·배경 클릭 닫기, 포커스 가두기·닫은 뒤 버튼으로 복귀, 첫 입력 포커스, 성공 시 닫기, 실패 시 입력값 유지와 에러 표시는 컴포넌트가 처리한다.
   - 실패(`?error=`)로 돌아오면 페이지가 다시 마운트되어 팝업이 닫힌다. 그래서 제출할 때 입력값을 `sessionStorage`(`form-dialog:제목`, 30초)에 두었다가 다시 열고 되돌린다. 비밀번호 칸은 저장하지 않아 다시 입력해야 하고, `Select`·`DatePicker`(숨은 input)는 처음 값으로 돌아간다. 같은 화면에 `FormDialog`가 여럿이면 `title`을 서로 다르게 둔다.
   - 다른 화면에서 바로 등록 팝업을 열려면 링크에 `?new`(= `openParam`)를 붙인다. 예: 대시보드 `/admin/members?new`.
-- 기존 항목 수정은 상세 화면 안에서: 카드 안 `grid gap-3 sm:grid-cols-2` 폼, 상세 화면의 주 수정 폼(수업 수정 등)은 접지 않고 펼쳐 둔다. 행마다 있는 수정(회원권 행)이나 가끔 쓰는 동작(홀딩 시작)만 `<details>`로 접는다. 접는 영역의 머리는 `<summary>` 대신 `MoreSummary`(`app/more-summary.tsx`): 기본 화살표 없이 오른쪽 끝 더보기(⋯), 열리면 ⋯ 바탕이 채워진다. 버튼 모양 토글(직원 목록의 비밀번호 재설정)은 예외.
+- **상세 화면 틀(수업·회원 같음)**: `PageHeader`(제목 + 상태 배지, 설명 줄 = 일시·강사 / 번호·등록일, 오른쪽 주 행동 + 삭제는 지울 수 있을 때만 `destructive`) → 숫자 카드 3칸(`grid-cols-3`, 폰에서도 한 줄, `Card size="sm"` 라벨 `text-xs` + 값 `text-base sm:text-2xl` + 단위·보조 `text-xs`) → `lg:grid-cols-3` 두 단: 왼쪽 2칸 현장 업무(수업: 예약자 / 회원: 이용권 → 수업 → 출석 기록), 오른쪽 1칸 `aside`(반복 수업, 수정 폼 `lg:grid-cols-1`). 모바일은 왼쪽 단이 먼저.
+- 기존 항목 수정은 상세 화면 안에서: 카드 안 `grid gap-3 sm:grid-cols-2` 폼, 상세 화면의 주 수정 폼(수업·회원 정보 수정)은 접지 않고 펼쳐 두고, 칸 사이를 `gap-y-5`로 넉넉히 띄운다(제목과는 `mt-4`). 행마다 있는 수정(회원권 행)이나 가끔 쓰는 동작(홀딩 시작)만 `<details>`로 접는다. 접는 영역의 머리는 `<summary>` 대신 `MoreSummary`(`app/more-summary.tsx`): 기본 화살표 없이 오른쪽 끝 더보기(⋯), 열리면 ⋯ 바탕이 채워진다. 버튼 모양 토글(직원 목록의 비밀번호 재설정)은 예외.
 - 버튼은 `SubmitButton` ([`app/submit-button.tsx`](../../app/submit-button.tsx)): 전송 중 비활성, `confirm="…"`으로 확인 창.
 - **확인 창은 브라우저 기본 `window.confirm` 대신 전용 `confirmDialog`** ([`app/confirm.tsx`](../../app/confirm.tsx), 루트 레이아웃의 `ConfirmHost` 하나가 그린다): `FormDialog`와 같은 모양의 작은 `<dialog role="alertdialog">`에 제목 · 설명 · 오른쪽 `outline` 닫기 + 확인 버튼. `SubmitButton confirm`은 문구를 첫 문장(제목)과 나머지(설명)로 나누고, 확인 버튼 글자는 누른 버튼 글자(삭제 · 해제 · 예약 취소 …), `destructive`에 처음 포커스는 닫기. 안내형(회원 체육관 없음)은 `await confirmDialog({ title, message, confirmLabel })`로 기본 버튼. Esc · 배경 클릭 · 닫기는 취소.
 - 회원을 골라 행동하는 UI(출석, 예약, 앞으로 이용권 배정 등)는 드롭다운이 아니라 **`MemberSearch`** ([`app/member-search.tsx`](../../app/member-search.tsx)).

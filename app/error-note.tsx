@@ -25,7 +25,7 @@ export const MESSAGES: Record<string, string> = {
   CLS10: "수업은 2주 앞까지만 예약할 수 있습니다.", // member_book
   MEM01: "활성 회원만 출석·예약할 수 있습니다. 회원 상태를 확인해 주세요.", // check_member_active 트리거, member_book
   MEM02: "출석·이용권·예약 기록이 있는 회원은 삭제할 수 없습니다. 상태를 ‘탈퇴’로 바꿔 주세요.", // check_member_deletable 트리거
-  MEM03: "유효한 이용권이 없습니다. 데스크에 문의해 주세요.", // 셀프 채널(회원 앱) 이용권 검사
+  MEM03: "유효한 이용권이 없습니다.", // 셀프 채널(회원 앱) 이용권 검사
   HLD01: "홀딩 시작일에 유효한 이용권이 없습니다.", // start_hold
   HLD02: "이미 홀딩 중입니다.", // start_hold
   HLD03: "활성 회원만 홀딩할 수 있습니다.", // start_hold
@@ -45,7 +45,7 @@ export const MESSAGES: Record<string, string> = {
   PHN01: "휴대폰 번호를 다시 확인해 주세요. 010으로 시작하는 번호만 받습니다.", // saveMemberPhone
   PHN02: "이 번호로 저장하지 못했습니다. 이미 다른 계정에서 쓰는 번호인지 확인해 주세요.", // saveMemberPhone (Supabase 중복 거부)
   login_failed: "카카오 로그인에 실패했습니다. 다시 시도해 주세요.",
-  invalid_credentials: "이메일(아이디) 또는 비밀번호가 올바르지 않습니다.",
+  invalid_credentials: "아이디 또는 비밀번호가 틀렸습니다.",
   email_not_confirmed: "이메일 인증을 먼저 완료해 주세요.",
   user_already_exists: "이미 가입된 이메일입니다.",
   weak_password: "비밀번호가 너무 약합니다.",

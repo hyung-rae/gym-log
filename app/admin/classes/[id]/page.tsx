@@ -293,7 +293,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
           <Card>
           <CardContent>
             <h2 className="text-base font-semibold">수업 수정</h2>
-            <form action={updateClass.bind(null, id)} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+            <form action={updateClass.bind(null, id)} className="mt-4 grid gap-x-3 gap-y-5 sm:grid-cols-2 lg:grid-cols-1">
               <ClassFields c={c} />
               {following && (
                 <fieldset className="space-y-1 sm:col-span-2 lg:col-span-1">

@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { requireGym } from "@/lib/gym";
-import { fmt, kstDay } from "@/lib/time";
+import { dayStartISO, fmt, kstDay } from "@/lib/time";
 import { passState } from "@/lib/membership";
 import { fmtPhone } from "@/lib/form";
 import { checkIn } from "../../attendance/actions";
@@ -43,15 +43,16 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
   const lastVisit = visits?.[0]?.checked_in_at;
   const visitAgo = lastVisit ? daysBetween(kstDay(lastVisit), today) : null;
   const daysLeft = pass.endsOn ? daysBetween(today, pass.endsOn) : null;
-  const summary = [
+  // 수업 상세와 같은 숫자 카드 줄 (회원 PRD P-1). 상태·이용권 배지는 제목 옆, 번호·등록일은 설명 줄
+  const stats = [
     {
       label: "이용 종료일",
-      value: pass.endsOn ? fmtDay(pass.endsOn) : "—",
+      // 숫자 카드는 좁아 올해면 월·일만 (해가 넘어가면 연도까지)
+      value: !pass.endsOn ? "—" : pass.endsOn.slice(0, 4) === today.slice(0, 4) ? fmt(dayStartISO(pass.endsOn), { month: "numeric", day: "numeric" }) : fmtDay(pass.endsOn),
       sub: hold ? "홀딩 중 · 해제 때 연장" : { upcoming: "시작 전", expired: "만료", none: "이용권 없음" }[pass.state as string] ?? (daysLeft === 0 ? "오늘 종료" : `D-${daysLeft}`),
     },
-    { label: "마지막 방문", value: lastVisit ? fmt(lastVisit, { dateStyle: "medium" }) : "—", sub: visitAgo === null ? "방문 없음" : visitAgo === 0 ? "오늘" : `${visitAgo}일 전` },
-    { label: "총 출석", value: `${visitCount ?? 0}회`, sub: null },
-    { label: "등록일", value: fmt(m.created_at, { dateStyle: "medium" }), sub: null },
+    { label: "마지막 방문", value: lastVisit ? fmt(lastVisit, { month: "numeric", day: "numeric" }) : "—", sub: visitAgo === null ? "방문 없음" : visitAgo === 0 ? "오늘" : `${visitAgo}일 전` },
+    { label: "총 출석", value: visitCount ?? 0, sub: "회" },
   ];
 
   return (
@@ -65,6 +66,11 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
             <Badge variant="secondary" className={PASS_TONE[pass.state]}>{passLabel(pass)}</Badge>
           </>
         }
+        description={
+          <span className="tabular-nums">
+            {fmtPhone(m.phone) || "번호 없음"} · {fmt(m.created_at, { dateStyle: "medium" })} 등록
+          </span>
+        }
       >
         {!canWrite ? null : m.status === "active" ? (
           <form action={checkIn.bind(null, id)}>
@@ -73,112 +79,121 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
         ) : (
           <span className="text-sm text-muted-foreground">{hold ? "홀딩 중인" : STATUS[m.status as keyof typeof STATUS]} 회원은 출석할 수 없습니다</span>
         )}
+        {/* 기록이 있으면 DB도 삭제를 거부한다(MEM02). 잘못 등록한 회원 정리용 (수업 삭제와 같은 자리) */}
+        {canWrite && deletable && (
+          <form action={deleteMember.bind(null, id)}>
+            <SubmitButton variant="destructive" confirm={`'${m.name}' 회원을 삭제합니다. 되돌릴 수 없습니다. 계속할까요?`}>
+              회원 삭제
+            </SubmitButton>
+          </form>
+        )}
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
 
-      {/* 상단 요약 (회원 PRD P-1). 상태·이용권 배지는 제목 옆 */}
-      <Card>
-        <CardContent>
-          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {summary.map((s) => (
-              <div key={s.label} className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{s.label}</dt>
-                <dd className="truncate font-medium tabular-nums">{s.value}</dd>
-                {s.sub && <dd className="text-xs text-muted-foreground tabular-nums">{s.sub}</dd>}
+      {/* 폰에서도 한 줄 (수업 상세와 같은 숫자 카드) */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        {stats.map((s) => (
+          <Card key={s.label} size="sm" className="min-w-0">
+            <CardContent className="space-y-1 max-sm:px-3 sm:space-y-2">
+              <div className="truncate text-xs text-muted-foreground">{s.label}</div>
+              <div className="truncate text-base font-semibold tabular-nums sm:text-2xl">
+                {s.value}
+                {s.label === "총 출석" && <span className="ml-1 text-xs font-normal text-muted-foreground sm:text-sm">{s.sub}</span>}
               </div>
-            ))}
-          </dl>
-        </CardContent>
-      </Card>
+              {s.label !== "총 출석" && <div className="truncate text-xs text-muted-foreground tabular-nums">{s.sub}</div>}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
 
-      <Card>
-        <CardContent>
-      <form action={updateMember.bind(null, id)} className="grid gap-3 sm:grid-cols-2">
-        {/* 직원은 같은 칸을 보기만 한다 (fieldset disabled가 안의 입력·선택 버튼을 모두 막는다) */}
-        <fieldset disabled={!canWrite} className="contents">
-        <label className="label">
-          이름
-          <Input name="name" defaultValue={m.name} required />
-        </label>
-        {/* 번호는 회원 계정 것 (회원이 앱에 입력). 직원은 보기만 한다 */}
-        <label className="label">
-          전화번호
-          <span className="flex h-9 items-center rounded-md border border-input px-2.5 text-sm tabular-nums text-muted-foreground pointer-coarse:h-11">{fmtPhone(m.phone) || "—"} (회원 앱 번호)</span>
-        </label>
-        <label className="label">
-          상태
-          {/* 홀딩 중에는 상태를 이용권의 '홀딩 해제'로만 바꾼다: 여기서 활성으로 바꾸면 홀딩 기록이 열린 채 남는다 */}
-          {hold ? (
-            <>
-              <input type="hidden" name="status" value={m.status} />
-              <span className="flex h-9 items-center rounded-md border border-input px-2.5 text-sm text-muted-foreground pointer-coarse:h-11">{STATUS[m.status as keyof typeof STATUS]} (홀딩 중 · 이용권에서 해제)</span>
-            </>
-          ) : (
-            <Select name="status" defaultValue={m.status} options={Object.entries(STATUS).map(([value, label]) => ({ value, label }))} />
-          )}
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="label">
-            생년월일
-            <DatePicker name="birth_date" min="1900-01-01" max={today} defaultValue={m.birth_date ?? ""} placeholder="선택 안 함" />
-          </label>
-          <label className="label">
-            성별
-            <Select name="gender" defaultValue={m.gender ?? ""} options={[{ value: "", label: "선택 안 함" }, ...Object.entries(GENDER).map(([value, label]) => ({ value, label }))]} />
-          </label>
+      {/* 데스크톱: 숫자 카드 3칸에 열을 맞춰 왼쪽 2칸 이용권·기록(현장 업무), 오른쪽 1칸 회원 정보 수정. 모바일은 이용권이 먼저 */}
+      <div className="grid gap-4 lg:grid-cols-3 lg:items-start lg:gap-x-3">
+        <div className="min-w-0 space-y-4 lg:col-span-2">
+          <PassSection
+            memberId={id}
+            passes={passes}
+            today={today}
+            hold={hold}
+            canHold={m.status === "active" && (pass.state === "valid" || pass.state === "soon")}
+            canWrite={canWrite}
+            error={<ErrorNote searchParams={searchParams} />}
+          />
+
+          <Suspense fallback={<ListSkeleton rows={3} />}>
+            <ClassHistory supabase={supabase} gymId={gymId} memberId={id} canWrite={canWrite} />
+          </Suspense>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>출석 기록</CardTitle>
+              <CardDescription>최근 30건</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {visits?.length ? (
+                <ul className="divide-y text-sm">
+                  {visits.map((v) => (
+                    <li key={v.id} className="flex items-center justify-between gap-3 py-2 tabular-nums">
+                      <span>{fmt(v.checked_in_at, { dateStyle: "medium" })}</span>
+                      <span className="text-muted-foreground">{fmt(v.checked_in_at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="py-6 text-center text-sm text-muted-foreground">출석 기록이 없습니다.</p>
+              )}
+            </CardContent>
+          </Card>
         </div>
-        <label className="label sm:col-span-2">
-          메모
-          <Textarea name="memo" rows={3} defaultValue={m.memo ?? ""} />
-        </label>
-        </fieldset>
-        {canWrite && (
-        <div className="flex gap-2 sm:col-span-2">
-          <SubmitButton>저장</SubmitButton>
-          {deletable ? (
-            <SubmitButton
-              variant="destructive"
-              className="ml-auto"
-              formAction={deleteMember.bind(null, id)}
-              formNoValidate
-              confirm={`'${m.name}' 회원을 삭제합니다. 되돌릴 수 없습니다. 계속할까요?`}
-            >
-              회원 삭제
-            </SubmitButton>
-          ) : (
-            <p className="ml-auto self-center text-xs text-muted-foreground">기록이 있는 회원은 삭제할 수 없습니다. 그만둔 회원은 상태를 &lsquo;탈퇴&rsquo;로 바꿔 주세요.</p>
-          )}
-        </div>
-        )}
-      </form>
-        </CardContent>
-      </Card>
 
-      <PassSection
-        memberId={id}
-        passes={passes}
-        today={today}
-        hold={hold}
-        canHold={m.status === "active" && (pass.state === "valid" || pass.state === "soon")}
-        canWrite={canWrite}
-        error={<ErrorNote searchParams={searchParams} />} />
-
-      <Card>
-        <CardHeader>
-          <CardTitle>최근 출석</CardTitle>
-          <CardDescription>(최근 30건)</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ul className="space-y-1 text-sm text-muted-foreground">
-            {visits?.map((v) => <li key={v.id}>{fmt(v.checked_in_at)}</li>)}
-            {!visits?.length && <li>출석 기록이 없습니다.</li>}
-          </ul>
-        </CardContent>
-      </Card>
-
-      <Suspense fallback={<ListSkeleton rows={3} />}>
-        <ClassHistory supabase={supabase} gymId={gymId} memberId={id} canWrite={canWrite} />
-      </Suspense>
+        <aside>
+          <Card>
+            <CardContent>
+              <h2 className="text-base font-semibold">{canWrite ? "회원 정보 수정" : "회원 정보"}</h2>
+              <form action={updateMember.bind(null, id)} className="mt-4 grid gap-5">
+                {/* 직원은 같은 칸을 보기만 한다 (fieldset disabled가 안의 입력·선택 버튼을 모두 막는다) */}
+                <fieldset disabled={!canWrite} className="contents">
+                  {/* 이름 · 상태는 한 줄, 생년월일 · 성별 · 메모는 한 칸씩 */}
+                  <div className="grid grid-cols-2 gap-3">
+                  <label className="label">
+                    이름
+                    <Input name="name" defaultValue={m.name} required />
+                  </label>
+                  <label className="label">
+                    상태
+                    {/* 홀딩 중에는 상태를 이용권의 '홀딩 해제'로만 바꾼다: 여기서 활성으로 바꾸면 홀딩 기록이 열린 채 남는다 */}
+                    {hold ? (
+                      <>
+                        <input type="hidden" name="status" value={m.status} />
+                        <span className="flex h-9 items-center rounded-md border border-input px-2.5 text-sm text-muted-foreground pointer-coarse:h-11">{STATUS[m.status as keyof typeof STATUS]} (홀딩 중 · 이용권에서 해제)</span>
+                      </>
+                    ) : (
+                      <Select name="status" defaultValue={m.status} options={Object.entries(STATUS).map(([value, label]) => ({ value, label }))} />
+                    )}
+                  </label>
+                  </div>
+                  <label className="label">
+                    생년월일
+                    <DatePicker name="birth_date" min="1900-01-01" max={today} defaultValue={m.birth_date ?? ""} placeholder="선택 안 함" />
+                  </label>
+                  <label className="label">
+                    성별
+                    <Select name="gender" defaultValue={m.gender ?? ""} options={[{ value: "", label: "선택 안 함" }, ...Object.entries(GENDER).map(([value, label]) => ({ value, label }))]} />
+                  </label>
+                  <label className="label">
+                    메모
+                    <Textarea name="memo" rows={3} defaultValue={m.memo ?? ""} />
+                  </label>
+                </fieldset>
+                {canWrite && <SubmitButton>저장</SubmitButton>}
+                {/* 번호는 회원이 앱에 입력한 것이라 여기서 바꾸지 않는다 (제목 아래 설명 줄에 보인다) */}
+                {canWrite && !deletable && (
+                  <p className="text-xs text-muted-foreground">기록이 있는 회원은 삭제할 수 없습니다. 그만둔 회원은 상태를 &lsquo;탈퇴&rsquo;로 바꿔 주세요.</p>
+                )}
+              </form>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
     </div>
   );
 }
