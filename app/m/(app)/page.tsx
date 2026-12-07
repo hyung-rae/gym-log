@@ -14,7 +14,8 @@ import { STATUS, STATUS_TONE, fmtDay } from "@/app/admin/members/status";
 import { CanceledBadge } from "@/app/admin/classes/class-fields";
 import { bookClass, cancelClass } from "@/app/m/actions";
 import { memberHref, type MemberView } from "@/app/m/path";
-import { MyRecord } from "@/app/m/record";
+import { MyRecord, type RecordPass } from "@/app/m/record";
+import { usageLine } from "@/lib/membership";
 
 type Row = {
   id: string;
@@ -26,7 +27,12 @@ type Row = {
   booked: number;
   canceled: boolean;
   mine: boolean;
+  kind: "group" | "private";
+  pass: "ok" | "none" | "week_full" | "used_up" | null; // 예약 안 한 시작 전 수업에만: 내 이용권으로 예약할 수 있나 (DB pick_pass)
 };
+
+// 내 이용권으로 못 하는 수업은 [예약] 대신 이유 (기획안 #plan-link 5, #plan-pass 주 N회 6)
+const NO_PASS = { none: "이용권 필요", week_full: "이 주 예약 완료", used_up: "횟수 소진" } as const;
 
 // 남은 자리는 숫자만 (다른 회원 명단은 보이지 않는다)
 function Seats({ c }: { c: Row }) {
@@ -49,7 +55,9 @@ function ClassItem({ c, view, canBook, nowMs }: { c: Row; view: MemberView; canB
     <li className={`flex items-center gap-3 py-2 ${started ? "opacity-60" : ""}`}>
       <div className="w-14 shrink-0 text-sm font-medium tabular-nums">{time}</div>
       <div className="min-w-0 flex-1">
-        <p className={`truncate text-sm font-medium ${c.canceled ? "text-muted-foreground line-through" : ""}`}>{c.title}</p>
+        <p className={`truncate text-sm font-medium ${c.canceled ? "text-muted-foreground line-through" : ""}`}>
+          {c.kind === "private" ? "PT" : c.title}
+        </p>
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           {c.instructor && <span className="truncate">{c.instructor}</span>}
           <span className="tabular-nums">{c.duration_min}분</span>
@@ -58,14 +66,25 @@ function ClassItem({ c, view, canBook, nowMs }: { c: Row; view: MemberView; canB
         </p>
       </div>
       {/* 시작한 수업은 예약·취소하지 않는다 (DB도 CLS09로 거부) */}
-      {!started && !c.canceled && c.mine && (
+      {/* PT는 회원이 직접 취소하지 않는다 (DB CLS13): 강사 · 데스크에 연락 */}
+      {!started && !c.canceled && c.mine && c.kind === "private" && (
+        <span className="shrink-0 text-right text-xs text-muted-foreground">
+          예약됨
+          <br />
+          취소는 강사에게
+        </span>
+      )}
+      {!started && !c.canceled && c.mine && c.kind !== "private" && (
         <form action={cancelClass.bind(null, view, c.id)} className="shrink-0">
           <SubmitButton variant="outline" aria-label={`${label} 예약 취소`} confirm={`${label} 예약을 취소할까요?`}>
             예약 취소
           </SubmitButton>
         </form>
       )}
-      {!started && !c.canceled && !c.mine && canBook && !full && (
+      {!started && !c.canceled && !c.mine && canBook && !full && c.pass && c.pass !== "ok" && (
+        <span className="shrink-0 text-xs text-muted-foreground">{NO_PASS[c.pass]}</span>
+      )}
+      {!started && !c.canceled && !c.mine && canBook && !full && c.pass === "ok" && (
         <form action={bookClass.bind(null, view, c.id)} className="shrink-0">
           <SubmitButton aria-label={`${label} 예약`}>
             예약
@@ -98,8 +117,20 @@ async function Home({ searchParams }: PageProps<"/m">) {
   const [from, to] =
     tab === "week" ? [dayStartISO(week), dayStartISO(addDays(week, 7))] : [now.toISOString(), new Date(now.getTime() + 31 * 86_400_000).toISOString()];
   // 내 기록 탭은 MyRecord가 따로 읽는다
-  const { data, error } = tab === "record" ? { data: [], error: null } : await supabase.rpc("member_classes", { p_gym_id: me.gym_id, p_from: from, p_to: to });
+  const [{ data, error }, { data: rec, error: e2 }] =
+    tab === "record"
+      ? [{ data: [], error: null }, { data: null, error: null }]
+      : await Promise.all([
+          supabase.rpc("member_classes", { p_gym_id: me.gym_id, p_from: from, p_to: to }),
+          supabase.rpc("member_record", { p_gym_id: me.gym_id }),
+        ]);
   if (error) throw error;
+  if (e2) throw e2;
+  // 지금 쓰는 이용권 중 횟수 제한이 있는 것: "그룹 PT 주 2회 · 이번 주 1/2회"
+  const today = kstDay();
+  const limited = ((rec as { passes: RecordPass[] } | null)?.passes ?? []).filter(
+    (p) => p.starts_on <= today && today <= p.ends_on && (p.total_count || p.weekly_limit),
+  );
   const rows = tab === "week" ? (data as Row[]) : (data as Row[]).filter((c) => c.mine);
   const byDay = Map.groupBy(rows, (c) => kstDay(c.starts_at));
   const canBook = me.status === "active";
@@ -130,6 +161,12 @@ async function Home({ searchParams }: PageProps<"/m">) {
         </p>
         {/* 탈퇴해도 연결은 유지한다 (회원 PRD D-5): 종료 안내만, 예약은 MEM01 */}
         {me.status === "inactive" && <p className="text-sm text-muted-foreground">이용이 종료되었습니다.</p>}
+        {me.status === "active" &&
+          limited.map((p, i) => (
+            <p key={i} className="text-sm">
+              {p.name} <span className="text-muted-foreground tabular-nums">· {usageLine(p)}</span>
+            </p>
+          ))}
         {holdSince ? (
           <p className="text-sm text-muted-foreground">
             {fmtDay(holdSince)}부터 홀딩 중입니다. 해제하면 홀딩한 기간만큼 이용권 날짜가 뒤로 밀립니다. 해제는 데스크에 문의해 주세요.

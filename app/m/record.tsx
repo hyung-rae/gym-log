@@ -1,13 +1,14 @@
 import type { Supabase } from "@/lib/supabase/server";
-import { passState, type Pass } from "@/lib/membership";
+import { passState, usageLine, type Pass, type PassUsage } from "@/lib/membership";
 import { fmt, kstDay } from "@/lib/time";
 import { PASS_TONE, fmtDay, passLabel } from "@/app/admin/members/status";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { CanceledBadge } from "@/app/admin/classes/class-fields";
 
+export type RecordPass = Pass & PassUsage & { name: string; allows_entry: boolean };
 type MemberRecord = {
-  passes: (Pass & { name: string })[];
+  passes: RecordPass[];
   checkins: string[];
   month_checkins: number;
   classes: { id: string; title: string; starts_at: string; canceled: boolean; attended: boolean }[];
@@ -43,11 +44,15 @@ export async function MyRecord({ supabase, gymId, holdSince }: { supabase: Supab
           )}
         </p>
         <ul className="space-y-0.5 text-sm">
-          {current && (
-            <li>
-              <span className="font-medium">{current.name}</span> <span className="text-muted-foreground tabular-nums">{span(current)}</span>
-            </li>
-          )}
+          {/* 지금 쓰는 이용권은 모두 (헬스 + PT처럼 여러 개일 수 있다), 횟수가 있으면 사용 · 남은 횟수 */}
+          {r.passes
+            .filter((p) => p.starts_on <= today && today <= p.ends_on)
+            .map((p, i) => (
+              <li key={i}>
+                <span className="font-medium">{p.name}</span> <span className="text-muted-foreground tabular-nums">{span(p)}</span>
+                {usageLine(p) && <span className="block text-xs text-muted-foreground tabular-nums">{usageLine(p)}</span>}
+              </li>
+            ))}
           {next && (
             <li>
               <span className="text-muted-foreground">{current ? "다음 " : ""}</span>

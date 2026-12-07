@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { passState, passTerms, type Pass } from "@/lib/membership";
+import { passState, passTerms, usageLine, type Pass } from "@/lib/membership";
 import { fmt } from "@/lib/time";
 import { createMembership, deleteMembership, endHold, startHold, updateMembership } from "../actions";
 import { fmtDay, PASS_TONE } from "../status";
@@ -28,17 +28,11 @@ export type PassRow = Pass & {
 export type Use = { class_id: string; title: string; starts_at: string; counted: boolean; waived: boolean; canceled: boolean };
 export type Product = { id: string; name: string; duration_months: number | null; duration_days: number | null; total_count: number | null; weekly_limit: number | null; allows_entry: boolean };
 
-// "10회 중 3회 사용 · 남은 7회 · 이번 주 1/2회"
+// "10회 중 3회 사용 · 남은 7회 · 이번 주 1/2회 · 입장 가능"
 function usage(p: PassRow, uses: Use[], week: [string, string]) {
   const used = uses.filter((u) => u.counted);
-  const weekUsed = used.filter((u) => u.starts_at >= week[0] && u.starts_at < week[1]).length;
-  return [
-    p.total_count ? `${p.total_count}회 중 ${used.length}회 사용 · 남은 ${Math.max(0, p.total_count - used.length)}회` : used.length ? `${used.length}회 사용` : null,
-    p.weekly_limit && `이번 주 ${weekUsed}/${p.weekly_limit}회`,
-    p.allows_entry && "입장 가능",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const week_used = used.filter((u) => u.starts_at >= week[0] && u.starts_at < week[1]).length;
+  return [usageLine({ ...p, used: used.length, week_used }), p.allows_entry && "입장 가능"].filter(Boolean).join(" · ");
 }
 
 const holdDays = (h: Hold) => Math.round((Date.parse(h.ends_on!) - Date.parse(h.starts_on)) / 86_400_000);

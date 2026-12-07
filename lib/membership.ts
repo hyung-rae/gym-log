@@ -37,3 +37,13 @@ export const passTerms = (p: PassTerms) =>
   ]
     .filter(Boolean)
     .join(" · ");
+
+// 횟수 한 줄 (회원 상세 · 회원 내 기록 · 회원 시간표): "10회 중 3회 사용 · 남은 7회 · 이번 주 1/2회"
+export type PassUsage = { total_count: number | null; used: number; weekly_limit: number | null; week_used: number };
+export const usageLine = (u: PassUsage) =>
+  [
+    u.total_count ? `${u.total_count}회 중 ${u.used}회 사용 · 남은 ${Math.max(0, u.total_count - u.used)}회` : u.used ? `${u.used}회 사용` : null,
+    u.weekly_limit && `이번 주 ${u.week_used}/${u.weekly_limit}회`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
