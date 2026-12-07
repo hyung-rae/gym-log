@@ -71,9 +71,8 @@ app/
   shell.tsx · my-info.tsx    로그인한 계정 공통 틀(사이드바·상단 바·하단 탭) · 내 정보 부품 (대표·직원·회원)
   admin/                     관리 화면 /admin (로그인 후, 공통 틀 + 화면 탭). 내 정보 /admin/me
     error.tsx                예상 못 한 에러 화면
-    page.tsx                 대시보드
+    page.tsx · actions.ts    대시보드 (오늘 출석 목록 · 출석 처리 포함) · 출석 체크·취소 액션
     members/                 회원 목록·상세 + actions.ts
-    attendance/              출석 + actions.ts
     classes/                 수업 목록·상세 + actions.ts
 supabase/
   migrations/                스키마·RLS (적용 순서 = 파일명 순)

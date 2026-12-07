@@ -13,7 +13,7 @@ import { requireGym } from "@/lib/gym";
 import { dayStartISO, fmt, kstDay } from "@/lib/time";
 import { passState } from "@/lib/membership";
 import { fmtPhone } from "@/lib/form";
-import { checkIn } from "../../attendance/actions";
+import { checkIn } from "../../actions";
 import { deleteMember, updateMember } from "../actions";
 import { PageHeader } from "@/app/page-header";
 import { fmtDay, GENDER, PASS_TONE, passLabel, STATUS, STATUS_TONE } from "../status";

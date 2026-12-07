@@ -26,12 +26,12 @@
 | 영역 | 데스크톱 (`lg` 1024px+) | 모바일 |
 |---|---|---|
 | 화면 탭 | 사이드바 오른쪽 본문 영역 맨 위 탭 줄: 뒤로·앞으로 + 탭 (여는 규칙은 6절 "화면 탭 열기 규칙"). 모든 탭이 같은 모양이고 색으로만 구분한다: 선택 `bg-background border shadow-xs`, 비선택 `bg-muted text-muted-foreground` (`tabs.tsx` `TabBar`). 제목 앞에 그 메뉴 아이콘(사이드바와 같은 것), 여는 중(선택 탭 주소가 아직 안 바뀜)에는 그 자리에 스피너. 탭이 많으면 좁아져서 4.5rem 미만은 아이콘만 남는다. 탭이 하나뿐이면 닫기(×)를 두지 않는다. 탭은 끌어서 순서를 바꾼다(`@dnd-kit/sortable`, 5px 넘게 움직여야 드래그) | 없음 |
-| 내비게이션 | 왼쪽 **짙은 회색 떠 있는 사이드바**: 바탕에서 띄운(`my-2 ml-2`) `rounded-2xl bg-sidebar shadow-lg` 240px, 접으면 64px 아이콘 레일 (`sidebar.tsx`). 항목은 `nav.tsx` `SIDE_ITEM`(흐린 흰 글자, 호버·현재 메뉴 `bg-sidebar-accent`, 현재 메뉴는 `aria-current`로). 접기 버튼은 lucide `PanelLeftClose`/`PanelLeftOpen` | 하단 탭 4개 (`nav.tsx` `variant="tab"`). 회원은 시간표 · 내 예약 · 내 기록 · 내 정보 (`app/m/member-nav.tsx`) |
+| 내비게이션 | 왼쪽 **짙은 회색 떠 있는 사이드바**: 바탕에서 띄운(`my-2 ml-2`) `rounded-2xl bg-sidebar shadow-lg` 240px, 접으면 64px 아이콘 레일 (`sidebar.tsx`). 항목은 `nav.tsx` `SIDE_ITEM`(흐린 흰 글자, 호버·현재 메뉴 `bg-sidebar-accent`, 현재 메뉴는 `aria-current`로). 접기 버튼은 lucide `PanelLeftClose`/`PanelLeftOpen` | 하단 탭 (`nav.tsx` `variant="tab"`, 메뉴 수만큼 같은 폭으로 나눔: 대표·직원 3칸). 회원은 시간표 · 내 예약 · 내 기록 · 내 정보 (`app/m/member-nav.tsx`) |
 | 서비스·체육관 | 사이드바 맨 위 앱 아이콘만(`size-7`, `alt="Gym Log"`) + 그 아래 로그인 계정의 체육관 (`GymChip`). 회원이 여러 체육관이면 그 줄을 눌러 드롭다운(`Popover`, 체육관 링크 + 지금 체육관 체크)에서 전환 (`app/m/member-nav.tsx` `MemberGyms`) | 상단 바 `Gym Log / 체육관` |
 | 내 정보 · 로그아웃 | 사이드바 맨 아래 프로필 칩(`ProfileChip`: 사진·이름 한 줄, 로그아웃 아이콘 버튼과 같은 높이 `h-9`(터치 `h-11`), 내 정보 화면이면 켜짐) + 로그아웃 아이콘 버튼 | 상단 바 오른쪽 프로필 사진 버튼 (회원은 하단 탭에도) |
 | 본문 | `bg-background` 위 `Card`·`Table`, `max-w-6xl`(회원 `max-w-3xl`), 좌우 `px-12`. 화면 탭 줄은 대표·직원만 | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
 
-- **메뉴 추가**는 [`nav.tsx`](../../app/admin/nav.tsx)의 `NAV`에 `{ href, label, icon }` 한 줄. 사이드바·하단 탭·탭 기본 이름이 모두 여기서 나온다. 하단 탭은 4칸이라 5번째 메뉴부터는 모바일 구조를 먼저 정한다.
+- **메뉴 추가**는 [`nav.tsx`](../../app/admin/nav.tsx)의 `NAV`에 `{ href, label, icon }` 한 줄. 사이드바·하단 탭·탭 기본 이름이 모두 여기서 나온다. 지금 메뉴는 대시보드 · 회원 · 수업 (2026-12-07 출석 메뉴를 없애고 오늘 출석 목록 · 출석 처리를 대시보드 "오늘 출석" 카드로 옮겼다). 하단 탭은 5칸이 넘으면 좁아지니 그때는 모바일 구조를 먼저 정한다.
 - **owner 전용 설정 메뉴**는 `OWNER_NAV`(지금은 `직원` `/admin/staff` · `키오스크` `/admin/kiosks`, 2026-12-07에 한 화면에서 나눴다). 사이드바 아래 "설정" 묶음으로 owner에게만 보이고(`layout.tsx` `OwnerNav`), 하단 탭에는 넣지 않는다. 모바일은 대시보드 버튼 둘(`lg:hidden`)과 내 정보 소속 카드의 버튼으로 들어간다.
 - 페이지 안에서 셸(사이드바·탭 바)을 다시 그리거나 `position: fixed` 요소를 새로 만들지 않는다.
 - **위계(위에 오는 순서)**: 등록 팝업(`FormDialog`, 화면 전체를 덮는 모달) > 스낵바(성공 알림) > 탭 줄·사이드바·모바일 상하단 바 > 본문. 모달은 `FormDialog` 하나만 쓰고 새로 만들지 않는다. 예외: 폼 없이 보여 주기만 하는 팝업(내 회원 코드)은 같은 모양(`DIALOG` 클래스, `app/form-dialog.tsx`)의 `<dialog>`에 머리(제목 + 닫기)만 같게 둔다.

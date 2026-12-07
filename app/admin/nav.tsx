@@ -7,7 +7,6 @@ import { icon, paths } from "@/app/icons";
 export const NAV = [
   { href: "/admin", label: "대시보드", icon: paths.home },
   { href: "/admin/members", label: "회원", icon: paths.members },
-  { href: "/admin/attendance", label: "출석", icon: paths.attendance },
   { href: "/admin/classes", label: "수업", icon: paths.classes },
 ] as const;
 
@@ -59,7 +58,7 @@ export function NavLinks({
       className={
         side
           ? "flex flex-col gap-1"
-          : "fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden"
+          : "fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden"
       }
     >
       {items.map((n) => {
