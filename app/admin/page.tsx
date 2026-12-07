@@ -14,6 +14,7 @@ import { addDays, fmt, kstDay, todayStartISO } from "@/lib/time";
 import { SOON_DAYS } from "@/lib/membership";
 import { passWarning } from "./members/status";
 import { cancelCheckIn, checkIn } from "./actions";
+import { EndingSeries } from "./classes/ending-series";
 
 // 출석 메뉴를 없애고(2026-12-07 기획안) 오늘 출석 목록 · 출석 처리를 대시보드에 둔다
 async function Dashboard({ searchParams }: PageProps<"/admin">) {
@@ -86,6 +87,7 @@ async function Dashboard({ searchParams }: PageProps<"/admin">) {
         {canWrite && <Button asChild><Link href="/admin/members?new">회원 추가</Link></Button>}
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
+      <EndingSeries supabase={supabase} gymId={gymId} />
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         {stats.map((s) => (

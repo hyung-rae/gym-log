@@ -16,6 +16,7 @@ import { CanceledBadge, ClassFields, classFormData, RepeatFields } from "./class
 import { InstructorFilter } from "./instructor-filter";
 import { PageHeader } from "@/app/page-header";
 import { Calendar } from "./calendar";
+import { EndingSeries } from "./ending-series";
 
 const PAGE = 50;
 
@@ -90,6 +91,8 @@ async function ClassList({ searchParams }: PageProps<"/admin/classes">) {
           강사 지정 필요 {orphan}개: 강사 직원을 지워 강사가 빈 앞으로 수업이 있습니다. 수업에서 강사를 다시 골라 주세요.
         </p>
       )}
+
+      <EndingSeries supabase={supabase} gymId={gymId} />
 
       {view.key === "upcoming" || view.key === "past" ? (
         <ListView supabase={supabase} gymId={gymId} past={view.key === "past"} page={page} nav={nav} canWrite={canWrite} instructor={instructor} />

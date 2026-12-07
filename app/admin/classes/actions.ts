@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { requireGym } from "@/lib/gym";
 import { done, failIf, fmtPhone, memberFilter, searchTerm, text } from "@/lib/form";
-import { localInputToISO } from "@/lib/time";
+import { addDays, localInputToISO } from "@/lib/time";
+import { REPEAT_WEEKS } from "@/lib/calendar";
 
 // 강사: 대표는 고른 값(비우면 미정), 직원은 본인 (DB도 직원이 남을 강사로 넣는 것을 RLS로 막는다)
 const instructorOf = (fd: FormData, g: { canWrite: boolean; userId: string }) => (g.canWrite ? text(fd, "instructor_id") : g.userId);
@@ -41,7 +42,8 @@ export async function createClass(fd: FormData) {
       p_starts_on: startsAt?.slice(0, 10) ?? null,
       p_start_time: startsAt?.slice(11, 16) ?? null,
       p_weekdays: weekdays,
-      p_until: text(fd, "until"),
+      // 종료일 · 횟수를 둘 다 비우면 첫 수업 날짜부터 12주 (REPEAT_WEEKS). 그 뒤는 "곧 끝나는 반복 수업" 알림을 보고 다시 등록한다
+      p_until: text(fd, "until") ?? (!text(fd, "count") && startsAt ? addDays(startsAt.slice(0, 10), REPEAT_WEEKS * 7 - 1) : null),
       p_count: text(fd, "count"),
       p_duration_min: text(fd, "duration_min"),
       p_capacity: text(fd, "capacity"),

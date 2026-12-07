@@ -7,7 +7,7 @@ import { SubmitButton } from "@/app/submit-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireGym, staffId } from "@/lib/gym";
-import { changePassword, updateGym } from "./actions";
+import { changePassword, updateGym, updateMyName } from "./actions";
 import { GymFields } from "@/app/gym-fields";
 
 // 대표·직원 내 정보: 프로필(+ 로그아웃) → 로그인·보안(비밀번호 변경, 예전 /admin/password) → 체육관(대표는 바로 고치는 폼, 직원은 보기만). 회원은 /m/me가 같은 틀
@@ -28,6 +28,17 @@ export default async function AdminMePage({ searchParams }: PageProps<"/admin/me
     >
       <InfoSection title="로그인 · 보안" description={initial ? "대표가 정한 초기 비밀번호를 쓰고 있습니다. 바꿔 주세요." : undefined}>
         <InfoField label={login ? "아이디" : "이메일"}>{login ?? email}</InfoField>
+        {/* 대표 이름: 수업 강사 이름으로 보인다. 직원 이름은 대표가 직원 메뉴에서 정한다 */}
+        {owner && (
+          <form action={updateMyName} className="flex items-end gap-2">
+            <label className="label min-w-0 flex-1">
+              이름
+              <Input name="name" defaultValue={name ?? ""} maxLength={40} required autoComplete="name" placeholder="예: 김관장" aria-describedby="name-hint" />
+            </label>
+            <SubmitButton variant="outline">저장</SubmitButton>
+          </form>
+        )}
+        {owner && <p id="name-hint" className="-mt-2 text-xs text-muted-foreground">수업의 강사 이름으로 보입니다. 정하지 않으면 이메일 앞부분이 보입니다.</p>}
         {/* 가끔 쓰는 동작이라 접어 둔다. 초기 비밀번호를 쓰는 직원은 펼쳐서 */}
         <details open={initial} className="group/pw">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-1 text-sm [&::-webkit-details-marker]:hidden">

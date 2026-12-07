@@ -22,7 +22,7 @@ const RULES = {
     const until = str(fd, "until");
     const count = str(fd, "count");
     if (!days.length) return until || count ? "CLS15" : null;
-    if (!until === !count) return "CLS16";
+    if (until && count) return "CLS16"; // 둘 다 비우면 12주 (createClass)
     if (until) {
       // 첫 수업 날짜부터 종료일까지 고른 요일 수 (DB create_class_series와 같은 셈)
       const start = Date.parse(str(fd, "starts_at").slice(0, 10));

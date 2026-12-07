@@ -7,6 +7,7 @@ import { Hint } from "@/app/hint";
 import { FormCheck } from "@/app/form-check";
 import { MemberPicker } from "./member-picker";
 import { isoToLocalInput } from "@/lib/time";
+import { REPEAT_WEEKS } from "@/lib/calendar";
 import type { Supabase } from "@/lib/supabase/server";
 
 // 수업 폼에 필요한 강사 후보 · 상품 (등록 팝업 · 상세 수정 폼 · 시간표 강사 필터)
@@ -37,7 +38,7 @@ export type Instructor = { user_id: string; name: string };
 export type ProductOption = { id: string; name: string; archived_at: string | null };
 
 // 수업 등록 · 수정 폼이 같은 입력란을 쓴다 (c 없으면 등록).
-// 강사: 대표는 직원 목록에서 고르고(그룹은 비워도 됨), 직원은 본인으로 고정 (기획안 #plan-staff).
+// 강사: 대표는 대표 · 직원 목록에서 고르고(그룹은 비워도 됨), 직원은 본인으로 고정 (기획안 #plan-staff).
 // 구분은 등록 때만 고른다. 개인(PT)을 고르면 정원 칸 대신 회원 고르기 (CSS로 전환: group-has).
 export function ClassFields({
   c,
@@ -88,7 +89,7 @@ export function ClassFields({
         // 도움말 버튼이 label 안에 있으면 버튼이 라벨 대상이 되므로 div + aria-label
         <div className="label">
           <span className="flex items-center gap-1">
-            강사 <Hint label="강사">{privateOnly ? "개인 수업은 강사가 필수입니다." : "개인 수업(PT)은 강사가 필수입니다."} 강사는 직원 메뉴에서 추가한 직원 중에서 고릅니다.</Hint>
+            강사 <Hint label="강사">{privateOnly ? "개인 수업은 강사가 필수입니다." : "개인 수업(PT)은 강사가 필수입니다."} 강사는 대표와, 직원 메뉴에서 추가한 직원 중에서 고릅니다.</Hint>
           </span>
           <Select
             name="instructor_id"
@@ -158,7 +159,7 @@ export function RepeatFields() {
       <legend className="flex items-center gap-1 text-sm text-muted-foreground">
         매주 반복 (선택)
         <Hint label="매주 반복">
-          요일을 고르면 첫 수업 날짜부터 매주 같은 시각에 만듭니다. 그 날짜가 고른 요일이 아니면 다음 해당 요일부터 시작합니다. 최대 100개.
+          요일을 고르면 첫 수업 날짜부터 매주 같은 시각에 만듭니다. 그 날짜가 고른 요일이 아니면 다음 해당 요일부터 시작합니다. 최대 100개. 끝나기 2주 전부터 대시보드와 수업 화면에서 알려 드립니다.
         </Hint>
       </legend>
       <div className="flex flex-wrap gap-1.5">
@@ -183,7 +184,7 @@ export function RepeatFields() {
           <Input name="count" type="number" min={1} max={100} />
         </label>
       </div>
-      <p className="text-xs text-muted-foreground">종료일이나 횟수 중 하나만 입력해 주세요.</p>
+      <p className="text-xs text-muted-foreground">종료일이나 횟수 중 하나만 입력해 주세요. 둘 다 비우면 {REPEAT_WEEKS}주 동안 만듭니다.</p>
     </fieldset>
   );
 }

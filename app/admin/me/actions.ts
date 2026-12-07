@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireGym } from "@/lib/gym";
-import { done, failIf } from "@/lib/form";
+import { done, failIf, text } from "@/lib/form";
 import { readGymForm } from "@/lib/gym-info";
 
 // 본인 비밀번호 변경 (관리자 API 불필요). 직원은 초기 비밀번호를 바꾸면 권유 배너가 사라진다
@@ -31,4 +31,13 @@ export async function updateGym(fd: FormData) {
     .single();
   failIf(error, "/admin/me");
   done("/admin/me", "gym_updated");
+}
+
+// 대표 본인 이름 (수업 강사 이름으로 보인다, 1~40자: 빈 값은 DB가 23514로 거부). 직원 이름은 대표가 직원 메뉴에서 정한다. DB도 rename_gym_staff가 대표만 허용
+export async function updateMyName(fd: FormData) {
+  const { supabase, userId, canWrite } = await requireGym();
+  if (!canWrite) redirect("/admin/me?error=42501");
+  const { error } = await supabase.rpc("rename_gym_staff", { p_user_id: userId, p_name: text(fd, "name") ?? "" });
+  failIf(error, "/admin/me");
+  done("/admin/me", "staff_renamed");
 }
