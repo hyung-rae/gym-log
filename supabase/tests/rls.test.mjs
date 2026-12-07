@@ -36,6 +36,17 @@ await db.exec(`
     return new;
   end $$;
   create trigger a_test_member_user before insert on public.members for each row execute function test_member_user();
+  -- 테스트 전용: 상품 없이 넣는 이용권에는 "입장 · 횟수 제한 없음" 상품을 만들어 붙인다.
+  -- 실제로는 이용권이 반드시 상품에서 발급된다 (20261207150000). definer라 다른 체육관 거부 검사는 이용권 insert가 맡는다
+  create function test_membership_product() returns trigger language plpgsql security definer as $$
+  begin
+    if new.product_id is null then
+      insert into public.pass_products (gym_id, name, duration_days, allows_entry)
+      values (new.gym_id, coalesce(new.name, '테스트권'), 30, true) returning id into new.product_id;
+    end if;
+    return new;
+  end $$;
+  create trigger a_test_membership_product before insert on public.memberships for each row execute function test_membership_product();
 `);
 // 관리자 권한(RLS 없이)으로 실행: 테스트 데이터 준비용
 const sys = async (sql, params) => (await db.query(sql, params)).rows;
@@ -181,13 +192,13 @@ async function series(user, fn, args) {
   return (await one(user, sql, Object.values(args))).r;
 }
 const seriesRows = (sid) =>
-  as(A, "select id, starts_at, instructor, title, capacity, canceled_at from classes where series_id = $1 order by starts_at", [sid]);
+  as(A, "select id, starts_at, instructor_id, title, capacity, canceled_at from classes where series_id = $1 order by starts_at", [sid]);
 const iso = (rows) => rows.map((r) => r.starts_at.toISOString());
 
 test("반복 수업: 요일·횟수/종료일로 회차가 KST 시각에 펼쳐진다", async () => {
   // 2026-12-08(화)부터 화·목 4회, 19:00 KST = 10:00Z
   const sid = await series(A, "create_class_series", {
-    p_gym_id: gymA, p_title: "스피닝", p_instructor: null, p_starts_on: "2026-12-08", p_start_time: "19:00", p_weekdays: [2, 4], p_count: 4,
+    p_gym_id: gymA, p_title: "스피닝", p_instructor_id: null, p_starts_on: "2026-12-08", p_start_time: "19:00", p_weekdays: [2, 4], p_count: 4,
   });
   assert.deepEqual(iso(await seriesRows(sid)), [
     "2026-12-08T10:00:00.000Z", "2026-12-10T10:00:00.000Z", "2026-12-15T10:00:00.000Z", "2026-12-17T10:00:00.000Z",
@@ -195,13 +206,13 @@ test("반복 수업: 요일·횟수/종료일로 회차가 KST 시각에 펼쳐�
 
   // 종료일 포함: 12-07(월)~12-28 매주 월
   const sid2 = await series(A, "create_class_series", {
-    p_gym_id: gymA, p_title: "요가", p_instructor: null, p_starts_on: "2026-12-07", p_start_time: "07:00", p_weekdays: [1], p_until: "2026-12-28",
+    p_gym_id: gymA, p_title: "요가", p_instructor_id: null, p_starts_on: "2026-12-07", p_start_time: "07:00", p_weekdays: [1], p_until: "2026-12-28",
   });
   assert.equal((await seriesRows(sid2)).length, 4);
 });
 
 test("반복 수업: 잘못된 조건·100개 초과·다른 체육관은 거부되고 아무것도 만들지 않는다", async () => {
-  const base = { p_gym_id: gymA, p_title: "거부됨", p_instructor: null, p_starts_on: "2026-12-07", p_start_time: "09:00" };
+  const base = { p_gym_id: gymA, p_title: "거부됨", p_instructor_id: null, p_starts_on: "2026-12-07", p_start_time: "09:00" };
   const make = (extra) => series(A, "create_class_series", { ...base, ...extra });
   await assert.rejects(make({ p_weekdays: [], p_count: 3 }), { code: "CLS05" }); // 요일 없음
   await assert.rejects(make({ p_weekdays: [8], p_count: 3 }), { code: "CLS05" }); // 없는 요일
@@ -219,12 +230,12 @@ test("반복 수업: 잘못된 조건·100개 초과·다른 체육관은 거부
 
 test("반복 수업: 이후 모두 수정은 날짜를 유지하고 시각·내용만 바꾸며, 실패하면 전부 취소된다", async () => {
   const sid = await series(A, "create_class_series", {
-    p_gym_id: gymA, p_title: "크로스핏", p_instructor: null, p_starts_on: "2026-12-08", p_start_time: "19:00", p_weekdays: [2], p_count: 4,
+    p_gym_id: gymA, p_title: "크로스핏", p_instructor_id: null, p_starts_on: "2026-12-08", p_start_time: "19:00", p_weekdays: [2], p_count: 4,
   });
   const [, r2, , r4] = await seriesRows(sid);
   const edit = (id, extra) =>
     series(A, "update_class_series", {
-      p_class_id: id, p_title: "크로스핏", p_instructor: "김코치", p_starts_at: "2026-12-15T20:30:00+09:00", p_duration_min: 60, p_capacity: null, ...extra,
+      p_class_id: id, p_title: "크로스핏", p_instructor_id: A, p_starts_at: "2026-12-15T20:30:00+09:00", p_duration_min: 60, p_capacity: null, ...extra,
     });
 
   assert.equal(await edit(r2.id), 3); // 2회차부터 3개
@@ -232,7 +243,7 @@ test("반복 수업: 이후 모두 수정은 날짜를 유지하고 시각·내�
   assert.deepEqual(iso(rows), [
     "2026-12-08T10:00:00.000Z", "2026-12-15T11:30:00.000Z", "2026-12-22T11:30:00.000Z", "2026-12-29T11:30:00.000Z",
   ]);
-  assert.deepEqual(rows.map((r) => r.instructor), [null, "김코치", "김코치", "김코치"]);
+  assert.deepEqual(rows.map((r) => r.instructor_id), [null, A, A, A]);
 
   await assert.rejects(edit(r2.id, { p_starts_at: "2026-12-16T20:30:00+09:00" }), { code: "CLS07" }); // 날짜 변경 불가
 
@@ -249,7 +260,7 @@ test("반복 수업: 이후 모두 수정은 날짜를 유지하고 시각·내�
 
 test("반복 수업: 이후 모두 휴강·되돌리기는 기준 회차부터만 적용된다", async () => {
   const sid = await series(A, "create_class_series", {
-    p_gym_id: gymA, p_title: "필라테스", p_instructor: null, p_starts_on: "2026-12-07", p_start_time: "10:00", p_weekdays: [1], p_count: 4,
+    p_gym_id: gymA, p_title: "필라테스", p_instructor_id: null, p_starts_on: "2026-12-07", p_start_time: "10:00", p_weekdays: [1], p_count: 4,
   });
   const [, , r3] = await seriesRows(sid);
   assert.equal(await series(A, "set_class_series_canceled", { p_class_id: r3.id, p_canceled: true }), 2);
@@ -985,4 +996,97 @@ test("출석하면 [시작 30분 전, 끝) 안의 예약 수업이 참석으로 
 
   // 내부 함수는 직접 부를 수 없다
   await assert.rejects(as(A, "select public.attend_booked_classes($1, $2, now())", [gymA, m]), /permission denied/);
+});
+
+// 이용권 상품 · 수업 강사 (기획안 #part-plan, 20261207150000) -----------------
+test("이용권 상품: 발급하면 값이 복사되고 종료일이 계산된다, 판매 중지·발급된 상품 삭제·다른 체육관은 거부", async () => {
+  const T = "00000000-0000-0000-0000-0000000000f1"; // gymA 직원
+  await db.query("insert into auth.users (id) values ($1)", [T]);
+  await db.query("insert into gym_staff (gym_id, user_id, role, name) values ($1, $2, 'staff', '상품직원')", [gymA, T]);
+  const product = async (user, gym, extra = "duration_months, weekly_limit, allows_entry) values ($1, '그룹 PT 주 4회', 3, 4, false")=>
+    (await one(user, `insert into pass_products (gym_id, name, ${extra}) returning id`, [gym])).id;
+  const P = await product(A, gymA);
+  const m = (await sysOne("insert into members (gym_id, name) values ($1, '상품회원') returning id", [gymA])).id;
+  const issue = (pid, starts = "2026-12-01", user = A, gym = gymA) =>
+    one(user, "insert into memberships (gym_id, member_id, product_id, starts_on) values ($1, $2, $3, $4) returning name, ends_on::text e, total_count, weekly_limit, allows_entry", [gym, m, pid, starts]);
+
+  assert.deepEqual(await issue(P), { name: "그룹 PT 주 4회", e: "2027-02-28", total_count: null, weekly_limit: 4, allows_entry: false });
+  const D = await product(A, gymA, "duration_days, total_count, allows_entry) values ($1, 'PT 10회', 10, 10, false");
+  assert.deepEqual(await issue(D, "2026-12-07"), { name: "PT 10회", e: "2026-12-16", total_count: 10, weekly_limit: null, allows_entry: false });
+
+  // 상품을 고쳐도 이미 준 이용권은 그대로, 발급 뒤 횟수·상품은 못 바꾼다
+  await as(A, "update pass_products set weekly_limit = 2 where id = $1", [P]);
+  assert.equal((await one(A, "select weekly_limit from memberships where product_id = $1", [P])).weekly_limit, 4);
+  await assert.rejects(as(A, "update memberships set weekly_limit = 9 where product_id = $1", [P]), /permission denied/);
+  await assert.rejects(as(A, "update memberships set product_id = $1 where product_id = $2", [D, P]), /permission denied/);
+
+  // 발급된 상품은 지울 수 없고(판매 중지로), 판매 중지 상품은 새로 발급하지 않는다
+  await assert.rejects(as(A, "delete from pass_products where id = $1", [P]), { code: "23503" });
+  await as(A, "update pass_products set archived_at = now() where id = $1", [P]);
+  await assert.rejects(issue(P), { code: "PAS01" });
+  // 기간은 개월·일 중 하나만
+  await assert.rejects(product(A, gymA, "duration_months, duration_days, allows_entry) values ($1, '둘다', 1, 1, true"), { code: "23514" });
+  await assert.rejects(product(A, gymA, "allows_entry) values ($1, '기간없음', true"), { code: "23514" });
+
+  // 다른 체육관: 보이지 않고, 그 상품으로 발급할 수 없다. 직원은 읽기만
+  const PB = await product(B, gymB);
+  assert.equal((await as(A, "select * from pass_products where id = $1", [PB])).length, 0);
+  await assert.rejects(issue(PB), { code: "23503" });
+  assert.ok((await as(T, "select * from pass_products")).length > 0);
+  await assert.rejects(product(T, gymA), /row-level security/);
+});
+
+test("수업 강사: 대표·직원만, 개인 수업은 강사 필수·정원 1, 직원은 자기가 강사인 수업만 쓴다", async () => {
+  const T = "00000000-0000-0000-0000-0000000000f2"; // gymA 직원(강사)
+  const K3 = "00000000-0000-0000-0000-0000000000f3"; // gymA 키오스크
+  await db.query("insert into auth.users (id, email) values ($1, 'coach@example.com'), ($2, null)", [T, K3]);
+  await db.query("insert into gym_staff (gym_id, user_id, role, name) values ($1, $2, 'staff', '김코치'), ($1, $3, 'kiosk', '입구')", [gymA, T, K3]);
+  const cls = async (user, instructor, extra = "") =>
+    (await one(user, `insert into classes (gym_id, title, instructor_id, starts_at${extra ? ", kind, capacity" : ""}) values ($1, '수업', $2, now() - interval '1 hour'${extra}) returning id`, [gymA, instructor])).id;
+
+  const mine = await cls(T, T); // 직원이 자기를 강사로 등록
+  const owners = await cls(A, A);
+  await assert.rejects(cls(T, A), /row-level security/); // 남을 강사로 등록 못 함
+  await assert.rejects(cls(T, null), /row-level security/);
+  await assert.rejects(cls(A, K3), { code: "CLS11" }); // 키오스크는 강사가 아니다
+  await assert.rejects(cls(A, null, ", 'private', 1"), { code: "CLS12" }); // PT는 강사 필수
+  await assert.rejects(cls(A, T, ", 'private', 2"), { code: "23514" }); // PT는 1명
+
+  // 수정: 자기 수업만, 남에게 넘길 수 없다
+  await as(T, "update classes set title = '내 수업' where id = $1", [mine]);
+  await as(T, "update classes set title = '남의 수업' where id = $1", [owners]); // 0행
+  assert.deepEqual((await as(A, "select title from classes where id = any($1) order by title", [[mine, owners]])).map((r) => r.title), ["내 수업", "수업"]);
+  await assert.rejects(as(T, "update classes set instructor_id = $1 where id = $2", [A, mine]), /row-level security/);
+
+  // 예약 · 참석 · 상품 연결도 자기 수업만. 참석을 켜면 출석이 생긴다(출석 insert는 대표만이지만 트리거가 대신)
+  const m = (await sysOne("insert into members (gym_id, name) values ($1, '강사회원') returning id", [gymA])).id;
+  await as(T, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, mine, m]);
+  await assert.rejects(as(T, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, owners, m]), /row-level security/);
+  await as(T, "update class_bookings set attended = true where class_id = $1", [mine]);
+  assert.equal((await sys("select 1 from attendances where member_id = $1", [m])).length, 1);
+  const P = (await sysOne("insert into pass_products (gym_id, name, duration_months, allows_entry) values ($1, '강사상품', 1, false) returning id", [gymA])).id;
+  await as(T, "insert into class_pass_products (gym_id, class_id, product_id) values ($1, $2, $3)", [gymA, mine, P]);
+  await assert.rejects(as(T, "insert into class_pass_products (gym_id, class_id, product_id) values ($1, $2, $3)", [gymA, owners, P]), /row-level security/);
+
+  // 강사(직원)를 지우면 수업의 강사가 비고 이름은 글자로 남는다
+  await sys("delete from gym_staff where gym_id = $1 and user_id = $2", [gymA, T]);
+  assert.deepEqual(await sysOne("select instructor_id, instructor from classes where id = $1", [mine]), { instructor_id: null, instructor: "김코치" });
+});
+
+test("반복 수업 RPC: 상품을 모든 회차에 연결하고, PT는 정원 1에 회원 예약이 함께 들어가며, 이후 모두 수정이 상품을 바꾼다", async () => {
+  const [P1, P2] = (await sys("insert into pass_products (gym_id, name, total_count, duration_months, allows_entry) values ($1, 'PT 20회', 20, 6, false), ($1, 'PT 10회', 10, 3, false) returning id", [gymA])).map((r) => r.id);
+  const m = (await sysOne("insert into members (gym_id, name) values ($1, 'PT회원') returning id", [gymA])).id;
+  const sid = await series(A, "create_class_series", {
+    p_gym_id: gymA, p_title: "PT", p_instructor_id: A, p_starts_on: "2027-01-05", p_start_time: "19:00", p_weekdays: [2, 4], p_count: 4,
+    p_kind: "private", p_product_ids: [P1], p_member_id: m,
+  });
+  const rows = await as(A, "select id, capacity, (select array_agg(product_id) from class_pass_products where class_id = c.id) ps, (select count(*)::int from class_bookings where class_id = c.id and member_id = $2) mine from classes c where series_id = $1 order by starts_at", [sid, m]);
+  assert.deepEqual(rows.map((r) => [r.capacity, r.ps, r.mine]), Array(4).fill([1, [P1], 1]));
+
+  // 3회차부터 상품을 P2로 바꾸고 시각을 앞당겨도 기준 회차가 포함된다
+  assert.equal(await series(A, "update_class_series", {
+    p_class_id: rows[2].id, p_title: "PT", p_instructor_id: A, p_starts_at: "2027-01-12T07:00:00+09:00", p_duration_min: 50, p_capacity: 1, p_product_ids: [P2],
+  }), 2);
+  const after = await as(A, "select (select array_agg(product_id) from class_pass_products where class_id = c.id) ps from classes c where series_id = $1 order by starts_at", [sid]);
+  assert.deepEqual(after.map((r) => r.ps), [[P1], [P1], [P2], [P2]]);
 });
