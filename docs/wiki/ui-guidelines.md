@@ -35,8 +35,11 @@
 - **owner 전용 설정 메뉴**는 `OWNER_NAV`(지금은 `직원·키오스크`). 사이드바 아래 "설정" 묶음으로 owner에게만 보이고(`layout.tsx` `OwnerNav`), 하단 탭에는 넣지 않는다. 모바일은 대시보드 버튼(`lg:hidden`)으로 들어간다.
 - 페이지 안에서 셸(사이드바·탭 바)을 다시 그리거나 `position: fixed` 요소를 새로 만들지 않는다.
 - **위계(위에 오는 순서)**: 등록 팝업(`FormDialog`, 화면 전체를 덮는 모달) > 토스트 > 탭 줄·사이드바·모바일 상하단 바 > 본문. 모달은 `FormDialog` 하나만 쓰고 새로 만들지 않는다.
-- **셸 밖 화면**(로그인·가입·온보딩)은 가운데 좁은 카드: `<main className="mx-auto mt-24 max-w-sm space-y-4 p-6">` (로그인·가입은 맨 위 가운데에 홈(`/`)으로 가는 `Gym Log` 텍스트 버튼(`Button variant="ghost"` + `text-base font-bold`)을 두고 `mt-12`) + 제목 `text-xl font-bold` + `Card` 폼. 다른 화면으로 가는 길·보조 행동은 텍스트 링크가 아니라 `Button variant="secondary"`(위에 `text-xs` 한 줄 안내).
-- **가입(`/signup`)은 퍼널**: 한 화면에 질문 하나(이메일 → 인증 코드 → 체육관 이름 → 비밀번호). 맨 위 4칸 진행 바(`bg-primary` / `bg-muted`, `aria-current="step"`) + `체육관 시작하기 · n/4`, 제목은 질문형(“~을 알려 주세요”), 첫 입력 `autoFocus`. 같은 단계의 보조 행동(다시 받기·이전)은 같은 폼 안 `formAction` + `formNoValidate` `variant="secondary"` 버튼으로, 주요 버튼을 DOM 앞에 둬 Enter가 주요 행동이 되게 한다.
+- **셸 밖 화면**(랜딩·관리자 로그인·가입·회원 로그인)은 **데스크톱에서도 휴대폰 한 열**: [`app/mobile-screen.tsx`](../../app/mobile-screen.tsx) `MobileScreen`으로 감싼다 (2026-12-07). `max-w-sm` 세로 flex 한 열, 좌우 `px-5`, 위아래 safe-area(`env(safe-area-inset-*)`) 여백, 맨 위 가운데 홈(`/`)으로 가는 `Gym Log` 텍스트 버튼(`Button variant="ghost"` + `text-base font-bold`). `sm` 이상에서는 `bg-muted` 바탕 가운데에 휴대폰 크기(최대 48rem 높이) `rounded-xl border` 면으로 띄운다.
+  - 순서: 제목 `text-xl font-bold`(+ 설명 `text-sm`) → `ErrorNote` → 입력 → **화면 아래** 주요 버튼(전체 폭) → 그 아래 보조 버튼. 폼은 `Card`로 감싸지 않고 바로 놓는다: `<form className="flex flex-1 flex-col gap-3">` + 주요 `SubmitButton className="mt-auto w-full"`. 폼이 없는 화면은 주요 버튼(또는 입구 카드 묶음)에 `mt-auto`.
+  - 다른 화면으로 가는 길·보조 행동은 텍스트 링크가 아니라 `Button variant="secondary"`(위에 가운데 `text-xs` 한 줄 안내), 주요 버튼 아래에 둔다.
+  - 온보딩·휴대폰 번호(`/m/phone`)는 아직 예전 가운데 좁은 `Card` 패턴(`mx-auto mt-12 max-w-sm space-y-4 p-6`)이다. 손볼 때 `MobileScreen`으로 옮긴다.
+- **가입(`/signup`)은 퍼널**: 한 화면에 질문 하나(이메일 → 인증 코드 → 체육관 이름 → 비밀번호). 맨 위 4칸 진행 바(`bg-primary` / `bg-muted`, `aria-current="step"`) + `체육관 시작하기 · n/4`, 제목은 질문형(“~을 알려 주세요”), 첫 입력 `autoFocus`. 같은 단계의 보조 행동(다시 받기·이전)은 같은 폼 안 `formAction` + `formNoValidate` `variant="secondary"` 버튼으로, 주요 버튼을 DOM 앞에 둬 Enter가 주요 행동이 되게 한다. 입력 아래 도움말(스팸함 확인 등)은 라벨 안 힌트 줄로.
 
 ## 2. 화면 구조
 
@@ -237,11 +240,11 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 
 ## 15. 랜딩 (`/`)
 
-공개 소개 화면 (`app/page.tsx`). 셸 없이 `max-w-5xl` 한 열: 상단 로고, 제목 `text-3xl font-bold` + 설명 `text-sm`, 그 아래 **두 입구 카드**(`Card`, `sm:grid-cols-2`), 기능 `Card` 그리드(아이콘 칩 `bg-muted`). 새 클래스·색·글자 크기를 더하지 않는다.
+공개 소개 화면 (`app/page.tsx`). 1절 `MobileScreen` 한 열: 제목 `text-2xl font-bold` + 설명 `text-sm`, 화면 아래(`mt-auto`)에 **두 입구 카드**(`Card`, 한 열로 쌓기). 새 클래스·색·글자 크기를 더하지 않는다.
 
-- **체육관 관리자** 카드: `Button` 체육관 시작하기(`/signup`) + `variant="outline"` 관리자 로그인(`/login`). **회원** 카드: `KakaoButton`.
-- 로그인한 사람에게도 랜딩은 그대로 보이고, 자기 입구의 버튼만 바뀐다: 관리자 계정 "관리 화면으로"(`/admin`), 회원 계정 "내 체육관으로"(`/m`). 키오스크 기기(익명 계정)는 비로그인과 같은 버튼. 로그인 확인은 `Suspense` 안에서 하고 fallback은 비로그인 카드.
-- 두 로그인 화면은 서로를 `variant="secondary"` 버튼으로 가리킨다: `/login` 아래 "처음이거나 다른 입구로 오셨나요?" + 체육관 시작하기·회원 로그인·키오스크 기기 연결, `/m/login` 아래 "체육관 관리자이신가요?" + 관리자 로그인.
+- **체육관** 카드: `grid grid-cols-2`로 `Button` 체육관 시작하기(`/signup`) + `variant="outline"` 관리자 로그인(`/login`). **개인 회원** 카드: 전체 폭 `KakaoButton`.
+- 로그인했으면 두 입구 대신 **지금 계정 카드** 하나(배지·이름·한 줄 정보, 전체 폭 이동 버튼 + `outline` 로그아웃, 아래 "다른 계정으로 들어가려면 먼저 로그아웃하세요."). 키오스크 기기(익명 계정)는 비로그인과 같다. 로그인 확인은 `Suspense` 안에서 하고 fallback은 같은 자리의 `Skeleton`.
+- 두 로그인 화면은 (주요 버튼 아래에서) 서로를 `variant="secondary"` 버튼으로 가리킨다: `/login` 아래 "처음이거나 다른 입구로 오셨나요?" + 체육관 시작하기·회원 로그인·키오스크 기기 연결, `/m/login` 아래 "체육관 관리자이신가요?" + 관리자 로그인.
 
 ## 체크리스트 (PR 전에)
 

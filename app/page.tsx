@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { KakaoButton } from "@/app/m/kakao-button";
+import { MobileScreen } from "@/app/mobile-screen";
 import { SubmitButton } from "@/app/submit-button";
 import { signOutHome } from "@/app/login/actions";
 import { createClient } from "@/lib/supabase/server";
@@ -55,7 +56,7 @@ async function Entry() {
 
 function AccountCard({ me }: { me: Account }) {
   return (
-    <div className="max-w-md space-y-2">
+    <div className="mt-auto space-y-2">
       <Card>
         <CardContent className="space-y-4">
           <div className="flex items-center gap-3">
@@ -73,46 +74,44 @@ function AccountCard({ me }: { me: Account }) {
               <p className="truncate text-xs text-muted-foreground tabular-nums">{me.detail}</p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid gap-2">
             <Button asChild><Link href={me.go.href}>{me.go.label}</Link></Button>
             <form action={signOutHome}>
-              <SubmitButton variant="outline">로그아웃</SubmitButton>
+              <SubmitButton variant="outline" className="w-full">로그아웃</SubmitButton>
             </form>
           </div>
         </CardContent>
       </Card>
-      <p className="text-xs text-muted-foreground">다른 계정으로 들어가려면 먼저 로그아웃하세요.</p>
+      <p className="text-center text-xs text-muted-foreground">다른 계정으로 들어가려면 먼저 로그아웃하세요.</p>
     </div>
   );
 }
 
 function Entrances() {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Card className="h-full">
-        <CardContent className="flex h-full flex-col gap-3">
+    <div className="mt-auto space-y-3">
+      <Card>
+        <CardContent className="space-y-3">
           <Badge variant="secondary" className="w-fit">체육관</Badge>
           <div className="space-y-1">
             <h2 className="text-base font-semibold">체육관을 운영하시나요?</h2>
             <p className="text-sm text-muted-foreground">회원·이용권·출석·수업을 관리합니다. 직원은 대표에게 받은 아이디로 로그인합니다.</p>
           </div>
-          <div className="mt-auto flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <Button asChild><Link href="/signup">체육관 시작하기</Link></Button>
             <Button asChild variant="outline"><Link href="/login">관리자 로그인</Link></Button>
           </div>
         </CardContent>
       </Card>
 
-      <Card className="h-full">
-        <CardContent className="flex h-full flex-col gap-3">
+      <Card>
+        <CardContent className="space-y-3">
           <Badge variant="outline" className="w-fit">개인 회원</Badge>
           <div className="space-y-1">
             <h2 className="text-base font-semibold">체육관 회원이신가요?</h2>
             <p className="text-sm text-muted-foreground">카카오로 로그인해 시간표 예약과 내 기록을 확인합니다. 처음이면 그대로 가입됩니다.</p>
           </div>
-          <div className="mt-auto">
-            <KakaoButton className="w-fit" />
-          </div>
+          <KakaoButton />
         </CardContent>
       </Card>
     </div>
@@ -121,21 +120,15 @@ function Entrances() {
 
 export default function LandingPage() {
   return (
-    <div className="min-h-dvh">
-      <header className="mx-auto flex max-w-5xl items-center px-4 py-4 lg:px-12">
-        <span className="font-bold">Gym Log</span>
-      </header>
-
-      <main className="mx-auto max-w-5xl space-y-6 px-4 pt-16 pb-20 lg:px-12">
-        <div className="space-y-4">
-          <h1 className="text-3xl font-semibold tracking-tight">체육관 운영을 한 곳에서</h1>
-          <p className="max-w-xl text-sm text-muted-foreground">체육관은 회원·출석·수업을 관리하고, 회원은 카카오로 시간표와 내 기록을 봅니다.</p>
-        </div>
-        {/* 계정을 읽는 동안 두 갈래를 잠깐 보였다가 계정 카드로 바뀌지 않게 자리만 잡는다 */}
-        <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-          <Entry />
-        </Suspense>
-      </main>
-    </div>
+    <MobileScreen>
+      <div className="space-y-2 pt-6">
+        <h1 className="text-2xl font-bold tracking-tight">체육관 운영을 한 곳에서</h1>
+        <p className="text-sm text-muted-foreground">체육관은 회원·출석·수업을 관리하고, 회원은 카카오로 시간표와 내 기록을 봅니다.</p>
+      </div>
+      {/* 계정을 읽는 동안 두 갈래를 잠깐 보였다가 계정 카드로 바뀌지 않게 자리만 잡는다 */}
+      <Suspense fallback={<Skeleton className="mt-auto h-72 w-full" />}>
+        <Entry />
+      </Suspense>
+    </MobileScreen>
   );
 }
