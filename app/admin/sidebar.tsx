@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/app/tip";
 import { useSyncExternalStore } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
@@ -21,6 +22,16 @@ const subscribe = (cb: () => void) => {
   window.addEventListener(EVENT, cb);
   return () => window.removeEventListener(EVENT, cb);
 };
+
+// 사이드바 안 항목의 툴팁: 접혀서 글자가 안 보일 때만 오른쪽에 뜬다 (펼쳤을 때는 글자가 이미 있다)
+export function SideTip({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
+  const collapsed = useSyncExternalStore(subscribe, read, () => false);
+  return (
+    <Tip label={label} side="right" disabled={!collapsed}>
+      {children}
+    </Tip>
+  );
+}
 
 export function Sidebar({
   brand,
@@ -51,16 +62,17 @@ export function Sidebar({
       <div className="flex h-9 items-center gap-1 group-data-[collapsed]:justify-center">
         <div className="min-w-0 flex-1 truncate group-data-[collapsed]:hidden">{brand}</div>
         {/* shadcn ghost 버튼은 aria-expanded일 때 밝은 바탕이 되어 일반 버튼으로 */}
+        <Tip label={collapsed ? "사이드바 펼치기" : "사이드바 접기"} side="right">
         <button
           type="button"
           onClick={toggle}
           aria-label={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
           aria-expanded={!collapsed}
-          title={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
           className="grid size-9 shrink-0 place-items-center rounded-lg text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:size-11"
         >
           {collapsed ? <PanelLeftOpen className="size-4" aria-hidden /> : <PanelLeftClose className="size-4" aria-hidden />}
         </button>
+        </Tip>
       </div>
       {gym}
       {children}

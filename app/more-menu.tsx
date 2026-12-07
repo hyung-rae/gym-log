@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/app/tip";
 import { useRef, useState } from "react";
 import { Ellipsis } from "lucide-react";
 import { confirmDialog, splitMessage } from "@/app/confirm";
@@ -23,11 +24,13 @@ export function MoreMenu({ label, items }: { label: string; items: MenuItem[] })
   };
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" aria-label={`${label} 더보기`} title="더보기" className="text-muted-foreground hover:text-foreground">
-          <Ellipsis className="size-4" aria-hidden />
-        </Button>
-      </PopoverTrigger>
+      <Tip label="더보기">
+        <PopoverTrigger asChild>
+          <Button type="button" variant="ghost" size="icon" aria-label={`${label} 더보기`} className="text-muted-foreground hover:text-foreground">
+            <Ellipsis className="size-4" aria-hidden />
+          </Button>
+        </PopoverTrigger>
+      </Tip>
       <PopoverContent align="end" className="w-auto min-w-28 gap-0 p-1">
         {items.map((item, i) => (
           <button

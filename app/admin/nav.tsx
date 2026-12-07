@@ -1,5 +1,6 @@
 "use client";
 
+import { SideTip } from "./sidebar";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { icon, paths } from "@/app/icons";
@@ -65,10 +66,9 @@ export function NavLinks({
       {items.map((n) => {
         const active = exact ? current === n.href : isActive(current, n.href);
         return (
+          <SideTip key={n.href} label={side ? n.label : null}>
           <Link
-            key={n.href}
             href={n.href}
-            title={n.label}
             aria-current={active ? "page" : undefined}
             className={
               side
@@ -81,6 +81,7 @@ export function NavLinks({
             {icon(n.icon, side ? "size-4" : "size-5")}
             <span className={side ? "truncate group-data-[collapsed]:hidden" : undefined}>{n.label}</span>
           </Link>
+          </SideTip>
         );
       })}
     </nav>

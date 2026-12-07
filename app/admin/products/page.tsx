@@ -16,14 +16,12 @@ import { requireGym } from "@/lib/gym";
 import { passTerms } from "@/lib/membership";
 import { icon, paths } from "@/app/icons";
 import { CARD_LIST, ItemCard } from "@/app/admin/item-card";
-import { fmt } from "@/lib/time";
 import { createProduct, deleteProduct, renameProduct, setArchived, updateProduct } from "./actions";
 import { TermFields } from "./term-fields";
 
-const WEEKDAY = ["", "월", "화", "수", "목", "금", "토", "일"];
 
 // 이용권 상품 관리 (owner 전용). 회원 이용권은 여기 상품에서만 발급한다. 어떤 수업에 쓰는지는 수업 쪽에서 고르고,
-// 상품을 만들 때 반복 수업을 골라 한꺼번에 연결할 수도 있다 (기획안 #plan-link 2)
+// 상품을 만들 때 수업을 골라 한꺼번에 연결할 수도 있다 (기획안 #plan-link 2)
 async function Products({ searchParams }: PageProps<"/admin/products">) {
   const { supabase, gymId, role } = await requireGym();
   if (role !== "owner")
@@ -34,24 +32,20 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
       </div>
     );
 
-  const [{ data: products, error }, { data: upcoming, error: e2 }] = await Promise.all([
+  const [{ data: products, error }, { data: courses, error: e2 }] = await Promise.all([
     supabase
       .from("pass_products")
-      .select("id, name, duration_months, duration_days, total_count, archived_at, created_at, memberships(count), class_pass_products(count)")
+      .select("id, name, duration_months, duration_days, total_count, archived_at, created_at, memberships(count), course_pass_products(count)")
       .eq("gym_id", gymId)
       .order("archived_at", { nullsFirst: true })
       .order("created_at"),
-    // 앞으로 회차가 남은 반복 수업 (상품을 만들며 연결할 후보)
-    supabase.from("classes").select("series_id, title, instructor, starts_at").eq("gym_id", gymId).not("series_id", "is", null).gte("starts_at", new Date().toISOString()).order("starts_at").limit(1000),
+    // 숨기지 않은 수업 (상품을 만들며 연결할 후보)
+    supabase.from("courses").select("id, title, kind").eq("gym_id", gymId).is("archived_at", null).order("created_at"),
   ]);
   if (error) throw error;
   if (e2) throw e2;
-  const series = [...Map.groupBy(upcoming, (c) => c.series_id!).entries()].map(([id, cs]) => {
-    const days = [...new Set(cs.map((c) => isoDow(c.starts_at)))].sort();
-    return { id, label: `${cs[0].title} · ${days.map((d) => WEEKDAY[d]).join("·")} ${fmt(cs[0].starts_at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}${cs[0].instructor ? ` · ${cs[0].instructor}` : ""} (${cs.length}회 남음)` };
-  });
   const issued = (p: (typeof products)[number]) => p.memberships[0]?.count ?? 0;
-  const classCount = (p: (typeof products)[number]) => p.class_pass_products[0]?.count ?? 0;
+  const classCount = (p: (typeof products)[number]) => p.course_pass_products[0]?.count ?? 0;
 
   // 판매 상태는 배지, 바꾸기(판매 중지 · 다시 판매)와 수정 · 삭제는 "⋯" 메뉴. 수정 팝업은 메뉴가 보내는 이벤트로 열린다
   const sale = (p: (typeof products)[number]) =>
@@ -105,12 +99,12 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
             <Input name="name" required maxLength={40} placeholder="예: 그룹 PT 3개월" />
           </label>
           <TermFields />
-          {series.length > 0 && (
+          {courses.length > 0 && (
             <div className="label">
               <span className="flex items-center gap-1">
-                예약할 수 있는 반복 수업 <Hint label="예약할 수 있는 반복 수업">고른 반복 수업의 앞으로 회차에 이 상품을 연결합니다. 나중에 수업의 ‘이후 모두’ 수정으로도 바꿀 수 있습니다</Hint>
+                쓸 수 있는 수업 <Hint label="쓸 수 있는 수업">이 이용권으로 예약할 수 있는 수업입니다. 나중에 수업 목록의 수업 수정에서도 바꿀 수 있습니다</Hint>
               </span>
-              <MultiSelect name="series" aria-label="예약할 수 있는 반복 수업" options={series.map((s) => ({ value: s.id, label: s.label }))} />
+              <MultiSelect name="courses" aria-label="쓸 수 있는 수업" placeholder="선택 안 함" options={courses.map((c) => ({ value: c.id, label: c.kind === "private" ? `${c.title} (PT)` : c.title }))} />
             </div>
           )}
         </FormDialog>
@@ -169,7 +163,6 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
 }
 
 // KST 기준 ISO 요일(1=월 … 7=일)
-const isoDow = (iso: string) => ({ 월: 1, 화: 2, 수: 3, 목: 4, 금: 5, 토: 6, 일: 7 })[fmt(iso, { weekday: "short" })] ?? 0;
 
 export default function ProductsPage(props: PageProps<"/admin/products">) {
   return (

@@ -17,18 +17,15 @@ export const MESSAGES: Record<string, string> = {
   CLS02: "정원을 현재 예약 인원보다 적게 줄일 수 없습니다.", // check_class_capacity_update 트리거
   CLS03: "휴강한 수업은 예약 추가·취소나 참석 체크를 할 수 없습니다.", // check_class_capacity, check_attend_not_canceled, check_unbook_not_canceled 트리거
   CLS04: "예약이 있는 수업은 삭제할 수 없습니다. 휴강으로 처리해 주세요.", // check_class_deletable 트리거
-  CLS05: "반복 조건이 올바르지 않습니다. 요일과 종료일 · 횟수를 확인해 주세요.", // create_class_series 등
-  CLS06: "반복 수업은 한 번에 최대 100개까지 만들 수 있습니다. 기간이나 요일을 줄여 주세요.", // create_class_series
-  CLS07: "‘이후 수업 모두’ 수정에서는 날짜를 바꿀 수 없습니다. 시각만 바꿀 수 있습니다.", // update_class_series
-  CLS08: "반복 수업이 아닙니다. 이 수업만 수정해 주세요.", // update_class_series, set_class_series_canceled
+  CLS05: "일정을 넣을 수 없습니다. 반복 요일을 확인해 주세요. 숨긴 수업은 일정에 넣을 수 없습니다.", // create_schedule · class_from_course
+  CLS08: "반복 일정이 아니거나 바꿀 권한이 없습니다.", // end_schedule · replace_schedule
   CLS09: "이미 시작한 수업은 예약하거나 취소할 수 없습니다.", // member_book, member_cancel
   CLS10: "수업은 2주 앞까지만 예약할 수 있습니다.", // member_book
   CLS11: "강사는 대표나 직원만 될 수 있습니다.", // check_class_instructor
   CLS12: "개인 수업(PT)은 강사를 정해 주세요.", // check_class_instructor
   CLS13: "개인 수업(PT) 예약·취소는 강사에게 요청해 주세요.", // member_book, member_cancel
-  CLS14: "개인 수업(PT)은 회원을 골라 주세요.", // createClass (앱 검사)
-  CLS15: "반복할 요일을 골라 주세요. 한 번만 하는 수업이면 종료일 · 횟수를 비워 주세요.", // FormCheck (제출 전)
-  CLS16: "반복은 종료일과 횟수 중 하나만 입력해 주세요.", // FormCheck (제출 전)
+  CLS14: "개인 수업(PT)은 회원을 골라 주세요.", // addSession · create_schedule
+  CLS17: "수업을 골라 주세요.", // FormCheck (제출 전)
   PAS01: "판매 중지된 이용권 상품입니다. 다른 상품을 골라 주세요.", // membership_from_product
   PAS03: "이용권 횟수를 다 썼습니다.", // member_book (총 횟수)
   PAS04: "종료일이 시작일보다 빠릅니다.", // FormCheck (제출 전, DB는 23514)

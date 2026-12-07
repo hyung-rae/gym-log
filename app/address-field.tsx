@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/app/tip";
 import { useRef, useState } from "react";
 import { Search, X } from "lucide-react";
 import { DIALOG } from "@/app/form-dialog";
@@ -89,9 +90,11 @@ export function AddressField({ address = "", detail = "" }: { address?: string; 
       >
         <div className="flex items-center justify-between border-b py-2 pr-2 pl-4">
           <h2 className="text-base font-semibold">주소 검색</h2>
-          <Button type="button" variant="ghost" size="icon" onClick={() => dialog.current?.close()} aria-label="닫기" title="닫기">
-            <X aria-hidden />
-          </Button>
+          <Tip label="닫기" inline>
+            <Button type="button" variant="ghost" size="icon" onClick={() => dialog.current?.close()} aria-label="닫기">
+              <X aria-hidden />
+            </Button>
+          </Tip>
         </div>
         {failed ? (
           <p className="p-6 text-sm leading-normal text-muted-foreground">주소 검색을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.</p>

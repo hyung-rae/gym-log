@@ -178,3 +178,40 @@ export function DateTimePicker({ name, defaultValue = "", required }: { name: st
     </div>
   );
 }
+
+// 시작 시각만 고른다 (일정 추가 · 반복 바꾸기: 날짜는 따로). 값은 "HH:mm"
+export function TimePicker({ name, defaultValue = "", required }: { name: string; defaultValue?: string; required?: boolean }) {
+  const h0 = defaultValue.slice(0, 2);
+  const m0 = defaultValue.slice(3, 5) || "00";
+  const [hour, setHour] = useState(h0);
+  const [minute, setMinute] = useState(m0);
+  const hidden = useRef<HTMLInputElement>(null);
+  const minutes = (MINUTES.includes(m0) ? MINUTES : [...MINUTES, m0].sort()).map((m) => ({ value: m, label: `${m}분` }));
+
+  useEffect(() => {
+    const form = hidden.current?.form;
+    const reset = () => (setHour(h0), setMinute(m0));
+    form?.addEventListener("reset", reset);
+    return () => form?.removeEventListener("reset", reset);
+  }, [h0, m0]);
+
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {/* 시를 안 골랐으면 이 투명 input이 필수 검증 말풍선을 띄운다 */}
+      <div className="relative">
+        <Select defaultValue={h0} options={HOURS} placeholder="시" onChange={setHour} aria-label="시" />
+        <input
+          ref={hidden}
+          name={name}
+          value={hour ? `${hour}:${minute}` : ""}
+          required={required}
+          onChange={() => {}}
+          tabIndex={-1}
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-0"
+        />
+      </div>
+      <Select defaultValue={m0} options={minutes} onChange={setMinute} aria-label="분" />
+    </div>
+  );
+}

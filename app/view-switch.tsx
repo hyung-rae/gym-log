@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/app/tip";
 import { createContext, useContext, useState, useSyncExternalStore } from "react";
 import { icon } from "@/app/icons";
 import { SubmitButton } from "@/app/submit-button";
@@ -103,13 +104,12 @@ export function ViewSwitch({
         </div>
         <div role="group" aria-label="목록 보기" className="flex shrink-0 rounded-md bg-muted p-0.5">
           {OPTIONS.map((o) => (
+            <Tip key={o.view} label={o.label}>
             <button
-              key={o.view}
               type="button"
               onClick={() => save(id, o.view)}
               aria-pressed={view === o.view}
               aria-label={o.label}
-              title={o.label}
               className={`grid size-8 place-items-center rounded-sm pointer-coarse:size-11 ${
                 view === o.view
                   ? "bg-background text-foreground shadow-xs"
@@ -118,6 +118,7 @@ export function ViewSwitch({
             >
               {icon(o.d)}
             </button>
+            </Tip>
           ))}
         </div>
       </div>
@@ -133,7 +134,8 @@ export function SelectCheck({ id, label, locked }: { id: string; label: string; 
   const s = useContext(Selection);
   if (!s) return null;
   return (
-    <label className={BOX} title={locked || undefined}>
+    <Tip label={locked || null}>
+    <label className={BOX}>
       <input
         type="checkbox"
         className="size-4 accent-primary"
@@ -147,6 +149,7 @@ export function SelectCheck({ id, label, locked }: { id: string; label: string; 
         }}
       />
     </label>
+    </Tip>
   );
 }
 

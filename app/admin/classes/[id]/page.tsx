@@ -1,3 +1,5 @@
+import { Tip } from "@/app/tip";
+import { PtEndingNote } from "../pt-ending";
 import { Suspense } from "react";
 import { PageSkeleton as Loading } from "@/app/skeletons";
 import Link from "next/link";
@@ -15,17 +17,21 @@ import { fmt, kstDay } from "@/lib/time";
 import { CopyButton } from "@/app/copy-button";
 import { icon } from "@/app/icons";
 import { STATUS, STATUS_TONE } from "@/app/admin/members/status";
-import { addBooking, deleteClass, removeBooking, setAllAttended, setAttended, setCanceled, setSeriesCanceled, setWaived, updateClass } from "../actions";
-import { CanceledBadge, ClassFields, classFormData } from "../class-fields";
+import { FormDialog } from "@/app/form-dialog";
+import { TimePicker } from "@/app/date-picker";
+import { repeatLabel } from "@/lib/calendar";
+import { addBooking, deleteClass, endSchedule, removeBooking, replaceSchedule, setAllAttended, setAttended, setCanceled, setWaived, updateClass } from "../actions";
+import { WeekdayChips } from "../add-session";
+import { CanceledBadge, classFormData, SessionFields } from "../class-fields";
 
 async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[id]">) {
   const { id } = await params;
   const term = searchTerm((await searchParams).q);
   const { supabase, gymId, canWrite, userId } = await requireGym();
-  const [{ data: c }, { data: found }, { instructors, products }] = await Promise.all([
+  const [{ data: c }, { data: found }, { instructors }] = await Promise.all([
     supabase
       .from("classes")
-      .select("*, class_pass_products(product_id), class_bookings(member_id, attended, membership_id, waived, memberships(name), members(name, phone, status))")
+      .select("*, courses(archived_at, course_pass_products(pass_products(name))), course_schedules(weekdays, start_time, ends_on), class_bookings(member_id, attended, membership_id, waived, memberships(name), members(name, phone, status))")
       .eq("id", id)
       .maybeSingle(),
     term
@@ -68,22 +74,19 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
   const canceled = !!c.canceled_at;
   const remaining = c.capacity ? Math.max(0, c.capacity - bookings.length) : null;
 
-  // 반복 수업이면 이 회차 포함 이후 회차(이후 모두 수정·휴강 범위)와 바로 앞 회차
-  const [{ data: following }, { data: prev }] = c.series_id
-    ? await Promise.all([
-        supabase.from("classes").select("id, canceled_at").eq("series_id", c.series_id).gte("starts_at", c.starts_at).order("starts_at").order("id"),
-        supabase
-          .from("classes")
-          .select("id")
-          .eq("series_id", c.series_id)
-          .lt("starts_at", c.starts_at)
-          .order("starts_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-      ])
-    : [{ data: null }, { data: null }];
-  const followingCanceled = following?.filter((f) => f.canceled_at).length ?? 0;
-  const next = following?.[following.findIndex((f) => f.id === id) + 1];
+  // 수업에서 정한 것 (이름 · 정원 · 이용권은 수업 목록에서만 바꾼다)
+  const course = c.courses as unknown as { archived_at: string | null; course_pass_products: { pass_products: { name: string } }[] };
+  const passNames = course.course_pass_products.map((l) => l.pass_products.name);
+  // 반복 일정이면 반복 규칙과 앞 · 뒤 일정
+  const schedule = c.course_schedules as unknown as { weekdays: number[]; start_time: string; ends_on: string | null } | null;
+  const sibling = (after: boolean) => {
+    const q = supabase.from("classes").select("id").eq("schedule_id", c.schedule_id);
+    return (after ? q.gt("starts_at", c.starts_at) : q.lt("starts_at", c.starts_at)).order("starts_at", { ascending: after }).limit(1).maybeSingle();
+  };
+  const [{ data: prev }, { data: next }] = schedule ? await Promise.all([sibling(false), sibling(true)]) : [{ data: null }, { data: null }];
+  const day = kstDay(c.starts_at);
+  // 이 일정 날짜 전에 끝난 반복(끝낸 뒤 남은 예약 있는 일정): 바꾸기 · 끝내기를 숨긴다
+  const ended = !!schedule?.ends_on && schedule.ends_on < day;
 
   const hm = (iso: string) => fmt(iso, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const ends = new Date(Date.parse(c.starts_at) + c.duration_min * 60_000).toISOString();
@@ -105,13 +108,11 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
         tabTitle={c.title}
         description={
           <>
-            <Link
-              href={`/admin/classes?view=day&date=${kstDay(c.starts_at)}`}
-              title="그날 시간표 보기"
-              className="underline decoration-border underline-offset-4 hover:decoration-current"
-            >
-              {fmt(c.starts_at, { dateStyle: "full" })}
-            </Link>{" "}
+            <Tip label="그날 시간표 보기" side="bottom">
+              <Link href={`/admin/classes?view=day&date=${day}`} className="underline decoration-border underline-offset-4 hover:decoration-current">
+                {fmt(c.starts_at, { dateStyle: "full" })}
+              </Link>
+            </Tip>{" "}
             <span className="tabular-nums">
               {hm(c.starts_at)}–{hm(ends)}
             </span>{" "}
@@ -130,16 +131,17 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
             </SubmitButton>
           </form>
         )}
-        {/* 예약이 있으면 DB도 삭제를 거부한다(CLS04). 잘못 만든 수업 정리용 */}
+        {/* 예약이 있으면 DB도 삭제를 거부한다(CLS04). 반복 일정은 지워도 다시 생기지 않는다 */}
         {canEdit && !bookings.length && (
           <form action={deleteClass.bind(null, id)}>
-            <SubmitButton variant="destructive" confirm="수업이 삭제되고 되돌릴 수 없습니다. 삭제할까요?">
-              수업 삭제
+            <SubmitButton variant="destructive" confirm="이 일정이 삭제되고 되돌릴 수 없습니다. 삭제할까요?">
+              일정 삭제
             </SubmitButton>
           </form>
         )}
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
+      {isPrivate && c.schedule_id && !ended && !canceled && <PtEndingNote supabase={supabase} gymId={gymId} scheduleId={c.schedule_id} />}
 
       {canceled && (
         <Card>
@@ -182,8 +184,8 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
       </div>
 
       {/* 데스크톱: 위 숫자 카드 3칸에 열을 맞춰 왼쪽 2칸 예약자(현장 업무), 오른쪽 1칸 반복·수정. 모바일은 예약자가 먼저 */}
-      <div className={`grid gap-4 lg:items-start lg:gap-x-3 ${canEdit || following ? "lg:grid-cols-3" : ""}`}>
-        <Card className={canEdit || following ? "min-w-0 lg:col-span-2" : undefined}>
+      <div className={`grid gap-4 lg:items-start lg:gap-x-3 ${"lg:grid-cols-3"}`}>
+        <Card className="min-w-0 lg:col-span-2">
           <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold">예약자</h2>
@@ -200,7 +202,8 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
           {canEdit &&
             !canceled &&
             (remaining === 0 ? (
-              <p className="text-sm text-muted-foreground">정원이 찼습니다. 예약을 취소하거나 정원을 늘리면 더 받을 수 있습니다.</p>
+              // 개인 수업(PT)은 늘 1명이라 안내하지 않는다
+              !isPrivate && <p className="text-sm text-muted-foreground">정원이 찼습니다. 예약을 취소하거나 수업 목록에서 정원을 늘리면 더 받을 수 있습니다.</p>
             ) : (
               <MemberSearch
                 className="space-y-2"
@@ -238,9 +241,11 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
                     </Link>
                     {/* 정지·만료 회원의 예약은 남기고 표시만 (PRD §8 결정 3). 참석 체크 시 출석은 기록되지 않는다 */}
                     {b.members.status !== "active" && (
-                      <Badge variant="secondary" className={`shrink-0 ${STATUS_TONE[b.members.status]}`} title="참석 체크해도 출석은 기록되지 않습니다">
-                        {STATUS[b.members.status]}
-                      </Badge>
+                      <Tip label="참석 체크해도 출석은 기록되지 않습니다">
+                        <Badge variant="secondary" className={`shrink-0 ${STATUS_TONE[b.members.status]}`}>
+                          {STATUS[b.members.status]}
+                        </Badge>
+                      </Tip>
                     )}
                   </div>
                   <div className="text-xs text-muted-foreground tabular-nums">
@@ -298,72 +303,81 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
         </Card>
 
         <aside className="space-y-4">
-          {following && (
+          {schedule && (
             <Card>
               <CardContent className="space-y-3 text-sm">
-              <h2 className="text-base font-semibold">반복 수업</h2>
-              <p className="text-muted-foreground">
-                이 회차를 포함해 이후 {following.length}회가 남아 있습니다
-                {followingCanceled > 0 && ` (휴강 ${followingCanceled}회)`}.
-              </p>
-              {(prev || next) && (
-                <nav aria-label="회차 이동" className="flex gap-1.5">
-                  {prev && <Button asChild variant="outline"><Link href={`/admin/classes/${prev.id}`}>이전 회차</Link></Button>}
-                  {next && <Button asChild variant="outline"><Link href={`/admin/classes/${next.id}`}>다음 회차</Link></Button>}
-                </nav>
-              )}
-              <div className="flex flex-wrap gap-1.5">
-                {canEdit && followingCanceled < following.length && (
-                  <form action={setSeriesCanceled.bind(null, id, true)}>
-                    <SubmitButton
-                      variant="outline"
-                      confirm={`이 회차부터 이후 ${following.length}회를 모두 휴강할까요? 예약 기록은 남고, 예약 추가·취소와 참석 체크는 막힙니다.`}
-                    >
-                      이후 모두 휴강
-                    </SubmitButton>
-                  </form>
+                <h2 className="text-base font-semibold">반복</h2>
+                <p className="text-muted-foreground tabular-nums">
+                  {repeatLabel(schedule.weekdays, schedule.start_time)} · {ended ? "끝난 반복" : schedule.ends_on ? `${fmt(`${schedule.ends_on}T00:00:00+09:00`, { dateStyle: "medium" })}까지` : "계속"}
+                </p>
+                {(prev || next) && (
+                  <nav aria-label="일정 이동" className="flex gap-1.5">
+                    {prev && <Button asChild variant="outline"><Link href={`/admin/classes/${prev.id}`}>이전 일정</Link></Button>}
+                    {next && <Button asChild variant="outline"><Link href={`/admin/classes/${next.id}`}>다음 일정</Link></Button>}
+                  </nav>
                 )}
-                {canEdit && followingCanceled > 0 && (
-                  <form action={setSeriesCanceled.bind(null, id, false)}>
-                    <SubmitButton variant="ghost">이후 휴강 모두 취소</SubmitButton>
-                  </form>
+                {canEdit && !ended && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <FormDialog label="요일 · 시각 바꾸기" variant="ghost" title="반복 요일 · 시각 바꾸기" submitLabel="바꾸기" action={replaceSchedule.bind(null, id)} error={<ErrorNote searchParams={searchParams} />}>
+                      <fieldset className="space-y-2">
+                        <legend className="text-sm">요일</legend>
+                        <WeekdayChips defaultValue={schedule.weekdays} />
+                      </fieldset>
+                      <div className="label">
+                        시작 시각
+                        <TimePicker name="time" required defaultValue={schedule.start_time.slice(0, 5)} />
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        이 일정 날짜({fmt(c.starts_at, { month: "long", day: "numeric" })})부터 새 요일 · 시각으로 다시 만듭니다. 그날부터의 예약 없는 일정은 지우고, 예약이 있는 일정은 그대로 남깁니다.
+                      </p>
+                    </FormDialog>
+                    <form action={endSchedule.bind(null, id)}>
+                      <SubmitButton
+                        variant="ghost"
+                        className="hover:text-destructive"
+                        confirm={`${fmt(c.starts_at, { month: "long", day: "numeric" })}부터 반복을 끝낼까요? 이 일정을 포함해 그날부터의 예약 없는 일정은 지우고, 예약이 있는 일정은 남깁니다.`}
+                      >
+                        반복 끝내기
+                      </SubmitButton>
+                    </form>
+                  </div>
                 )}
-              </div>
               </CardContent>
             </Card>
           )}
 
-          {canEdit && (
           <Card>
-          <CardContent>
-            <h2 className="text-base font-semibold">수업 수정</h2>
-            <form action={updateClass.bind(null, id)} className="mt-4 grid gap-x-3 gap-y-5 sm:grid-cols-2 lg:grid-cols-1">
-              <ClassFields
-                c={c}
-                instructors={instructors}
-                products={products}
-                linked={(c.class_pass_products as { product_id: string }[]).map((l) => l.product_id)}
-                canAssign={canWrite}
-                me={userId}
-              />
-              {following && (
-                <fieldset className="space-y-1 sm:col-span-2 lg:col-span-1">
-                  <legend className="text-sm text-muted-foreground">적용 범위</legend>
-                  <div className="flex flex-wrap gap-x-4">
-                    <label className="inline-flex items-center gap-1.5 text-sm pointer-coarse:min-h-11">
-                      <input type="radio" name="scope" value="one" defaultChecked />이 수업만
-                    </label>
-                    <label className="inline-flex items-center gap-1.5 text-sm pointer-coarse:min-h-11">
-                      <input type="radio" name="scope" value="following" />이후 수업 모두 ({following.length}회)
-                    </label>
-                  </div>
-                  <p className="text-xs text-muted-foreground">이후 수업 모두: 날짜는 회차마다 그대로 두고 시각과 나머지 내용을 바꿉니다. 따로 고친 회차도 덮어씁니다.</p>
-                </fieldset>
-              )}
-              <SubmitButton className="sm:col-span-2 lg:col-span-1">저장</SubmitButton>
-            </form>
-          </CardContent>
+            <CardContent className="space-y-3 text-sm">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold">수업</h2>
+                {course.archived_at && <Badge variant="secondary">숨김</Badge>}
+                <Link href="/admin/classes?view=courses" className="ml-auto text-sm underline decoration-border underline-offset-4 hover:decoration-current">
+                  수업 목록에서 수정
+                </Link>
+              </div>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+                <dt className="text-muted-foreground">이름</dt>
+                <dd className="min-w-0 truncate">{c.title}</dd>
+                <dt className="text-muted-foreground">구분</dt>
+                <dd>{isPrivate ? "개인 수업(PT)" : "그룹 수업"}</dd>
+                <dt className="text-muted-foreground">정원</dt>
+                <dd className="tabular-nums">{c.capacity ? `${c.capacity}명` : "제한 없음"}</dd>
+                <dt className="text-muted-foreground">이용권</dt>
+                <dd>{passNames.length ? passNames.join(", ") : "없음 (회원이 직접 예약할 수 없음)"}</dd>
+              </dl>
+            </CardContent>
           </Card>
+
+          {canEdit && (
+            <Card>
+              <CardContent>
+                <h2 className="text-base font-semibold">이 일정만 수정</h2>
+                <form action={updateClass.bind(null, id)} className="mt-4 grid gap-x-3 gap-y-5 sm:grid-cols-2 lg:grid-cols-1">
+                  <SessionFields c={c} instructors={instructors} canAssign={canWrite} me={userId} />
+                  <SubmitButton className="sm:col-span-2 lg:col-span-1">저장</SubmitButton>
+                </form>
+              </CardContent>
+            </Card>
           )}
         </aside>
       </div>

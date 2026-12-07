@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/app/tip";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { SubmitButton } from "@/app/submit-button";
@@ -120,11 +121,13 @@ export function FormDialog({
             <h2 id={titleId} className="text-lg font-semibold">
               {title}
             </h2>
-            <Button type="button" variant="ghost" size="icon" onClick={close} aria-label="닫기" title="닫기 (Esc)" className="ml-auto">
+            <Tip label="닫기 (Esc)" inline>
+            <Button type="button" variant="ghost" size="icon" onClick={close} aria-label="닫기" className="ml-auto">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-4" aria-hidden>
                 <path d="M6 6l12 12M18 6 6 18" />
               </svg>
             </Button>
+            </Tip>
           </div>
 
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-2">

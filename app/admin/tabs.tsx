@@ -1,5 +1,6 @@
 "use client";
 
+import { Tip } from "@/app/tip";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore, type ComponentProps } from "react";
 import { ALL_NAV, isActive } from "./nav";
@@ -122,12 +123,16 @@ export function TabBar() {
       className="hidden h-11 shrink-0 items-center gap-1 overflow-x-auto bg-background px-2 lg:flex"
     >
       {/* 노션처럼 탭 앞에 뒤로·앞으로 */}
-      <button type="button" onClick={() => router.back()} aria-label="뒤로" title="뒤로" className={buttonVariants({ variant: "ghost", size: "icon-xs" }) + " shrink-0 pointer-coarse:size-11"}>
-        {icon(<path d="m15 6-6 6 6 6" />)}
-      </button>
-      <button type="button" onClick={() => router.forward()} aria-label="앞으로" title="앞으로" className={buttonVariants({ variant: "ghost", size: "icon-xs" }) + " mr-1 shrink-0 pointer-coarse:size-11"}>
-        {icon(<path d="m9 6 6 6-6 6" />)}
-      </button>
+      <Tip label="뒤로" side="bottom">
+        <button type="button" onClick={() => router.back()} aria-label="뒤로" className={buttonVariants({ variant: "ghost", size: "icon-xs" }) + " shrink-0 pointer-coarse:size-11"}>
+          {icon(<path d="m15 6-6 6 6 6" />)}
+        </button>
+      </Tip>
+      <Tip label="앞으로" side="bottom">
+        <button type="button" onClick={() => router.forward()} aria-label="앞으로" className={buttonVariants({ variant: "ghost", size: "icon-xs" }) + " mr-1 shrink-0 pointer-coarse:size-11"}>
+          {icon(<path d="m9 6 6 6-6 6" />)}
+        </button>
+      </Tip>
       <DndContext id="tab-bar" sensors={sensors} collisionDetection={closestCenter} onDragEnd={move}>
         <SortableContext items={tabs} strategy={horizontalListSortingStrategy}>
           {tabs.map((t) => {
@@ -180,17 +185,18 @@ export function TabBar() {
           })}
         </SortableContext>
       </DndContext>
+      <Tip label="새 탭" side="bottom">
       <button
         type="button"
         onClick={add}
         aria-label="새 탭"
-        title="새 탭"
         className="ml-0.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-3.5" aria-hidden>
           <path d="M12 5v14M5 12h14" />
         </svg>
       </button>
+      </Tip>
     </div>
   );
 }

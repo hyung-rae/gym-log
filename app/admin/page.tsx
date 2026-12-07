@@ -14,7 +14,7 @@ import { addDays, fmt, kstDay, todayStartISO } from "@/lib/time";
 import { SOON_DAYS } from "@/lib/membership";
 import { passWarning } from "./members/status";
 import { cancelCheckIn, checkIn } from "./actions";
-import { EndingSeries } from "./classes/ending-series";
+import { PtEndingCard } from "./classes/pt-ending";
 
 // 출석 메뉴를 없애고(2026-12-07 기획안) 오늘 출석 목록 · 출석 처리를 대시보드에 둔다
 async function Dashboard({ searchParams }: PageProps<"/admin">) {
@@ -22,6 +22,10 @@ async function Dashboard({ searchParams }: PageProps<"/admin">) {
   const term = searchTerm((await searchParams).q);
   const today = todayStartISO();
   const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString();
+
+  // 반복 일정을 채운다 (끝 없는 반복이라 화면을 열 때 4주 앞까지 만든다. 수업 PRD §11)
+  const ensured = await supabase.rpc("ensure_classes", { p_gym_id: gymId, p_through: addDays(kstDay(), 28) });
+  if (ensured.error) throw ensured.error;
 
   // 이용 중 = 활성 상태 + 오늘 유효한 이용권 (회원 PRD S-4)
   const using = () => supabase.from("member_overview").select("*", { count: "exact", head: true }).eq("gym_id", gymId).eq("status", "active").eq("has_valid_pass", true);
@@ -87,7 +91,6 @@ async function Dashboard({ searchParams }: PageProps<"/admin">) {
         {canWrite && <Button asChild><Link href="/admin/members?new">회원 추가</Link></Button>}
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
-      <EndingSeries supabase={supabase} gymId={gymId} />
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         {stats.map((s) => (
@@ -108,6 +111,8 @@ async function Dashboard({ searchParams }: PageProps<"/admin">) {
           </Link>
         ))}
       </div>
+
+      <PtEndingCard supabase={supabase} gymId={gymId} />
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card>

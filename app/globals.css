@@ -17,6 +17,15 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+  /* 수업 색: 시간표에서 수업끼리 구분 (ui-guidelines 4절). 클래스는 lib/calendar.ts COURSE_TONES로만 쓴다 */
+  --color-course-1: var(--course-1);
+  --color-course-2: var(--course-2);
+  --color-course-3: var(--course-3);
+  --color-course-4: var(--course-4);
+  --color-course-5: var(--course-5);
+  --color-course-6: var(--course-6);
+  --color-course-7: var(--course-7);
+  --color-course-8: var(--course-8);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -68,6 +77,14 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
+  --course-1: oklch(0.62 0.17 255);
+  --course-2: oklch(0.62 0.17 160);
+  --course-3: oklch(0.62 0.17 295);
+  --course-4: oklch(0.62 0.17 50);
+  --course-5: oklch(0.62 0.17 350);
+  --course-6: oklch(0.62 0.17 205);
+  --course-7: oklch(0.62 0.17 125);
+  --course-8: oklch(0.62 0.17 20);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -105,6 +122,14 @@
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);
+    --course-1: oklch(0.74 0.14 255);
+    --course-2: oklch(0.74 0.14 160);
+    --course-3: oklch(0.74 0.14 295);
+    --course-4: oklch(0.74 0.14 50);
+    --course-5: oklch(0.74 0.14 350);
+    --course-6: oklch(0.74 0.14 205);
+    --course-7: oklch(0.74 0.14 125);
+    --course-8: oklch(0.74 0.14 20);
     --chart-1: oklch(0.87 0 0);
     --chart-2: oklch(0.556 0 0);
     --chart-3: oklch(0.439 0 0);

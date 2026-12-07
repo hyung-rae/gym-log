@@ -16,7 +16,7 @@ export function MemberPicker() {
   const search = () => term.trim() && start(async () => setFound(await findMembers(term)));
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm">회원 <span className="text-xs text-muted-foreground">이 회원의 예약이 모든 회차에 함께 들어갑니다</span></legend>
+      <legend className="text-sm">회원 <span className="text-xs text-muted-foreground">이 회원의 예약이 일정마다 함께 들어갑니다</span></legend>
       <div className="flex gap-2">
         <Input
           type="search"

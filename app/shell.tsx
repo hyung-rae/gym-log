@@ -1,3 +1,4 @@
+import { Tip } from "@/app/tip";
 import { Suspense, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -51,13 +52,14 @@ export function AppShell({
                 <SideProfile me={me} />
               </Suspense>
               <form action={signOut}>
+                <Tip label="로그아웃">
                 <button
-                  title="로그아웃"
                   aria-label="로그아웃"
                   className="grid size-9 shrink-0 place-items-center rounded-lg text-sidebar-foreground/70 pointer-coarse:size-11 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                 >
                   {logoutIcon}
                 </button>
+                </Tip>
               </form>
             </div>
           }
@@ -76,7 +78,8 @@ export function AppShell({
             </Suspense>
           </header>
 
-          <main className="flex-1 bg-background lg:overflow-y-auto">
+          {/* relative: 선택 상자 · 날짜 칸의 숨은 입력(absolute)이 이 스크롤 영역 안에 머물게 한다. 없으면 문서 전체가 스크롤되어 사이드바 아래가 드러난다 */}
+          <main className="relative flex-1 bg-background lg:overflow-y-auto">
             <div className={`mx-auto ${width} px-4 pt-4 pb-20 lg:px-12 lg:pt-8 lg:pb-16`}>
               {notice}
               {children}
@@ -101,7 +104,7 @@ async function SideProfile({ me }: { me: Promise<Profile> }) {
 async function HeaderProfile({ me }: { me: Promise<Profile> }) {
   const p = await me;
   return (
-    <Link href={p.href} aria-label="내 정보" title="내 정보" className="ml-auto grid size-11 place-items-center rounded-full hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+    <Link href={p.href} aria-label="내 정보" className="ml-auto grid size-11 place-items-center rounded-full hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
       <Avatar src={p.avatar} name={p.name} className="size-8 bg-accent text-xs text-accent-foreground" />
     </Link>
   );

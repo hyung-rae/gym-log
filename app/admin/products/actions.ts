@@ -16,7 +16,7 @@ const terms = (fd: FormData) => {
   };
 };
 
-// 상품을 만들며 고른 반복 수업의 앞으로 회차에 바로 연결한다
+// 상품을 만들며 고른 수업에 바로 연결한다 (수업 ↔ 이용권은 수업 단위, course_pass_products)
 export async function createProduct(fd: FormData) {
   const { supabase, gymId } = await requireGym();
   const { data, error } = await supabase
@@ -25,17 +25,11 @@ export async function createProduct(fd: FormData) {
     .select("id")
     .single();
   failIf(error, BACK);
-  const series = fd.getAll("series").map(String);
-  if (series.length) {
-    const { data: classes, error: e1 } = await supabase
-      .from("classes")
-      .select("id")
-      .in("series_id", series)
-      .gte("starts_at", new Date().toISOString());
-    failIf(e1, BACK);
+  const courses = fd.getAll("courses").map(String);
+  if (courses.length) {
     const { error: e2 } = await supabase
-      .from("class_pass_products")
-      .insert(classes!.map((c) => ({ gym_id: gymId, class_id: c.id, product_id: data!.id })));
+      .from("course_pass_products")
+      .insert(courses.map((course_id) => ({ gym_id: gymId, course_id, product_id: data!.id })));
     failIf(e2, BACK);
   }
   done(BACK, "product_created");
