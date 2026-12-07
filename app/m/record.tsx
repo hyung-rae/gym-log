@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { CanceledBadge } from "@/app/admin/classes/class-fields";
 
-export type RecordPass = Pass & PassUsage & { name: string; allows_entry: boolean };
+export type RecordPass = Pass & PassUsage & { name: string };
 type MemberRecord = {
   passes: RecordPass[];
   checkins: string[];

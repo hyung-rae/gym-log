@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireGym } from "@/lib/gym";
-import { done, failIf, memberFilter, searchTerm, text } from "@/lib/form";
+import { done, failIf, fmtPhone, memberFilter, searchTerm, text } from "@/lib/form";
 import { localInputToISO } from "@/lib/time";
 
 // 강사: 대표는 고른 값(비우면 미정), 직원은 본인 (DB도 직원이 남을 강사로 넣는 것을 RLS로 막는다)
@@ -15,7 +15,8 @@ export async function findMembers(term: string) {
   const t = searchTerm(term);
   if (!t) return [];
   const { data } = await supabase.from("members").select("id, name, phone").eq("gym_id", gymId).eq("status", "active").or(memberFilter(t)).order("name").limit(20);
-  return data ?? [];
+  // 전화번호는 여기서 화면 모양으로 (클라이언트가 lib/form(next/cache)을 불러오지 않게)
+  return (data ?? []).map((m) => ({ ...m, phone: fmtPhone(m.phone) }));
 }
 
 export async function createClass(fd: FormData) {

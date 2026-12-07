@@ -4,6 +4,8 @@ import { ErrorNote } from "@/app/error-note";
 import { PageHeader } from "@/app/page-header";
 import { SubmitButton } from "@/app/submit-button";
 import { FormDialog } from "@/app/form-dialog";
+import { Hint } from "@/app/hint";
+import { MultiSelect } from "@/app/multi-select";
 import { Select } from "@/app/select";
 import { ViewSwitch } from "@/app/view-switch";
 import { InlineName } from "@/app/admin/inline-name";
@@ -15,7 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireGym } from "@/lib/gym";
 import { passTerms } from "@/lib/membership";
 import { fmt } from "@/lib/time";
-import { createProduct, deleteProduct, renameProduct, setArchived } from "./actions";
+import { createProduct, deleteProduct, renameProduct, setArchived, updateProduct } from "./actions";
 
 const WEEKDAY = ["", "월", "화", "수", "목", "금", "토", "일"];
 
@@ -34,7 +36,7 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
   const [{ data: products, error }, { data: upcoming, error: e2 }] = await Promise.all([
     supabase
       .from("pass_products")
-      .select("id, name, duration_months, duration_days, total_count, weekly_limit, allows_entry, archived_at, created_at, memberships(count), class_pass_products(count)")
+      .select("id, name, duration_months, duration_days, total_count, weekly_limit, archived_at, created_at, memberships(count), class_pass_products(count)")
       .eq("gym_id", gymId)
       .order("archived_at", { nullsFirst: true })
       .order("created_at"),
@@ -52,6 +54,10 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
 
   const actions = (p: (typeof products)[number]) => (
     <div className="flex justify-end gap-1">
+      <FormDialog label="수정" variant="ghost" title={`‘${p.name}’ 수정`} submitLabel="저장" action={updateProduct.bind(null, p.id)} error={<ErrorNote searchParams={searchParams} />}>
+        {issued(p) > 0 && <p className="text-sm text-muted-foreground">이미 발급한 이용권 {issued(p)}건은 그대로입니다. 새로 발급하는 이용권부터 바뀝니다.</p>}
+        <TermFields p={p} />
+      </FormDialog>
       <form action={setArchived.bind(null, p.id, !p.archived_at)}>
         <SubmitButton variant="ghost">{p.archived_at ? "다시 판매" : "판매 중지"}</SubmitButton>
       </form>
@@ -76,40 +82,14 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
             이름
             <Input name="name" required maxLength={40} placeholder="예: 그룹 PT 3개월 주 2회" />
           </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="label">
-              기간
-              <Input name="duration" type="number" min={1} max={3650} required defaultValue={1} />
-            </label>
-            <label className="label">
-              단위
-              <Select name="unit" defaultValue="months" options={[{ value: "months", label: "개월" }, { value: "days", label: "일" }]} />
-            </label>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="label">
-              총 횟수 <span>비우면 제한 없음</span>
-              <Input name="total_count" type="number" min={1} max={1000} placeholder="제한 없음" />
-            </label>
-            <label className="label">
-              주 횟수 <span>월~일 예약 수</span>
-              <Input name="weekly_limit" type="number" min={1} max={50} placeholder="제한 없음" />
-            </label>
-          </div>
-          <label className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
-            <input type="checkbox" name="allows_entry" className="size-4 accent-primary" />
-            입장 가능 <span className="text-xs text-muted-foreground">키오스크로 출석할 수 있습니다 (헬스 이용권)</span>
-          </label>
+          <TermFields />
           {series.length > 0 && (
-            <fieldset className="space-y-1.5">
-              <legend className="text-sm">이 상품으로 예약할 수 있는 반복 수업 <span className="text-xs text-muted-foreground">(선택, 앞으로 회차에 연결)</span></legend>
-              {series.map((s) => (
-                <label key={s.id} className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
-                  <input type="checkbox" name="series" value={s.id} className="size-4 shrink-0 accent-primary" />
-                  <span className="min-w-0 truncate">{s.label}</span>
-                </label>
-              ))}
-            </fieldset>
+            <div className="label">
+              <span className="flex items-center gap-1">
+                예약할 수 있는 반복 수업 <Hint label="예약할 수 있는 반복 수업">고른 반복 수업의 앞으로 회차에 이 상품을 연결합니다. 나중에 수업의 ‘이후 모두’ 수정으로도 바꿀 수 있습니다</Hint>
+              </span>
+              <MultiSelect name="series" aria-label="예약할 수 있는 반복 수업" options={series.map((s) => ({ value: s.id, label: s.label }))} />
+            </div>
           )}
         </FormDialog>
       </PageHeader>
@@ -171,6 +151,40 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
         </p>
       )}
     </div>
+  );
+}
+
+// 기간 · 횟수 칸 (추가 · 수정 같음)
+type Terms = { duration_months: number | null; duration_days: number | null; total_count: number | null; weekly_limit: number | null };
+function TermFields({ p }: { p?: Terms }) {
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="label">
+          기간
+          <Input name="duration" type="number" min={1} max={3650} required defaultValue={p ? (p.duration_months ?? p.duration_days ?? 1) : 1} />
+        </label>
+        <label className="label">
+          단위
+          <Select name="unit" defaultValue={p?.duration_days ? "days" : "months"} options={[{ value: "months", label: "개월" }, { value: "days", label: "일" }]} />
+        </label>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {/* 도움말 버튼이 label 안에 있으면 버튼이 라벨 대상이 되므로 div + aria-label */}
+        <div className="label">
+          <span className="flex items-center gap-1">
+            총 횟수 <Hint label="총 횟수">비우면 제한 없음</Hint>
+          </span>
+          <Input name="total_count" aria-label="총 횟수" type="number" min={1} max={1000} placeholder="제한 없음" defaultValue={p?.total_count ?? undefined} />
+        </div>
+        <div className="label">
+          <span className="flex items-center gap-1">
+            주 횟수 <Hint label="주 횟수">월~일 예약 수. 비우면 제한 없음</Hint>
+          </span>
+          <Input name="weekly_limit" aria-label="주 횟수" type="number" min={1} max={50} placeholder="제한 없음" defaultValue={p?.weekly_limit ?? undefined} />
+        </div>
+      </div>
+    </>
   );
 }
 

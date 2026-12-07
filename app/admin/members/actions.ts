@@ -68,7 +68,7 @@ export async function deleteMembers(fd: FormData) {
 }
 
 // 이용권은 상품에서만 발급한다 (기획안 #plan-pass): 상품 · 시작일만 넣으면 DB(membership_from_product)가
-// 종료일 · 횟수 · 입장을 상품에서 채운다. 이름을 비우면 상품 이름. 날짜 검증(2/31 등)은 DB date 형변환(22008)
+// 종료일 · 횟수를 상품에서 채운다. 이름을 비우면 상품 이름. 날짜 검증(2/31 등)은 DB date 형변환(22008)
 export async function createMembership(memberId: string, fd: FormData) {
   const { supabase, gymId } = await requireGym();
   const { error } = await supabase.from("memberships").insert({
@@ -83,7 +83,7 @@ export async function createMembership(memberId: string, fd: FormData) {
   done(`/admin/members/${memberId}`, "pass_created");
 }
 
-// 발급 뒤에는 이름 · 날짜 · 메모만 고친다 (상품 · 횟수 · 입장은 DB 권한이 없다)
+// 발급 뒤에는 이름 · 날짜 · 메모만 고친다 (상품 · 횟수는 DB 권한이 없다)
 const passFields = (fd: FormData) => ({ name: text(fd, "name"), starts_on: text(fd, "starts_on"), ends_on: text(fd, "ends_on"), memo: text(fd, "memo") });
 
 // member_id 조건: bind된 memberId가 실제 이용권 주인과 다르면 아무것도 바뀌지 않는다

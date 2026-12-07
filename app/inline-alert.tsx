@@ -13,13 +13,18 @@ export function InlineAlert({ children }: { children: React.ReactNode }) {
     url.searchParams.delete("error");
     window.history.replaceState(null, "", url); // Next가 useSearchParams에 반영해 위에서 숨겨진다
   };
+  return <AlertBox onClose={close}>{children}</AlertBox>;
+}
+
+// 같은 모양, 닫기는 부르는 쪽이 정한다 (제출 전 검사 FormCheck)
+export function AlertBox({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
     <div role="alert" className="flex items-center gap-2 rounded-md bg-destructive/10 py-1 pr-1 pl-3 text-sm text-destructive">
       <CircleAlert aria-hidden className="size-4 shrink-0" />
       <p className="min-w-0 flex-1 py-1">{children}</p>
       <button
         type="button"
-        onClick={close}
+        onClick={onClose}
         aria-label="안내 닫기"
         className="grid size-7 shrink-0 place-items-center rounded-md pointer-coarse:size-11 hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-destructive/40"
       >

@@ -2,6 +2,9 @@ import { DatePicker, DateTimePicker } from "@/app/date-picker";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/app/select";
+import { MultiSelect } from "@/app/multi-select";
+import { Hint } from "@/app/hint";
+import { FormCheck } from "@/app/form-check";
 import { MemberPicker } from "./member-picker";
 import { isoToLocalInput } from "@/lib/time";
 import type { Supabase } from "@/lib/supabase/server";
@@ -58,6 +61,7 @@ export function ClassFields({
   return (
     // 등록 팝업은 세로로 쌓고, 수정 폼에서는 칸들이 바깥 grid에 바로 들어가게 contents
     <div className={c ? "contents" : "group/kind space-y-4"}>
+      <FormCheck rule="class" kind={c?.kind} startsOn={c && isoToLocalInput(c.starts_at).slice(0, 10)} />
       <label className="label">
         수업명
         <Input name="title" required placeholder="예: 스피닝, 그룹 PT" defaultValue={c?.title} />
@@ -81,17 +85,29 @@ export function ClassFields({
           {fixed}
         </p>
       ) : (
-        <label className="label">
-          강사 <span>{privateOnly ? "개인 수업은 필수" : "개인 수업(PT)은 필수"}</span>
+        // 도움말 버튼이 label 안에 있으면 버튼이 라벨 대상이 되므로 div + aria-label
+        <div className="label">
+          <span className="flex items-center gap-1">
+            강사 <Hint label="강사">{privateOnly ? "개인 수업은 강사가 필수입니다." : "개인 수업(PT)은 강사가 필수입니다."} 강사는 직원 메뉴에서 추가한 직원 중에서 고릅니다.</Hint>
+          </span>
           <Select
             name="instructor_id"
-            defaultValue={c ? (c.instructor_id ?? "") : me}
+            aria-label="강사"
+            defaultValue={c?.instructor_id ?? ""}
             options={[{ value: "", label: "강사 미정" }, ...instructors.map((i) => ({ value: i.user_id, label: i.name }))]}
           />
-        </label>
+        </div>
       )}
       <label className="label">
-        시작 시간
+        {c ? (
+          "시작 시간"
+        ) : (
+          // 등록 팝업에서 반복 요일을 고르면 라벨만 바꾼다 (CSS, 요일 칩은 같은 form 안 RepeatFields)
+          <span>
+            <span className="in-[form:has([name=weekdays]:checked)]:hidden">시작 시간</span>
+            <span className="hidden in-[form:has([name=weekdays]:checked)]:inline">첫 수업 날짜 · 시간</span>
+          </span>
+        )}
         <DateTimePicker name="starts_at" required defaultValue={c && isoToLocalInput(c.starts_at)} />
       </label>
       <div className="grid grid-cols-2 gap-3">
@@ -113,19 +129,22 @@ export function ClassFields({
           <MemberPicker />
         </div>
       )}
-      <fieldset className="space-y-1.5">
-        <legend className="text-sm">
-          쓸 수 있는 이용권 <span className="text-xs text-muted-foreground">이 이용권이 있는 회원이 예약할 수 있고, 예약마다 1회 사용</span>
-        </legend>
-        {shown.map((p) => (
-          <label key={p.id} className="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
-            <input type="checkbox" name="product_ids" value={p.id} defaultChecked={linked.includes(p.id)} className="size-4 shrink-0 accent-primary" />
-            <span className="min-w-0 truncate">{p.name}</span>
-            {p.archived_at && <span className="text-xs text-muted-foreground">판매 중지</span>}
-          </label>
-        ))}
-        {!shown.length && <p className="text-xs text-muted-foreground">이용권 상품이 없습니다. 설정의 ‘이용권 상품’에서 만들면 여기서 고를 수 있습니다.</p>}
-      </fieldset>
+      <div className="label">
+        <span className="flex items-center gap-1">
+          쓸 수 있는 이용권 <Hint label="쓸 수 있는 이용권">이 이용권이 있는 회원이 예약할 수 있고, 예약마다 1회 사용합니다. 고르지 않으면 회원이 직접 예약할 수 없습니다</Hint>
+        </span>
+        {shown.length ? (
+          <MultiSelect
+            name="product_ids"
+            aria-label="쓸 수 있는 이용권"
+            defaultValue={linked}
+            placeholder="선택 안 함"
+            options={shown.map((p) => ({ value: p.id, label: p.name, note: p.archived_at ? "판매 중지" : undefined }))}
+          />
+        ) : (
+          <p className="text-xs font-normal text-muted-foreground">이용권 상품이 없습니다. 설정의 ‘이용권 상품’에서 만들면 여기서 고를 수 있습니다.</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -136,7 +155,12 @@ const WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"]; // 값은 IS
 export function RepeatFields() {
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm text-muted-foreground">매주 반복 (선택)</legend>
+      <legend className="flex items-center gap-1 text-sm text-muted-foreground">
+        매주 반복 (선택)
+        <Hint label="매주 반복">
+          요일을 고르면 첫 수업 날짜부터 매주 같은 시각에 만듭니다. 그 날짜가 고른 요일이 아니면 다음 해당 요일부터 시작합니다. 최대 100개.
+        </Hint>
+      </legend>
       <div className="flex flex-wrap gap-1.5">
         {WEEKDAYS.map((d, i) => (
           // 요일 칩: 체크박스는 숨기고 고르면 주색으로 채운다 (키보드 포커스는 칩 윤곽으로)
@@ -159,9 +183,7 @@ export function RepeatFields() {
           <Input name="count" type="number" min={1} max={100} />
         </label>
       </div>
-      <p className="text-xs text-muted-foreground">
-        요일을 고르면 시작 시간의 날짜부터 매주 같은 시각에 만듭니다. 시작 날짜가 고른 요일이 아니면 다음 해당 요일부터 시작합니다. 종료일이나 횟수 중 하나만 입력해 주세요. 최대 100개.
-      </p>
+      <p className="text-xs text-muted-foreground">종료일이나 횟수 중 하나만 입력해 주세요.</p>
     </fieldset>
   );
 }

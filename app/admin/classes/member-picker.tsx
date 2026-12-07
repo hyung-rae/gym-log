@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fmtPhone } from "@/lib/form";
 import { findMembers } from "./actions";
 
 type Found = { id: string; name: string; phone: string | null };
@@ -44,7 +43,7 @@ export function MemberPicker() {
               <label className="flex items-center gap-2 py-1.5 pointer-coarse:min-h-11">
                 <input type="radio" name="member_id" value={m.id} className="accent-primary" />
                 <span className="font-medium">{m.name}</span>
-                <span className="text-muted-foreground tabular-nums">{fmtPhone(m.phone)}</span>
+                <span className="text-muted-foreground tabular-nums">{m.phone}</span>
               </label>
             </li>
           ))}

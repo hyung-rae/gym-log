@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 // 빈 문자열은 null로. 숫자 변환도 하지 않는다: Postgres가 형변환·제약 검사를 하고 잘못되면 22P02 등으로 거부한다.
@@ -17,6 +18,7 @@ export function memberFilter(term: string) {
 
 // 성공 알림: 코드만 ?notice=로 넘기고 문구는 app/toaster.tsx의 NOTICES가 정한다 (URL로 문구를 받지 않는 이유는 failIf와 같다)
 export function done(path: string, notice: string): never {
+  revalidatePath(path.split("?")[0]); // 같은 화면으로 두 번째 저장해도 예전 화면 캐시를 보이지 않게
   redirect(`${path}${path.includes("?") ? "&" : "?"}notice=${notice}`); // 경로에 쿼리가 이미 있으면 & (회원 화면 /m?gym=…)
 }
 

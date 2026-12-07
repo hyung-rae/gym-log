@@ -6,21 +6,23 @@ import { done, failIf, text } from "@/lib/form";
 // 이용권 상품 (owner 전용, RLS can_write). 발급된 이용권은 상품 값을 복사해 두므로 상품을 고쳐도 이미 준 이용권은 그대로다
 const BACK = "/admin/products";
 
-// 기간은 숫자 + 단위(개월/일) 한 칸. 상품을 만들며 고른 반복 수업의 앞으로 회차에 바로 연결한다
+// 기간은 숫자 + 단위(개월/일) 한 칸. 비운 횟수는 제한 없음(null)
+const terms = (fd: FormData) => {
+  const days = text(fd, "unit") === "days";
+  return {
+    duration_months: days ? null : text(fd, "duration"),
+    duration_days: days ? text(fd, "duration") : null,
+    total_count: text(fd, "total_count"),
+    weekly_limit: text(fd, "weekly_limit"),
+  };
+};
+
+// 상품을 만들며 고른 반복 수업의 앞으로 회차에 바로 연결한다
 export async function createProduct(fd: FormData) {
   const { supabase, gymId } = await requireGym();
-  const days = text(fd, "unit") === "days";
   const { data, error } = await supabase
     .from("pass_products")
-    .insert({
-      gym_id: gymId,
-      name: text(fd, "name"),
-      duration_months: days ? null : text(fd, "duration"),
-      duration_days: days ? text(fd, "duration") : null,
-      total_count: text(fd, "total_count"),
-      weekly_limit: text(fd, "weekly_limit"),
-      allows_entry: fd.get("allows_entry") === "on",
-    })
+    .insert({ gym_id: gymId, name: text(fd, "name"), ...terms(fd) })
     .select("id")
     .single();
   failIf(error, BACK);
@@ -38,6 +40,14 @@ export async function createProduct(fd: FormData) {
     failIf(e2, BACK);
   }
   done(BACK, "product_created");
+}
+
+// 기간 · 횟수 수정. 이미 발급한 이용권은 발급 때 복사한 값 그대로다
+export async function updateProduct(id: string, fd: FormData) {
+  const { supabase } = await requireGym();
+  const { error } = await supabase.from("pass_products").update(terms(fd)).eq("id", id);
+  failIf(error, BACK);
+  done(BACK, "saved");
 }
 
 export async function renameProduct(id: string, fd: FormData) {

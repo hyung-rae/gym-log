@@ -18,6 +18,7 @@ export function FormDialog({
   submitLabel = "등록",
   error,
   openParam,
+  variant,
   children,
 }: {
   label: string;
@@ -26,6 +27,7 @@ export function FormDialog({
   submitLabel?: string;
   error?: React.ReactNode;
   openParam?: string; // 이 쿼리(?new 등)로 들어오면 바로 연다
+  variant?: "ghost"; // 목록 행의 수정 버튼(+ 아이콘 없음)
   children: React.ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -83,10 +85,12 @@ export function FormDialog({
 
   return (
     <>
-      <Button type="button" onClick={open}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-3.5" aria-hidden>
-          <path d="M12 5v14M5 12h14" />
-        </svg>
+      <Button type="button" variant={variant} onClick={open}>
+        {!variant && (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-3.5" aria-hidden>
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        )}
         {label}
       </Button>
 

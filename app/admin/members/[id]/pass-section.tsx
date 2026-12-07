@@ -1,5 +1,6 @@
 import { DatePicker } from "@/app/date-picker";
 import { MoreSummary } from "@/app/more-summary";
+import { FormCheck } from "@/app/form-check";
 import { Select } from "@/app/select";
 import { FormDialog } from "@/app/form-dialog";
 import { SubmitButton } from "@/app/submit-button";
@@ -21,18 +22,17 @@ export type PassRow = Pass & {
   memo: string | null;
   total_count: number | null;
   weekly_limit: number | null;
-  allows_entry: boolean;
   membership_holds: Hold[];
 };
 // 이 이용권으로 잡은 예약 (최근 순). counted: 1회 사용 (돌려주지 않았고 휴강 아님)
 export type Use = { class_id: string; title: string; starts_at: string; counted: boolean; waived: boolean; canceled: boolean };
-export type Product = { id: string; name: string; duration_months: number | null; duration_days: number | null; total_count: number | null; weekly_limit: number | null; allows_entry: boolean };
+export type Product = { id: string; name: string; duration_months: number | null; duration_days: number | null; total_count: number | null; weekly_limit: number | null };
 
-// "10회 중 3회 사용 · 남은 7회 · 이번 주 1/2회 · 입장 가능"
+// "10회 중 3회 사용 · 남은 7회 · 이번 주 1/2회"
 function usage(p: PassRow, uses: Use[], week: [string, string]) {
   const used = uses.filter((u) => u.counted);
   const week_used = used.filter((u) => u.starts_at >= week[0] && u.starts_at < week[1]).length;
-  return [usageLine({ ...p, used: used.length, week_used }), p.allows_entry && "입장 가능"].filter(Boolean).join(" · ");
+  return usageLine({ ...p, used: used.length, week_used });
 }
 
 const holdDays = (h: Hold) => Math.round((Date.parse(h.ends_on!) - Date.parse(h.starts_on)) / 86_400_000);
@@ -157,6 +157,7 @@ export function PassSection({
                 </ul>
                 {canWrite && (
                 <form action={updateMembership.bind(null, memberId, p.id)} className="grid gap-3 pb-3 pt-1 sm:grid-cols-2">
+                  <FormCheck rule="pass" />
                   <label className="label">
                     이름
                     <Input name="name" defaultValue={p.name} required />

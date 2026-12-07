@@ -120,12 +120,12 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 | `Button asChild` + `Link` | 버튼 모양 링크. 트리거처럼 `Button`을 못 쓰는 곳은 `buttonVariants({ variant })` |
 | `SubmitButton` | 폼 제출. `Button`을 감싸 같은 `variant`/`size`를 받는다 (7절) |
 | `Input` / `Textarea` | 텍스트 입력. 선택·날짜는 아래 컴포넌트를 쓴다 |
-| `.label` (CSS) | `<label className="label">라벨 <Input …/></label>` 처럼 입력을 감싸는 세로형 라벨. 힌트는 `<span className="font-normal text-muted-foreground">` (행간은 `.label > span`이 `leading-normal`로) |
+| `.label` (CSS) | `<label className="label">라벨 <Input …/></label>` 처럼 입력을 감싸는 세로형 라벨. 힌트는 `<span className="font-normal text-muted-foreground">` (행간은 `.label > span`이 `leading-normal`로). 짧은 입력 두 칸이 나란한 곳(이용권 상품의 총 · 주 횟수)처럼 힌트 줄이 라벨을 두 줄로 만들면 라벨 옆 `Hint`(`app/hint.tsx`, (?) 툴팁: 마우스는 올리면, 터치는 누르면, 팝업 안에서도 보임)로 옮긴다. 버튼이 `<label>` 안에 있으면 라벨 대상이 버튼이 되므로 그 칸은 `<div className="label">` + 입력에 `aria-label` |
 | `Card` + `CardHeader`·`CardTitle`·`CardDescription`·`CardAction`·`CardContent` | 내용 묶음. 목록 카드는 `size="sm"` |
 | `Badge` + 톤 | 상태 표시. 회원 상태는 `STATUS_TONE` ([`members/status.ts`](../../app/admin/members/status.ts)) |
 | `Table` … `TableCell` / `.row-link` | 목록 표 (아래 6절) |
 | `Skeleton` | 로딩 자리표시 |
-| `Select`·`Popover` | `app/select.tsx`·`app/date-picker.tsx` 안에서만 쓴다 (7절). 예외: 회원 사이드바 체육관 전환 드롭다운(`MemberGyms`)은 링크 목록이라 `Popover` |
+| `Select`·`Popover` | `app/select.tsx`·`app/multi-select.tsx`·`app/date-picker.tsx`·`app/hint.tsx` 안에서만 쓴다 (7절). 예외: 회원 사이드바 체육관 전환 드롭다운(`MemberGyms`)은 링크 목록이라 `Popover` |
 
 새 공통 패턴이 3곳 이상에서 반복되면 그때 컴포넌트나 `globals.css` 클래스로 올린다.
 
@@ -174,6 +174,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
   - 네이티브 `<dialog>`(`showModal`)로 화면 가운데 열린다: 폭 448px(모바일은 좌우 16px 여백), shadcn Dialog 모양(`bg-background rounded-lg border shadow-lg`), 화면 전체에 어두운 막. 내용이 길면 팝업 안에서 스크롤된다.
   - 취소·등록 버튼, Esc·배경 클릭 닫기, 포커스 가두기·닫은 뒤 버튼으로 복귀, 첫 입력 포커스, 성공 시 닫기, 실패 시 입력값 유지와 에러 표시는 컴포넌트가 처리한다.
   - 실패(`?error=`)로 돌아오면 페이지가 다시 마운트되어 팝업이 닫힌다. 그래서 제출할 때 입력값을 `sessionStorage`(`form-dialog:제목`, 30초)에 두었다가 다시 열고 되돌린다. 비밀번호 칸은 저장하지 않아 다시 입력해야 하고, `Select`·`DatePicker`(숨은 input)는 처음 값으로 돌아간다. 같은 화면에 `FormDialog`가 여럿이면 `title`을 서로 다르게 둔다.
+  - 상세 화면이 없는 목록의 행 수정(이용권 상품의 기간 · 횟수)은 같은 `FormDialog`에 `variant="ghost"`(+ 아이콘 없는 고스트 "수정" 버튼)로 행 동작 줄에 둔다. 칸은 추가 팝업과 같은 컴포넌트를 `defaultValue`로 채워 쓰고, 제목은 `‘이름’ 수정`.
   - 다른 화면에서 바로 등록 팝업을 열려면 링크에 `?new`(= `openParam`)를 붙인다. 예: 대시보드 `/admin/members?new`.
 - **상세 화면 틀(수업·회원 같음)**: `PageHeader`(제목 + 상태 배지, 설명 줄 = 일시·강사 / 번호·등록일, 오른쪽 주 행동 + 삭제는 지울 수 있을 때만 `destructive`) → 숫자 카드 3칸(`grid-cols-3`, 폰에서도 한 줄, `Card size="sm"` 라벨 `text-xs` + 값 `text-base sm:text-2xl` + 단위·보조 `text-xs`) → `lg:grid-cols-3` 두 단: 왼쪽 2칸 현장 업무(수업: 예약자 / 회원: 이용권 → 수업 → 출석 기록), 오른쪽 1칸 `aside`(반복 수업, 수정 폼 `lg:grid-cols-1`). 모바일은 왼쪽 단이 먼저.
 - 기존 항목 수정은 상세 화면 안에서: 카드 안 `grid gap-3 sm:grid-cols-2` 폼, 상세 화면의 주 수정 폼(수업·회원 정보 수정)은 접지 않고 펼쳐 두고, 칸 사이를 `gap-y-5`로 넉넉히 띄운다(제목과는 `mt-4`). 행마다 있는 수정(회원권 행)이나 가끔 쓰는 동작(홀딩 시작)만 `<details>`로 접는다. 접는 영역의 머리는 `<summary>` 대신 `MoreSummary`(`app/more-summary.tsx`): 기본 화살표 없이 오른쪽 끝 더보기(⋯), 열리면 ⋯ 바탕이 채워진다. 버튼 모양 토글(직원 목록의 비밀번호 재설정)은 예외.
@@ -182,6 +183,8 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 - 회원을 골라 행동하는 UI(출석, 예약, 앞으로 이용권 배정 등)는 드롭다운이 아니라 **`MemberSearch`** ([`app/member-search.tsx`](../../app/member-search.tsx)). 예외: 등록 팝업 안에서 회원을 고를 때(개인 수업(PT) 등록)는 `?q=`가 팝업을 닫으므로 `MemberPicker`(`app/admin/classes/member-picker.tsx`: 검색 입력 + `outline` 검색, Enter는 제출 대신 검색, 결과는 라디오 `member_id`).
 - 팝업 안에서 고른 값에 따라 칸을 바꿀 때(수업 구분 그룹/개인 → 정원 ↔ 회원)는 JS 없이 CSS로: 감싼 요소에 `group/kind`, 바뀌는 칸에 `group-has-[input[value=private]:checked]/kind:hidden`(또는 `:block`).
 - **선택 상자는 `<select>` 대신 `Select`** ([`app/select.tsx`](../../app/select.tsx), Radix Select): `<Select name="gender" defaultValue="" options={[{ value: "", label: "선택 안 함" }, …]} />`. 값 `""`도 쓸 수 있다.
+- **제출 전 검사 안내는 폼 맨 위 `FormCheck` 자리**([`app/form-check.tsx`](../../app/form-check.tsx)): 서버 에러(`ErrorNote`)와 같은 모양(`AlertBox`, `app/inline-alert.tsx`)으로 뜨고, 칸을 바꾸면 사라진다. 지금: 수업 등록 · 수정(`rule="class"`), 회원 이용권 수정(`rule="pass"`).
+- **여러 개 고르는 목록은 체크박스 나열 대신 `MultiSelect`** ([`app/multi-select.tsx`](../../app/multi-select.tsx), Select와 같은 모양 + Radix Popover): `<MultiSelect name="product_ids" defaultValue={linked} options={[{ value, label, note? }]} />`. 고르는 동안 목록이 열려 있고, 칸에는 고른 이름을 `, `로 잇는다(넘치면 말줄임). 값마다 숨은 input(name)이라 서버 액션은 `fd.getAll(name)` 그대로. 쓰는 곳: 수업의 쓸 수 있는 이용권, 이용권 상품의 반복 수업. 요일(`RepeatFields`)처럼 항목이 적고 늘 보여야 하는 것은 그대로 버튼.
 - **날짜는 `<input type="date">` 대신 `DatePicker`**, 날짜+시각은 `DateTimePicker`(날짜 달력 + 시·분 `Select`, 5분 단위) ([`app/date-picker.tsx`](../../app/date-picker.tsx), react-day-picker 달력 팝오버): `<DatePicker name="starts_on" defaultValue={today} min=… max=… required />`. 값은 기존과 같은 `YYYY-MM-DD` / `YYYY-MM-DDTHH:mm` 문자열이라 서버 액션은 그대로 읽는다. 필수가 아니면 달력에 "지우기"가 생긴다.
   - 둘 다 `FormDialog` 안에서는 목록·달력을 팝업 안에 그려 가려지지 않고, 폼 `reset`(등록 성공 후)에 처음 값으로 돌아간다.
   - `DateTimePicker`는 들어간 자리 폭(컨테이너 쿼리 `@sm` = 384px)으로 배치를 바꾼다: 넓으면 날짜·시·분 한 줄, 좁은 옆 패널에서는 날짜 한 줄 + 시·분 한 줄.
