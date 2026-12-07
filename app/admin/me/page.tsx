@@ -1,16 +1,20 @@
 import Link from "next/link";
 import { signOut } from "@/app/login/actions";
 import { ErrorNote } from "@/app/error-note";
-import { InfoRow, InfoSection, MyInfo } from "@/app/my-info";
+import { ArrowUpRight } from "lucide-react";
+import { InfoField, InfoSection, MyInfo } from "@/app/my-info";
 import { SubmitButton } from "@/app/submit-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { requireGym, staffId } from "@/lib/gym";
-import { changePassword } from "./actions";
+import { changePassword, updateGym } from "./actions";
+import { GymFields } from "@/app/gym-fields";
 
-// 대표·직원 내 정보: 프로필(+ 로그아웃) → 로그인·보안(비밀번호 변경, 예전 /admin/password) → 소속. 회원은 /m/me가 같은 틀
+// 대표·직원 내 정보: 프로필(+ 로그아웃) → 로그인·보안(비밀번호 변경, 예전 /admin/password) → 체육관(대표는 바로 고치는 폼, 직원은 보기만). 회원은 /m/me가 같은 틀
 export default async function AdminMePage({ searchParams }: PageProps<"/admin/me">) {
-  const { role, name, email, gymName, passwordChangedAt } = await requireGym();
+  const { supabase, gymId, role, name, email, passwordChangedAt } = await requireGym();
+  const { data: gym, error } = await supabase.from("gyms").select("name, phone, address, address_detail").eq("id", gymId).single();
+  if (error) throw error;
   const login = staffId(email); // 직원 아이디. 대표는 null (이메일 로그인)
   const owner = role === "owner";
   const initial = !owner && !passwordChangedAt; // 직원이 대표가 정한 초기 비밀번호를 쓰는 중
@@ -23,7 +27,7 @@ export default async function AdminMePage({ searchParams }: PageProps<"/admin/me
       signOut={signOut}
     >
       <InfoSection title="로그인 · 보안" description={initial ? "대표가 정한 초기 비밀번호를 쓰고 있습니다. 바꿔 주세요." : undefined}>
-        <InfoRow label={login ? "아이디" : "이메일"}>{login ?? email}</InfoRow>
+        <InfoField label={login ? "아이디" : "이메일"}>{login ?? email}</InfoField>
         {/* 가끔 쓰는 동작이라 접어 둔다. 초기 비밀번호를 쓰는 직원은 펼쳐서 */}
         <details open={initial} className="group/pw">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-1 text-sm [&::-webkit-details-marker]:hidden">
@@ -52,21 +56,39 @@ export default async function AdminMePage({ searchParams }: PageProps<"/admin/me
         </details>
       </InfoSection>
 
-      <InfoSection title="소속">
-        <div className="divide-y">
-          <InfoRow label="체육관">{gymName}</InfoRow>
-          <InfoRow label="역할">{owner ? "대표 · 모든 화면 보기·쓰기" : "직원 · 보기만"}</InfoRow>
-        </div>
-        {owner && (
-          <div className="flex gap-2">
-            <Button asChild variant="outline">
-              <Link href="/admin/staff">직원 관리</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/admin/kiosks">키오스크 관리</Link>
-            </Button>
-          </div>
-        )}
+      {/* 회원 상세처럼 보기 = 바로 고치는 폼. 직원은 같은 칸을 보기만 (fieldset disabled) */}
+      <InfoSection
+        title="체육관"
+        description={owner ? "대표 · 모든 화면을 보고 쓸 수 있습니다." : "직원 · 보기만 합니다. 체육관 정보는 대표가 바꿉니다."}
+        action={
+          owner && (
+            <div className="flex gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/staff">
+                  직원 관리
+                  <ArrowUpRight data-icon="inline-end" aria-hidden />
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/kiosks">
+                  키오스크 관리
+                  <ArrowUpRight data-icon="inline-end" aria-hidden />
+                </Link>
+              </Button>
+            </div>
+          )
+        }
+      >
+        <form action={updateGym} className="grid gap-4 sm:grid-cols-2">
+          <fieldset disabled={!owner} className="contents">
+            <GymFields gym={{ name: gym.name, phone: gym.phone ?? "", address: gym.address ?? "", detail: gym.address_detail ?? "" }} />
+          </fieldset>
+          {owner && (
+            <div className="flex justify-end sm:col-span-2">
+              <SubmitButton>저장</SubmitButton>
+            </div>
+          )}
+        </form>
       </InfoSection>
     </MyInfo>
   );

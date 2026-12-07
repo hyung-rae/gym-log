@@ -4,11 +4,12 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { done, failIf, text } from "@/lib/form";
+import { gymInfo, readGymForm } from "@/lib/gym-info";
 
-// 가입 4단계 퍼널: ① 이메일 → 인증 코드 메일 ② 코드 입력 = 이메일 인증 + 로그인 ③ 체육관 이름 ④ 비밀번호 → 체육관 생성 (대표 가입만. 직원 계정은 대표가 만든다)
+// 가입 4단계 퍼널: ① 이메일 → 인증 코드 메일 ② 코드 입력 = 이메일 인증 + 로그인 ③ 체육관 정보(이름·대표 번호·위치) ④ 비밀번호 → 체육관 생성 (대표 가입만. 직원 계정은 대표가 만든다)
 // 어느 단계인지는 페이지가 세션·쿠키로 정한다 (app/signup/page.tsx)
 const EMAIL_COOKIE = "signup_email"; // ②에서 코드를 맞춰 볼 이메일. URL에 이메일을 싣지 않으려고 쿠키에 둔다
-const GYM_COOKIE = "signup_gym"; // ③에서 정한 체육관 이름. ④가 실패해 돌아와도 남는다
+const GYM_COOKIE = "signup_gym"; // ③에서 받은 체육관 정보(JSON, GymInfo). ④가 실패해 돌아와도 남는다
 const BACK = "/signup";
 const COOKIE = { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 3600 } as const;
 
@@ -51,24 +52,24 @@ export async function verifyCode(fd: FormData) {
   redirect(BACK);
 }
 
-// ③ 체육관 이름 → 쿠키, 페이지가 ④를 보여 준다
-export async function setGymName(fd: FormData) {
-  const gymName = text(fd, "gym_name")?.slice(0, 50);
-  if (!gymName) redirect(`${BACK}?error=23502`);
-  (await cookies()).set(GYM_COOKIE, gymName, COOKIE);
+// ③ 체육관 정보 → 쿠키, 페이지가 ④를 보여 준다
+export async function setGymInfo(fd: FormData) {
+  const gym = readGymForm(fd);
+  if (typeof gym === "string") redirect(`${BACK}?error=${gym}`);
+  (await cookies()).set(GYM_COOKIE, JSON.stringify(gym), COOKIE);
   redirect(BACK);
 }
 
-export async function changeGymName() {
-  (await cookies()).delete(GYM_COOKIE);
-  redirect(BACK);
+// ④에서 ③으로: 쿠키는 두고 고쳐 쓰게 채워 보여 준다
+export async function changeGymInfo() {
+  redirect(`${BACK}?edit`);
 }
 
 // ④ 비밀번호 설정 + 체육관 생성
 export async function completeSignup(fd: FormData) {
   const jar = await cookies();
-  const gymName = jar.get(GYM_COOKIE)?.value;
-  if (!gymName) redirect(BACK); // 쿠키가 만료됐으면 ③부터
+  const gym = gymInfo(jar.get(GYM_COOKIE)?.value);
+  if (!gym) redirect(BACK); // 쿠키가 만료됐으면 ③부터
   const password = String(fd.get("password") ?? ""); // trim하지 않는다 (공백도 비밀번호의 일부)
   if (password !== fd.get("password_confirm")) redirect(`${BACK}?error=password_mismatch`);
 
@@ -81,7 +82,7 @@ export async function completeSignup(fd: FormData) {
   const { error } = await supabase.auth.updateUser({ password });
   // 체육관 생성이 실패해 다시 낸 경우엔 비밀번호가 이미 같다
   if (error?.code !== "same_password") failIf(error, BACK);
-  const { error: gymError } = await supabase.rpc("create_gym", { gym_name: gymName });
+  const { error: gymError } = await supabase.rpc("create_gym", { gym_name: gym.name, gym_phone: gym.phone, gym_address: gym.address, gym_address_detail: gym.detail });
   failIf(gymError, BACK);
   jar.delete(GYM_COOKIE);
   done("/admin", "gym_created");

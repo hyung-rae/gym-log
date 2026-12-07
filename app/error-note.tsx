@@ -42,6 +42,8 @@ export const MESSAGES: Record<string, string> = {
   MCD02: "이미 이 체육관에 등록된 회원입니다.", // add_member_by_code
   MCD03: "코드를 너무 많이 틀렸습니다. 1시간 뒤에 다시 시도해 주세요.", // member_code_owner
   MCD04: "휴대폰 번호를 먼저 입력해 주세요.", // member_request_code
+  GYM01: "대표 번호를 다시 확인해 주세요. 숫자 8~11자리로 입력합니다.", // setGymInfo
+  GYM02: "체육관 위치를 주소 검색으로 골라 주세요.", // setGymInfo
   PHN01: "휴대폰 번호를 다시 확인해 주세요. 010으로 시작하는 번호만 받습니다.", // saveMemberPhone
   PHN02: "이 번호로 저장하지 못했습니다. 이미 다른 계정에서 쓰는 번호인지 확인해 주세요.", // saveMemberPhone (Supabase 중복 거부)
   login_failed: "카카오 로그인에 실패했습니다. 다시 시도해 주세요.",

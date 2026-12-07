@@ -33,6 +33,7 @@ const NOTICES: Record<string, string> = {
   staffs_deleted: "선택한 직원 계정을 삭제했습니다.",
   staff_password_reset: "비밀번호를 재설정했습니다. 새 비밀번호를 직원에게 알려 주세요.",
   password_changed: "비밀번호를 바꿨습니다.",
+  gym_updated: "체육관 정보를 저장했습니다.",
   phone_saved: "휴대폰 번호를 저장했습니다.",
   booked: "예약했습니다.",
 };

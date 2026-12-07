@@ -3,7 +3,7 @@ import { Avatar } from "@/app/avatar";
 import { PageHeader } from "@/app/page-header";
 import { SubmitButton } from "@/app/submit-button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 // 내 정보 (계정 구조 #shell): 대표·직원(/admin/me)과 회원(/m/me)이 같은 순서·같은 카드로 쓴다.
 // 프로필(+ 로그아웃) → 섹션들(로그인·보안 → 소속 → 계정별 추가).
@@ -53,25 +53,26 @@ export function MyInfo({
   );
 }
 
-// 내 정보의 한 묶음 (로그인·보안, 소속, 내 회원 코드 …)
-export function InfoSection({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
+// 내 정보의 한 묶음 (로그인·보안, 체육관, 내 회원 코드 …). action = 제목 줄 오른쪽 버튼
+export function InfoSection({ title, description, action, children }: { title: string; description?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
+        {action && <CardAction>{action}</CardAction>}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>
   );
 }
 
-// 섹션 안 "이름 — 값" 줄
-export function InfoRow({ label, children }: { label: string; children: ReactNode }) {
+// 섹션 안 읽기 전용 칸: 입력 폼과 같은 모양(라벨 위, 값은 칸 안)으로 두되 bg-muted로 고칠 수 없음을 보인다. 구분선 없이 grid로 쌓는다
+export function InfoField({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-2 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="min-w-0 truncate text-right font-medium tabular-nums">{children}</span>
+    <div className="grid gap-2 text-sm">
+      <span className="leading-none font-medium">{label}</span>
+      <span className="flex min-h-9 min-w-0 items-center rounded-md bg-muted px-2.5 py-1.5 break-all tabular-nums">{children}</span>
     </div>
   );
 }

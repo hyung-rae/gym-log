@@ -38,7 +38,7 @@
 - **셸 밖 화면**(랜딩·관리자 로그인·가입·온보딩·회원 로그인·휴대폰 번호)은 **데스크톱에서도 휴대폰 한 열**: [`app/mobile-screen.tsx`](../../app/mobile-screen.tsx) `MobileScreen`으로 감싼다 (2026-12-07). `max-w-sm` 세로 flex 한 열, 좌우 `px-5`, 위아래 safe-area(`env(safe-area-inset-*)`) 여백, 맨 위 가운데 홈(`/`)으로 가는 `Gym Log` 버튼(`Button variant="ghost"` + `text-xl font-bold` + 오른쪽 앱 아이콘 `app/apple-icon.png` `size-8 rounded-lg`). `sm` 이상에서는 `bg-muted` 바탕 가운데에 휴대폰 크기(최대 48rem 높이) `rounded-xl border` 면으로 띄운다.
   - 순서: 제목 `text-xl font-bold`(+ 설명 `text-sm`) → `ErrorNote` → 입력 → **화면 아래** 주요 버튼(전체 폭) → 그 아래 보조 버튼. 폼은 `Card`로 감싸지 않고 바로 놓는다: `<form className="flex flex-1 flex-col gap-3">` + 주요 `SubmitButton className="mt-auto w-full"`. 폼이 없는 화면은 주요 버튼(또는 입구 카드 묶음)에 `mt-auto`.
   - 다른 화면으로 가는 길·보조 행동은 텍스트 링크가 아니라 `Button variant="secondary"`(위에 가운데 `text-xs` 한 줄 안내), 주요 버튼 아래에 둔다.
-- **가입(`/signup`)은 퍼널**: 한 화면에 질문 하나(이메일 → 인증 코드 → 체육관 이름 → 비밀번호). 맨 위 4칸 진행 바(`bg-primary` / `bg-muted`, `aria-current="step"`) + `체육관 시작하기 · n/4`, 제목은 질문형(“~을 알려 주세요”), 첫 입력 `autoFocus`. 같은 단계의 보조 행동(다시 받기·이전)은 같은 폼 안 `formAction` + `formNoValidate` `variant="secondary"` 버튼으로, 주요 버튼을 DOM 앞에 둬 Enter가 주요 행동이 되게 한다. 입력 아래 도움말(스팸함 확인 등)은 라벨 안 힌트 줄로.
+- **가입(`/signup`)은 퍼널**: 한 화면에 질문 하나(이메일 → 인증 코드 → 체육관 정보 → 비밀번호). 체육관 정보는 이름 · 대표 번호(숫자만 저장, 표시는 `fmtPhone`) · 위치— 입력은 `GymFields`(`app/gym-fields.tsx`, 위치는 `app/address-field.tsx`: 다음 우편번호 서비스를 `<dialog>` 안에 embed, 도로명 주소는 검색으로만 고르고 상세 주소는 직접 입력), 검사는 `readGymForm`(`lib/gym-info.ts`). 대표는 내 정보 "체육관" 카드에서 같은 `GymFields`로 바로 고친다(보기 줄·접는 폼 없이 회원 상세처럼 폼이 곧 보기, 2열: 이름 | 대표 번호, 위치는 한 줄 전체, 오른쪽 아래 저장). 직원은 `fieldset disabled`로 같은 칸을 보기만, 설명 줄에 역할. 직원·키오스크 관리는 제목 줄 오른쪽 `outline sm` 버튼 + 끝에 `ArrowUpRight` 아이콘(`data-icon="inline-end"`). 맨 위 4칸 진행 바(`bg-primary` / `bg-muted`, `aria-current="step"`) + `체육관 시작하기 · n/4`, 제목은 질문형(“~을 알려 주세요”), 첫 입력 `autoFocus`. 같은 단계의 보조 행동(다시 받기·이전)은 같은 폼 안 `formAction` + `formNoValidate` `variant="secondary"` 버튼으로, 주요 버튼을 DOM 앞에 둬 Enter가 주요 행동이 되게 한다. 입력 아래 도움말(스팸함 확인 등)은 라벨 안 힌트 줄로.
 
 ## 2. 화면 구조
 
@@ -120,7 +120,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 | `Button asChild` + `Link` | 버튼 모양 링크. 트리거처럼 `Button`을 못 쓰는 곳은 `buttonVariants({ variant })` |
 | `SubmitButton` | 폼 제출. `Button`을 감싸 같은 `variant`/`size`를 받는다 (7절) |
 | `Input` / `Textarea` | 텍스트 입력. 선택·날짜는 아래 컴포넌트를 쓴다 |
-| `.label` (CSS) | `<label className="label">라벨 <Input …/></label>` 처럼 입력을 감싸는 세로형 라벨. 힌트는 `font-normal text-muted-foreground` |
+| `.label` (CSS) | `<label className="label">라벨 <Input …/></label>` 처럼 입력을 감싸는 세로형 라벨. 힌트는 `<span className="font-normal text-muted-foreground">` (행간은 `.label > span`이 `leading-normal`로) |
 | `Card` + `CardHeader`·`CardTitle`·`CardDescription`·`CardAction`·`CardContent` | 내용 묶음. 목록 카드는 `size="sm"` |
 | `Badge` + 톤 | 상태 표시. 회원 상태는 `STATUS_TONE` ([`members/status.ts`](../../app/admin/members/status.ts)) |
 | `Table` … `TableCell` / `.row-link` | 목록 표 (아래 6절) |
@@ -242,7 +242,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 
 - **카카오 로그인 버튼만 예외**: 카카오 디자인 가이드 색(바탕 `#FEE500`, 글자 `rgba(0,0,0,.85)`, 말풍선 심벌)을 `style`로 지정한다 (`app/m/kakao-button.tsx`의 `KakaoButton`, 문구는 "카카오로 시작하기" 하나: 처음이면 가입). 다른 곳에서 hex 색을 쓰지 않는다.
 - 다른 회원의 이름·명단은 보이지 않는다. 회원에게는 숫자(남은 자리 등)만.
-- **내 정보는 세 계정이 같은 부품**(`app/my-info.tsx`): `MyInfo`(가운데 `max-w-3xl` 한 열 안 `max-w-2xl`, 대표·직원 틀도 회원 틀과 같은 자리. 제목 → 프로필 카드: `Avatar size-14` + 이름 + 계정 배지 + 로그인 수단 한 줄 + 오른쪽 `outline sm` 로그아웃 → 섹션들) 안에 `InfoSection`(`CardTitle` + 설명) · `InfoRow`(이름 — 값 줄). 순서는 로그인·보안 → 소속 → 계정별 추가. 대표·직원 `/admin/me`(로그인·보안은 구분선 없이 `InfoRow` 이메일·아이디 한 줄 + "비밀번호" 줄의 버튼 모양 `<details>` 토글 `바꾸기/닫기` → 펼치면 `bg-muted/50` 면 안 2열 폼, 힌트와 `sm` 제출 버튼은 한 줄. 초기 비밀번호를 쓰는 직원은 펼친 채로, 예전 `/admin/password`는 여기로 보낸다), 회원 `/m/me`(카카오·번호, 내 체육관 `ul.divide-y` 행 링크, 내 회원 코드는 화면에 늘 띄우지 않고 `outline` "회원 코드 보기" → 팝업 안 `bg-muted` 면에 `font-mono text-4xl` 4자씩 띄움 + `m:ss 남음` 1초 카운트다운(열려 있는 동안만 코드를 받는다), `app/m/(app)/me/member-code.tsx`).
+- **내 정보는 세 계정이 같은 부품**(`app/my-info.tsx`): `MyInfo`(가운데 `max-w-3xl` 한 열 안 `max-w-2xl`, 대표·직원 틀도 회원 틀과 같은 자리. 제목 → 프로필 카드: `Avatar size-14` + 이름 + 계정 배지 + 로그인 수단 한 줄 + 오른쪽 `outline sm` 로그아웃 → 섹션들) 안에 `InfoSection`(`CardTitle` + 설명 + `action`) · `InfoField`(읽기 전용 칸: 라벨 위 + `bg-muted` 칸 안 값, 폼 입력과 같은 모양. 구분선·좌우 정렬 줄 대신 `grid gap-4 sm:grid-cols-2`로 쌓는다). 순서는 로그인·보안 → 소속(대표·직원은 "체육관") → 계정별 추가. `InfoSection`의 `action`은 제목 줄 오른쪽 버튼(`CardAction`). 대표·직원 `/admin/me`(로그인·보안은 `InfoField` 이메일·아이디 + "비밀번호" 줄의 버튼 모양 `<details>` 토글 `바꾸기/닫기` → 펼치면 `bg-muted/50` 면 안 2열 폼, 힌트와 `sm` 제출 버튼은 한 줄. 초기 비밀번호를 쓰는 직원은 펼친 채로, 예전 `/admin/password`는 여기로 보낸다), 회원 `/m/me`(카카오·번호 `InfoField` 2열, 내 체육관은 구분선 대신 `grid gap-2` 테두리 타일 링크(`rounded-lg border` + 상태 배지 + `ChevronRight`), 없으면 `bg-muted/50` 안내 칸, 내 회원 코드는 화면에 늘 띄우지 않고 `outline` "회원 코드 보기" → 팝업 안 `bg-muted` 면에 `font-mono text-4xl` 4자씩 띄움 + `m:ss 남음` 1초 카운트다운(열려 있는 동안만 코드를 받는다), `app/m/(app)/me/member-code.tsx`).
 - 휴대폰 번호(`/m/phone`): 셸 밖 `MobileScreen`(제목 `text-xl font-bold` 질문형, 아래 전체 폭 저장), `type="tel"` `inputMode="numeric"`. 지금은 문구에 "인증"을 쓰지 않는다(POC).
 - 관리 화면 "회원 추가" 팝업의 회원 코드 칸은 `app/admin/members/member-code-check.tsx`: 입력 + `outline` [확인] 한 줄, 결과는 아래 한 줄(맞으면 emerald, 틀리면 `text-destructive`). 카카오 사진은 `<img>` 한 장(원격 이미지 설정을 두지 않는다).
 

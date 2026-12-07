@@ -135,6 +135,7 @@
   button:disabled { @apply cursor-not-allowed opacity-50; }
   /* <label>로 입력을 감싸는 세로형 라벨 (shadcn Label과 같은 글자, 입력 위에 쌓기) */
   .label { @apply flex flex-col gap-2 text-sm leading-none font-medium; }
+  .label > span { @apply leading-normal; } /* 힌트 줄은 두 줄이 될 수 있어서 */
 }
 
 /* 선택 목록·달력 팝오버가 열릴 때 */

@@ -94,6 +94,13 @@ test("내 gym_id로 다른 체육관 회원 출석을 만들 수 없다", async 
   await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, memberA]);
 });
 
+test("체육관 대표 번호·주소는 create_gym 인자로 저장되고, 빈 값은 null", async () => {
+  await as(A, "select public.create_gym('연락처짐', '021234567', '서울 강남구 테헤란로 1', ' ')");
+  const g = await sysOne("select phone, address, address_detail from gyms where name = '연락처짐'");
+  assert.deepEqual(g, { phone: "021234567", address: "서울 강남구 테헤란로 1", address_detail: null });
+  assert.equal((await sysOne("select phone from gyms where id = $1", [gymA])).phone, null); // 이름만 넘기는 호출(/onboarding)
+});
+
 test("익명 사용자는 아무것도 읽을 수 없다", async () => {
   await assert.rejects(as(null, "select * from members"), /permission denied/);
   await assert.rejects(as(null, "select public.create_gym('x')"), /permission denied/);
@@ -499,6 +506,13 @@ test("직원·키오스크 목록은 owner만 보고, 초대 코드는 없앴다
   assert.equal((await as(S, "select * from public.gym_staff_list()")).length, 0);
   await assert.rejects(as(A, "select public.create_invite('staff')"), /does not exist/);
   await assert.rejects(as(X, "select public.redeem_invite('ABCD2345')"), /does not exist/);
+});
+
+test("체육관 정보는 그 체육관 대표만 고친다 (직원·키오스크·다른 체육관은 0행)", async () => {
+  await as(A, "update gyms set phone = '0211112222', address = '서울 중구 세종대로 1' where id = $1", [gymA]);
+  for (const u of [S, K, B]) await as(u, "update gyms set phone = '0299999999' where id = $1", [gymA]);
+  assert.deepEqual(await sysOne("select phone, address from gyms where id = $1", [gymA]), { phone: "0211112222", address: "서울 중구 세종대로 1" });
+  await assert.rejects(as(A, "update gyms set created_at = now() where id = $1", [gymA]), /permission denied/);
 });
 
 test("키오스크는 업무 테이블을 읽거나 쓸 수 없고, 직원은 읽기만 한다", async () => {
