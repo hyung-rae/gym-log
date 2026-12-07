@@ -39,7 +39,7 @@ export default function OnboardingPage({ searchParams }: PageProps<"/onboarding"
     <MobileScreen>
       <div>
         <h1 className="text-xl font-bold">체육관 만들기</h1>
-        <p className="text-sm text-muted-foreground">관리할 체육관 이름을 입력하세요. 직원 계정은 대표가 직원·키오스크 화면에서 만들어 줍니다.</p>
+        <p className="text-sm text-muted-foreground">관리할 체육관 이름을 입력하세요. 직원 계정은 대표가 직원 화면에서 만들어 줍니다.</p>
       </div>
       <Suspense fallback={null}>
         <Guard />

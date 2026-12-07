@@ -58,9 +58,14 @@ export default async function AdminMePage({ searchParams }: PageProps<"/admin/me
           <InfoRow label="역할">{owner ? "대표 · 모든 화면 보기·쓰기" : "직원 · 보기만"}</InfoRow>
         </div>
         {owner && (
-          <Button asChild variant="outline" className="self-start">
-            <Link href="/admin/staff">직원 · 키오스크 관리</Link>
-          </Button>
+          <div className="flex gap-2">
+            <Button asChild variant="outline">
+              <Link href="/admin/staff">직원 관리</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/admin/kiosks">키오스크 관리</Link>
+            </Button>
+          </div>
         )}
       </InfoSection>
     </MyInfo>

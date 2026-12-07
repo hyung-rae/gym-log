@@ -27,15 +27,15 @@
 |---|---|---|
 | 화면 탭 | 사이드바 오른쪽 본문 영역 맨 위 탭 줄: 뒤로·앞으로 + 탭. 모든 탭이 같은 모양이고 색으로만 구분한다: 선택 `bg-background border shadow-xs`, 비선택 `bg-muted text-muted-foreground` (`tabs.tsx` `TabBar`). 제목 앞에 그 메뉴 아이콘(사이드바와 같은 것), 여는 중(선택 탭 주소가 아직 안 바뀜)에는 그 자리에 스피너. 탭이 많으면 좁아져서 4.5rem 미만은 아이콘만 남는다. 탭은 끌어서 순서를 바꾼다(`@dnd-kit/sortable`, 5px 넘게 움직여야 드래그) | 없음 |
 | 내비게이션 | 왼쪽 **짙은 회색 떠 있는 사이드바**: 바탕에서 띄운(`my-2 ml-2`) `rounded-2xl bg-sidebar shadow-lg` 240px, 접으면 64px 아이콘 레일 (`sidebar.tsx`). 항목은 `nav.tsx` `SIDE_ITEM`(흐린 흰 글자, 호버·현재 메뉴 `bg-sidebar-accent`, 현재 메뉴는 `aria-current`로). 접기 버튼은 lucide `PanelLeftClose`/`PanelLeftOpen` | 하단 탭 4개 (`nav.tsx` `variant="tab"`). 회원은 시간표 · 내 예약 · 내 기록 · 내 정보 (`app/m/member-nav.tsx`) |
-| 서비스·체육관 | 사이드바 맨 위 `Gym Log` + 그 아래 로그인 계정의 체육관 (`GymChip`). 회원이 여러 체육관이면 체육관 목록이 전환 링크 | 상단 바 `Gym Log / 체육관` |
+| 서비스·체육관 | 사이드바 맨 위 앱 아이콘만(`size-7`, `alt="Gym Log"`) + 그 아래 로그인 계정의 체육관 (`GymChip`). 회원이 여러 체육관이면 그 줄을 눌러 드롭다운(`Popover`, 체육관 링크 + 지금 체육관 체크)에서 전환 (`app/m/member-nav.tsx` `MemberGyms`) | 상단 바 `Gym Log / 체육관` |
 | 내 정보 · 로그아웃 | 사이드바 맨 아래 프로필 칩(`ProfileChip`: 사진·이름 한 줄, 로그아웃 아이콘 버튼과 같은 높이 `h-9`(터치 `h-11`), 내 정보 화면이면 켜짐) + 로그아웃 아이콘 버튼 | 상단 바 오른쪽 프로필 사진 버튼 (회원은 하단 탭에도) |
 | 본문 | `bg-background` 위 `Card`·`Table`, `max-w-6xl`(회원 `max-w-3xl`), 좌우 `px-12`. 화면 탭 줄은 대표·직원만 | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
 
 - **메뉴 추가**는 [`nav.tsx`](../../app/admin/nav.tsx)의 `NAV`에 `{ href, label, icon }` 한 줄. 사이드바·하단 탭·탭 기본 이름이 모두 여기서 나온다. 하단 탭은 4칸이라 5번째 메뉴부터는 모바일 구조를 먼저 정한다.
-- **owner 전용 설정 메뉴**는 `OWNER_NAV`(지금은 `직원·키오스크`). 사이드바 아래 "설정" 묶음으로 owner에게만 보이고(`layout.tsx` `OwnerNav`), 하단 탭에는 넣지 않는다. 모바일은 대시보드 버튼(`lg:hidden`)으로 들어간다.
+- **owner 전용 설정 메뉴**는 `OWNER_NAV`(지금은 `직원` `/admin/staff` · `키오스크` `/admin/kiosks`, 2026-12-07에 한 화면에서 나눴다). 사이드바 아래 "설정" 묶음으로 owner에게만 보이고(`layout.tsx` `OwnerNav`), 하단 탭에는 넣지 않는다. 모바일은 대시보드 버튼 둘(`lg:hidden`)과 내 정보 소속 카드의 버튼으로 들어간다.
 - 페이지 안에서 셸(사이드바·탭 바)을 다시 그리거나 `position: fixed` 요소를 새로 만들지 않는다.
-- **위계(위에 오는 순서)**: 등록 팝업(`FormDialog`, 화면 전체를 덮는 모달) > 토스트 > 탭 줄·사이드바·모바일 상하단 바 > 본문. 모달은 `FormDialog` 하나만 쓰고 새로 만들지 않는다.
-- **셸 밖 화면**(랜딩·관리자 로그인·가입·온보딩·회원 로그인·휴대폰 번호)은 **데스크톱에서도 휴대폰 한 열**: [`app/mobile-screen.tsx`](../../app/mobile-screen.tsx) `MobileScreen`으로 감싼다 (2026-12-07). `max-w-sm` 세로 flex 한 열, 좌우 `px-5`, 위아래 safe-area(`env(safe-area-inset-*)`) 여백, 맨 위 가운데 홈(`/`)으로 가는 `Gym Log` 텍스트 버튼(`Button variant="ghost"` + `text-base font-bold`). `sm` 이상에서는 `bg-muted` 바탕 가운데에 휴대폰 크기(최대 48rem 높이) `rounded-xl border` 면으로 띄운다.
+- **위계(위에 오는 순서)**: 등록 팝업(`FormDialog`, 화면 전체를 덮는 모달) > 스낵바(성공 알림) > 탭 줄·사이드바·모바일 상하단 바 > 본문. 모달은 `FormDialog` 하나만 쓰고 새로 만들지 않는다. 예외: 폼 없이 보여 주기만 하는 팝업(내 회원 코드)은 같은 모양(`DIALOG` 클래스, `app/form-dialog.tsx`)의 `<dialog>`에 머리(제목 + 닫기)만 같게 둔다.
+- **셸 밖 화면**(랜딩·관리자 로그인·가입·온보딩·회원 로그인·휴대폰 번호)은 **데스크톱에서도 휴대폰 한 열**: [`app/mobile-screen.tsx`](../../app/mobile-screen.tsx) `MobileScreen`으로 감싼다 (2026-12-07). `max-w-sm` 세로 flex 한 열, 좌우 `px-5`, 위아래 safe-area(`env(safe-area-inset-*)`) 여백, 맨 위 가운데 홈(`/`)으로 가는 `Gym Log` 버튼(`Button variant="ghost"` + `text-xl font-bold` + 오른쪽 앱 아이콘 `app/apple-icon.png` `size-8 rounded-lg`). `sm` 이상에서는 `bg-muted` 바탕 가운데에 휴대폰 크기(최대 48rem 높이) `rounded-xl border` 면으로 띄운다.
   - 순서: 제목 `text-xl font-bold`(+ 설명 `text-sm`) → `ErrorNote` → 입력 → **화면 아래** 주요 버튼(전체 폭) → 그 아래 보조 버튼. 폼은 `Card`로 감싸지 않고 바로 놓는다: `<form className="flex flex-1 flex-col gap-3">` + 주요 `SubmitButton className="mt-auto w-full"`. 폼이 없는 화면은 주요 버튼(또는 입구 카드 묶음)에 `mt-auto`.
   - 다른 화면으로 가는 길·보조 행동은 텍스트 링크가 아니라 `Button variant="secondary"`(위에 가운데 `text-xs` 한 줄 안내), 주요 버튼 아래에 둔다.
 - **가입(`/signup`)은 퍼널**: 한 화면에 질문 하나(이메일 → 인증 코드 → 체육관 이름 → 비밀번호). 맨 위 4칸 진행 바(`bg-primary` / `bg-muted`, `aria-current="step"`) + `체육관 시작하기 · n/4`, 제목은 질문형(“~을 알려 주세요”), 첫 입력 `autoFocus`. 같은 단계의 보조 행동(다시 받기·이전)은 같은 폼 안 `formAction` + `formNoValidate` `variant="secondary"` 버튼으로, 주요 버튼을 DOM 앞에 둬 Enter가 주요 행동이 되게 한다. 입력 아래 도움말(스팸함 확인 등)은 라벨 안 힌트 줄로.
@@ -46,7 +46,7 @@
 
 ```tsx
 <div className="space-y-4">
-  <PageHeader title="회원" description="보조 설명(선택)" icon={/* 노션 페이지 아이콘(선택) */}>
+  <PageHeader title="회원" description="보조 설명(선택)" icon={/* 제목·설명 왼쪽 썸네일(선택), 한 줄 */}>
     <FormDialog label="회원 등록" …>…</FormDialog>   {/* 오른쪽, 최대 2개 */}
   </PageHeader>
   <ErrorNote searchParams={searchParams} />
@@ -102,7 +102,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 
 - 토큰으로 안 되는 특수한 곳만 `neutral-*`을 쓰고, 그때는 `dark:` 짝을 함께 쓴다. 의미색도 `dark:` 짝 필수.
 - 모양: shadcn 기본을 따른다. 버튼·입력 `rounded-md`, 카드 `rounded-xl`, 배지 둥근 알약(Badge 기본). 알약 버튼·`rounded-2xl` 면은 쓰지 않는다.
-- 그림자: Card의 `shadow-xs ring-1`, 팝업·토스트·선택된 탭(`shadow-card`)만. 새 그림자를 만들지 않는다.
+- 그림자: Card의 `shadow-xs ring-1`, 팝업·스낵바·선택된 탭(`shadow-card`)만. 새 그림자를 만들지 않는다.
 - 의미를 색으로만 전달하지 않는다. 배지·텍스트(“마감”, “정지”)를 같이 쓴다.
 - hex·rgb 임의 색(`bg-[#...]`) 금지.
 
@@ -125,18 +125,19 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 | `Badge` + 톤 | 상태 표시. 회원 상태는 `STATUS_TONE` ([`members/status.ts`](../../app/admin/members/status.ts)) |
 | `Table` … `TableCell` / `.row-link` | 목록 표 (아래 6절) |
 | `Skeleton` | 로딩 자리표시 |
-| `Select`·`Popover` | `app/select.tsx`·`app/date-picker.tsx` 안에서만 쓴다 (7절) |
+| `Select`·`Popover` | `app/select.tsx`·`app/date-picker.tsx` 안에서만 쓴다 (7절). 예외: 회원 사이드바 체육관 전환 드롭다운(`MemberGyms`)은 링크 목록이라 `Popover` |
 
 새 공통 패턴이 3곳 이상에서 반복되면 그때 컴포넌트나 `globals.css` 클래스로 올린다.
 
 ## 6. 목록·표
 
-- **화면의 주 목록(회원, 수업 예정·지난, 직원·키오스크)은 카드 그리드(기본) ↔ 표 전환** — `ViewSwitch` ([`app/view-switch.tsx`](../../app/view-switch.tsx)):
+- **화면의 주 목록(회원, 수업 예정·지난, 직원, 키오스크)은 카드 그리드(기본) ↔ 표 전환** — `ViewSwitch` ([`app/view-switch.tsx`](../../app/view-switch.tsx)):
   ```tsx
   <ViewSwitch id="members" toolbar={/* 필터 탭 등, 왼쪽 */} cards={<ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">…</ul>} table={<Table>…</Table>} />
   ```
-  - 전환 버튼은 toolbar 줄 오른쪽. 고른 보기는 `id`별로 이 브라우저에 기억한다(localStorage). 한 화면에 목록이 여럿이면 같은 `id`를 주어 함께 바뀌게 한다 (직원·키오스크: 각 목록 제목을 toolbar로, `id="staff"`).
-  - 행마다 수정·삭제가 있는 목록(직원·키오스크)은 같은 액션 컴포넌트를 카드 아래(`mt-auto`)와 표 마지막 열(`<div className="min-w-60">`)에 둔다: 왼쪽 `<details>` 수정, 오른쪽 해제·삭제. 이 목록은 상세 화면이 없어 `.row-link`·hover 그림자를 쓰지 않는다.
+  - 표 셀 여백은 `components/ui/table.tsx`가 정한다(2026-12-07): 머리 `h-11 px-4`, 셀 `px-4 py-3`. 화면에서 셀마다 패딩을 덧붙이지 않는다.
+  - 전환 버튼은 toolbar 줄 오른쪽. 고른 보기는 `id`별로 이 브라우저에 기억한다(localStorage). 한 화면에 목록이 여럿이면 같은 `id`를 주어 함께 바뀌게 한다. 목록 제목은 toolbar로(직원 `id="staff"`, 키오스크 `id="kiosks"`).
+  - 행마다 수정·삭제가 있는 목록(직원, 키오스크)은 같은 액션 컴포넌트를 카드 아래(`mt-auto`)와 표 마지막 열(`<div className="min-w-60">`)에 둔다(행 동작만, 이름 수정은 이름 자리에서). 이 목록은 상세 화면이 없어 `.row-link`·hover 그림자를 쓰지 않는다. 카드는 썸네일 없이 `grid-cols-[auto_1fr]` 두 열(`CARD_GRID`, `app/admin/people.ts`): 1열 체크, 2열 이름(직원은 오른쪽 비밀번호 배지) → `text-xs` 정보 줄(키오스크: 연결일·마지막 출석, 직원: 아이디·추가일) → 맨 아래 동작 줄. 정보 줄은 이름 글자 선에 맞추고, 동작 줄은 `-mx-2.5`로 고스트 버튼 글자를 이름 선·카드 오른쪽 끝에 맞춘다. 두 목록 모두 골라서 일괄 처리(키오스크 해제, 직원은 아이디 계정만 삭제 `deleteStaffs`, 이메일로 합류한 예전 직원은 체크가 잠긴다). 기기·아이디 직원 이름은 `InlineName`(`app/admin/inline-name.tsx`)으로 그 자리에서 고친다: 글자처럼 보이는 입력칸(호버·포커스 때만 테두리, 아이콘 없음), Enter·바깥 클릭 저장, Esc 되돌리기, 비우거나 그대로면 저장 안 함. 그래서 키오스크 행의 액션은 오른쪽 해제 하나, 직원은 왼쪽 `<details>` 비밀번호 재설정 + 오른쪽 삭제. 이메일로 합류한 예전 직원은 이름을 고치지 않는다(본인 계정).
   - **골라서 일괄 삭제**(회원, 수업 예정·지난, 쓰기 권한(`canWrite`)일 때만): `ViewSwitch`에 `select={{ ids, action, noun: "회원", unit: "명" }}`(`ids`는 지울 수 있는 행만, `action`은 FormData `id`들을 받아 `.delete().in("id", …)` 하는 서버 액션). 카드는 맨 앞에, 표는 첫 열에 `SelectCheck`, 전체 선택 `SelectAll`은 카드 보기에서 toolbar 왼쪽(자동), 표 보기에서 머리 행 첫 칸(`<TableHead className="w-0">`). 체크박스는 네이티브 `accent-primary`, 터치 44px 영역. 고른 카드는 `has-checked:ring-2 has-checked:ring-primary`, 행은 `has-checked:bg-muted`. 하나라도 고르면 toolbar 자리가 선택 바(`N명 선택` · ghost "선택 해제" · 오른쪽 destructive "삭제" + `confirm`)로 바뀐다. DB가 막는 행(기록 있는 회원, 예약 있는 수업)은 `locked="…삭제할 수 없습니다"`로 체크박스를 끄고 이유를 `title`·`aria-label`에 쓴다. 한 문장으로 지우므로 막힌 행이 섞이면 아무것도 지우지 않고 에러를 보인다.
   - 카드: `<li className="card relative flex flex-col gap-3 transition-shadow hover:shadow-card">` + 제목 링크에 `.row-link`(카드 전체 클릭). 표와 같은 정보를 보이고, 빈 목록·“N개까지만” 안내는 `ViewSwitch` 밖에 한 번만 둔다.
 - **표는 `Table`** (`components/ui/table`, 가로 스크롤 래퍼 포함). 테두리 면이 필요하면 `<div className="rounded-xl border bg-card">`로 감싼다. 카드 안에 들어가는 짧은 목록(예약자, 오늘 출석)은 전환 없이 `ul.divide-y`.
@@ -168,8 +169,9 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
   - 취소·등록 버튼, Esc·배경 클릭 닫기, 포커스 가두기·닫은 뒤 버튼으로 복귀, 첫 입력 포커스, 성공 시 닫기, 실패 시 입력값 유지와 에러 표시는 컴포넌트가 처리한다.
   - 실패(`?error=`)로 돌아오면 페이지가 다시 마운트되어 팝업이 닫힌다. 그래서 제출할 때 입력값을 `sessionStorage`(`form-dialog:제목`, 30초)에 두었다가 다시 열고 되돌린다. 비밀번호 칸은 저장하지 않아 다시 입력해야 하고, `Select`·`DatePicker`(숨은 input)는 처음 값으로 돌아간다. 같은 화면에 `FormDialog`가 여럿이면 `title`을 서로 다르게 둔다.
   - 다른 화면에서 바로 등록 팝업을 열려면 링크에 `?new`(= `openParam`)를 붙인다. 예: 대시보드 `/admin/members?new`.
-- 기존 항목 수정은 상세 화면 안에서: 카드 안 `grid gap-3 sm:grid-cols-2` 폼, 상세 화면의 주 수정 폼(수업 수정 등)은 접지 않고 펼쳐 둔다. 행마다 있는 수정(회원권 행)이나 가끔 쓰는 동작(홀딩 시작)만 `<details>`로 접는다. 접는 영역의 머리는 `<summary>` 대신 `MoreSummary`(`app/more-summary.tsx`): 기본 화살표 없이 오른쪽 끝 더보기(⋯), 열리면 ⋯ 바탕이 채워진다. 버튼 모양 토글(직원 목록의 이름 변경·수정)은 예외.
+- 기존 항목 수정은 상세 화면 안에서: 카드 안 `grid gap-3 sm:grid-cols-2` 폼, 상세 화면의 주 수정 폼(수업 수정 등)은 접지 않고 펼쳐 둔다. 행마다 있는 수정(회원권 행)이나 가끔 쓰는 동작(홀딩 시작)만 `<details>`로 접는다. 접는 영역의 머리는 `<summary>` 대신 `MoreSummary`(`app/more-summary.tsx`): 기본 화살표 없이 오른쪽 끝 더보기(⋯), 열리면 ⋯ 바탕이 채워진다. 버튼 모양 토글(직원 목록의 비밀번호 재설정)은 예외.
 - 버튼은 `SubmitButton` ([`app/submit-button.tsx`](../../app/submit-button.tsx)): 전송 중 비활성, `confirm="…"`으로 확인 창.
+- **확인 창은 브라우저 기본 `window.confirm` 대신 전용 `confirmDialog`** ([`app/confirm.tsx`](../../app/confirm.tsx), 루트 레이아웃의 `ConfirmHost` 하나가 그린다): `FormDialog`와 같은 모양의 작은 `<dialog role="alertdialog">`에 제목 · 설명 · 오른쪽 `outline` 닫기 + 확인 버튼. `SubmitButton confirm`은 문구를 첫 문장(제목)과 나머지(설명)로 나누고, 확인 버튼 글자는 누른 버튼 글자(삭제 · 해제 · 예약 취소 …), `destructive`에 처음 포커스는 닫기. 안내형(회원 체육관 없음)은 `await confirmDialog({ title, message, confirmLabel })`로 기본 버튼. Esc · 배경 클릭 · 닫기는 취소.
 - 회원을 골라 행동하는 UI(출석, 예약, 앞으로 이용권 배정 등)는 드롭다운이 아니라 **`MemberSearch`** ([`app/member-search.tsx`](../../app/member-search.tsx)).
 - **선택 상자는 `<select>` 대신 `Select`** ([`app/select.tsx`](../../app/select.tsx), Radix Select): `<Select name="gender" defaultValue="" options={[{ value: "", label: "선택 안 함" }, …]} />`. 값 `""`도 쓸 수 있다.
 - **날짜는 `<input type="date">` 대신 `DatePicker`**, 날짜+시각은 `DateTimePicker`(날짜 달력 + 시·분 `Select`, 5분 단위) ([`app/date-picker.tsx`](../../app/date-picker.tsx), react-day-picker 달력 팝오버): `<DatePicker name="starts_on" defaultValue={today} min=… max=… required />`. 값은 기존과 같은 `YYYY-MM-DD` / `YYYY-MM-DDTHH:mm` 문자열이라 서버 액션은 그대로 읽는다. 필수가 아니면 달력에 "지우기"가 생긴다.
@@ -177,7 +179,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
   - `DateTimePicker`는 들어간 자리 폭(컨테이너 쿼리 `@sm` = 384px)으로 배치를 바꾼다: 넓으면 날짜·시·분 한 줄, 좁은 옆 패널에서는 날짜 한 줄 + 시·분 한 줄.
 - 여러 개 고르는 짧은 선택(요일 등)은 체크박스를 숨긴 원형 칩: `has-checked:bg-primary has-checked:text-primary-foreground` (`classes/class-fields.tsx` `RepeatFields`).
 - 필수 표시는 HTML `required`, 입력 형식은 `type="tel"`, `type="number"` 등 맞는 타입과 `autoComplete`를 쓴다.
-- 에러는 서버 액션 `failIf()` → `?error=코드` → `ErrorNote`. 문구는 `app/error-note.tsx`의 `MESSAGES`에만 둔다.
+- 에러는 서버 액션 `failIf()` → `?error=코드` → `ErrorNote`. 문구는 `app/error-note.tsx`의 `MESSAGES`에만 둔다. 화면에는 **닫을 수 있는 인라인 알림** `InlineAlert`([`app/inline-alert.tsx`](../../app/inline-alert.tsx): `bg-destructive/10` 한 줄 + 왼쪽 경고 아이콘 + 오른쪽 닫기 X). 닫기는 주소의 `?error`를 지우는 것이라 새로고침해도 다시 뜨지 않고, 같은 에러가 다시 오면 또 보인다.
 
 ## 8. 상태 (빠뜨리지 않기)
 
@@ -185,11 +187,11 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 |---|---|
 | 로딩 | URL 데이터를 읽는 페이지는 `<Suspense fallback={<PageSkeleton />}>`로 감싼다 (`app/skeletons.tsx`, 헤더+목록 모양, `app/admin/loading.tsx`도 이것). 일부만 늦게 오는 곳은 `ListSkeleton` 또는 `Skeleton` 막대. 루트 `app/loading.tsx`는 셸 밖 화면(로그인·가입·키오스크)으로 갈 때도 보여서 작은 가운데 스피너만 둔다. 셸 안에서는 스피너로 화면을 막지 않는다 |
 | 전송 중 | `SubmitButton`이 자동으로 비활성 + 스피너. 직접 만들지 않는다 |
-| 성공 알림 | 서버 액션은 `done(경로, 코드)`로 끝내고 문구는 `app/toaster.tsx`의 `NOTICES`에 추가한다. 화면에서 바로 보이는 변화(참석 토글 등)는 알림 없이 `redirect` |
+| 성공 알림 | 서버 액션은 `done(경로, 코드)`로 끝내고 문구는 `app/toaster.tsx`의 `NOTICES`에 추가한다. 성공 알림은 **스낵바**: 화면 위 가운데(폰·데스크톱 같음, safe-area 아래 12px)에 반전색 알약(`rounded-full bg-foreground text-background` + 체크 아이콘)으로 내려왔다가 3초 뒤 저절로 사라진다. 닫기 버튼은 없다. 에러는 스낵바로 띄우지 않는다(읽고 닫는 `InlineAlert`). 화면에서 바로 보이는 변화(참석 토글 등)는 알림 없이 `redirect` |
 | 빈 상태 | “없습니다” + **다음 행동**. 검색 결과 없음과 데이터 자체 없음을 구분한다 |
 | 에러 | `ErrorNote` (폼·액션). 화면 전체 실패(`error.tsx`)·없는 항목(`not-found.tsx`)은 `StatusPanel` + 다음 행동(다시 시도·대시보드로) |
 | 불가 상태 | 버튼을 숨기기보다 이유를 쓴다. 예: “정지 회원은 출석할 수 없습니다” |
-| 위험 행동 | `confirm` 문구에 **무엇이 사라지는지** 쓴다 |
+| 위험 행동 | `confirm` 문구는 "무엇을 할까요?" 한 문장(제목) + **무엇이 사라지는지**(설명) |
 
 ## 9. 문구
 
@@ -225,25 +227,25 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 - 결과 화면은 3초, 고르는 중 자리를 뜨면 20초 뒤 처음 화면으로 돌아간다 (앞사람 이름이 남지 않게). 처음으로 돌아간 뒤 늦게 온 응답은 버린다.
 - 네트워크 오류도 화면이 멈추지 않게 결과 화면("잠시 후 다시 시도해 주세요")으로 처리하고, 그래도 깨지면 `app/kiosk/error.tsx`가 몇 초 뒤 스스로 다시 시도한다.
 - 회원 이름은 가운데를 가린 형태(`김*수`)만, 전화번호·회원 ID는 보이지 않는다.
-- 기기 연결 화면(`/kiosk/setup`)은 태블릿이 코드를 **보여 주는** 화면이다 (`app/kiosk/setup/pairing-code.tsx`): 코드 `font-mono text-4xl tracking-widest`(4자씩 띄움) + 남은 시간, 안내 `text-base`. 만료 10초 전에 새 코드로 바꾸고, 3초마다 연결됐는지 확인해 연결되면 `/kiosk`로 간다. 다른 계정으로 로그인된 기기면 먼저 확인을 받고 이 기기에서만 로그아웃한다. 대표 쪽 입력은 `/admin/staff`의 `FormDialog` "기기 연결"(코드 + 기기 이름). 오류 화면은 자동 재시도 없이 관리자 로그인 링크를 둔다 (`app/kiosk/setup/error.tsx`).
+- 기기 연결 화면(`/kiosk/setup`)은 태블릿이 코드를 **보여 주는** 화면이다 (`app/kiosk/setup/pairing-code.tsx`): 코드 `font-mono text-4xl tracking-widest`(4자씩 띄움) + 남은 시간, 안내 `text-base`. 만료 10초 전에 새 코드로 바꾸고, 3초마다 연결됐는지 확인해 연결되면 `/kiosk`로 간다. 다른 계정으로 로그인된 기기면 먼저 확인을 받고 이 기기에서만 로그아웃한다. 대표 쪽 입력은 `/admin/kiosks`의 `FormDialog` "기기 연결"(코드 + 기기 이름). 오류 화면은 자동 재시도 없이 관리자 로그인 링크를 둔다 (`app/kiosk/setup/error.tsx`).
 
 ## 14. 회원 화면 (`/m`)
 
-회원도 관리 화면과 같은 틀(1절 `AppShell`)을 쓴다 (2026-12-07, 계정 구조 #shell). 메뉴는 시간표 · 내 예약 · 내 기록(`/m?tab=`), 화면 탭 줄은 없다. 시간표(`/m`)는 `PageHeader`(제목 = 메뉴 이름, 설명 = 체육관) 아래 내 상태 카드 → 주 선택 → 날짜별 카드. 여러 체육관이면 폰에서만 본문 맨 위에 전환 버튼(데스크톱은 사이드바). `/m/login`은 관리자 로그인과 같은 셸 밖 패턴(맨 위 `Gym Log` 홈 버튼). 나머지(컴포넌트, 색, 글자 크기)는 관리 화면 규칙과 같다.
+회원도 관리 화면과 같은 틀(1절 `AppShell`)을 쓴다 (2026-12-07, 계정 구조 #shell). 메뉴는 시간표 · 내 예약 · 내 기록(`/m?tab=`), 화면 탭 줄은 없다. 시간표(`/m`)는 `PageHeader`(제목 = 메뉴 이름, 설명 = 체육관) 아래 내 상태 카드 → 주 선택 → 날짜별 카드. 여러 체육관이면 폰에서만 본문 맨 위에 전환 버튼(데스크톱은 사이드바 체육관 드롭다운). 등록된 체육관이 없으면 시간표·내 예약·내 기록 메뉴를 눌렀을 때 `confirmDialog`로 안내하고("회원 코드 열기"), 확인하면 `/m/me?code`로 가서 내 회원 코드 팝업을 바로 연다(내 정보 탭은 그대로 이동). 주소로 `/m`에 직접 오면 지금처럼 `/m/me`로 보낸다. `/m/login`은 관리자 로그인과 같은 셸 밖 패턴(맨 위 `Gym Log` 홈 버튼). 나머지(컴포넌트, 색, 글자 크기)는 관리 화면 규칙과 같다.
 
 - **카카오 로그인 버튼만 예외**: 카카오 디자인 가이드 색(바탕 `#FEE500`, 글자 `rgba(0,0,0,.85)`, 말풍선 심벌)을 `style`로 지정한다 (`app/m/kakao-button.tsx`의 `KakaoButton`, 문구는 "카카오로 시작하기" 하나: 처음이면 가입). 다른 곳에서 hex 색을 쓰지 않는다.
 - 다른 회원의 이름·명단은 보이지 않는다. 회원에게는 숫자(남은 자리 등)만.
-- **내 정보는 세 계정이 같은 부품**(`app/my-info.tsx`): `MyInfo`(가운데 `max-w-3xl` 한 열 안 `max-w-2xl`, 대표·직원 틀도 회원 틀과 같은 자리. 제목 → 프로필 카드: `Avatar size-14` + 이름 + 계정 배지 + 로그인 수단 한 줄 + 오른쪽 `outline sm` 로그아웃 → 섹션들) 안에 `InfoSection`(`CardTitle` + 설명) · `InfoRow`(이름 — 값 줄). 순서는 로그인·보안 → 소속 → 계정별 추가. 대표·직원 `/admin/me`(로그인·보안은 구분선 없이 `InfoRow` 이메일·아이디 한 줄 + "비밀번호" 줄의 버튼 모양 `<details>` 토글 `바꾸기/닫기` → 펼치면 `bg-muted/50` 면 안 2열 폼, 힌트와 `sm` 제출 버튼은 한 줄. 초기 비밀번호를 쓰는 직원은 펼친 채로, 예전 `/admin/password`는 여기로 보낸다), 회원 `/m/me`(카카오·번호, 내 체육관 `ul.divide-y` 행 링크, 내 회원 코드 `font-mono text-2xl` 4자씩 띄움 `bg-muted` 면, `app/m/(app)/me/member-code.tsx`).
+- **내 정보는 세 계정이 같은 부품**(`app/my-info.tsx`): `MyInfo`(가운데 `max-w-3xl` 한 열 안 `max-w-2xl`, 대표·직원 틀도 회원 틀과 같은 자리. 제목 → 프로필 카드: `Avatar size-14` + 이름 + 계정 배지 + 로그인 수단 한 줄 + 오른쪽 `outline sm` 로그아웃 → 섹션들) 안에 `InfoSection`(`CardTitle` + 설명) · `InfoRow`(이름 — 값 줄). 순서는 로그인·보안 → 소속 → 계정별 추가. 대표·직원 `/admin/me`(로그인·보안은 구분선 없이 `InfoRow` 이메일·아이디 한 줄 + "비밀번호" 줄의 버튼 모양 `<details>` 토글 `바꾸기/닫기` → 펼치면 `bg-muted/50` 면 안 2열 폼, 힌트와 `sm` 제출 버튼은 한 줄. 초기 비밀번호를 쓰는 직원은 펼친 채로, 예전 `/admin/password`는 여기로 보낸다), 회원 `/m/me`(카카오·번호, 내 체육관 `ul.divide-y` 행 링크, 내 회원 코드는 화면에 늘 띄우지 않고 `outline` "회원 코드 보기" → 팝업 안 `bg-muted` 면에 `font-mono text-4xl` 4자씩 띄움 + `m:ss 남음` 1초 카운트다운(열려 있는 동안만 코드를 받는다), `app/m/(app)/me/member-code.tsx`).
 - 휴대폰 번호(`/m/phone`): 셸 밖 `MobileScreen`(제목 `text-xl font-bold` 질문형, 아래 전체 폭 저장), `type="tel"` `inputMode="numeric"`. 지금은 문구에 "인증"을 쓰지 않는다(POC).
 - 관리 화면 "회원 추가" 팝업의 회원 코드 칸은 `app/admin/members/member-code-check.tsx`: 입력 + `outline` [확인] 한 줄, 결과는 아래 한 줄(맞으면 emerald, 틀리면 `text-destructive`). 카카오 사진은 `<img>` 한 장(원격 이미지 설정을 두지 않는다).
 
 ## 15. 랜딩 (`/`)
 
-공개 소개 화면 (`app/page.tsx`). 1절 `MobileScreen` 한 열: 제목 `text-2xl font-bold` + 설명 `text-sm`, 화면 아래(`mt-auto`)에 **두 입구 카드**(`Card`, 한 열로 쌓기). 새 클래스·색·글자 크기를 더하지 않는다.
+공개 소개 화면 (`app/page.tsx`). 1절 `MobileScreen` 한 열: 가운데 정렬 제목 `text-2xl font-bold` + 설명 `text-sm`(카드 밖 문구는 가운데, 카드 안은 왼쪽), 화면 아래(`mt-auto`)에 **두 입구 카드**(`Card`, 한 열로 쌓기). 새 클래스·색·글자 크기를 더하지 않는다.
 
-- **체육관** 카드: `grid grid-cols-2`로 `Button` 체육관 시작하기(`/signup`) + `variant="outline"` 관리자 로그인(`/login`). **개인 회원** 카드: 전체 폭 `KakaoButton`.
-- 로그인했으면 두 입구 대신 **지금 계정 카드** 하나(배지·이름·한 줄 정보, 전체 폭 이동 버튼 + `outline` 로그아웃, 아래 "다른 계정으로 들어가려면 먼저 로그아웃하세요."). 키오스크 기기(익명 계정)는 비로그인과 같다. 로그인 확인은 `Suspense` 안에서 하고 fallback은 같은 자리의 `Skeleton`.
-- 두 로그인 화면은 (주요 버튼 아래에서) 서로를 `variant="secondary"` 버튼으로 가리킨다: `/login` 아래 "처음이거나 다른 입구로 오셨나요?" + 체육관 시작하기·회원 로그인·키오스크 기기 연결, `/m/login` 아래 "체육관 관리자이신가요?" + 관리자 로그인.
+- **체육관** 카드: `grid grid-cols-2`로 `Button` 체육관 시작하기(`/signup`) + `variant="outline"` 관리자 로그인(`/login`). **개인 회원** 카드: 전체 폭 `KakaoButton`. 카드 둘 아래 전체 폭 `variant="ghost"` "입구 태블릿이라면 · 키오스크 기기 연결"(`/kiosk/setup`, 예전엔 `/login` 아래에 있었다).
+- 로그인했으면 두 입구 대신 **지금 계정 카드** 하나(남은 높이 가운데 `my-auto`, 배지·이름·한 줄 정보, 전체 폭 이동 버튼 + `outline` 로그아웃, 아래 "다른 계정으로 들어가려면 먼저 로그아웃하세요."). 키오스크 기기(익명 계정)는 비로그인과 같다. 로그인 확인은 `Suspense` 안에서 하고 fallback은 같은 자리의 `Skeleton`.
+- 두 로그인 화면은 (주요 버튼 아래에서) 서로를 `variant="secondary"` 버튼으로 가리킨다: `/login` 아래 "처음이거나 다른 입구로 오셨나요?" + 체육관 시작하기·회원 로그인, `/m/login` 아래 "체육관 관리자이신가요?" + 관리자 로그인.
 
 ## 체크리스트 (PR 전에)
 

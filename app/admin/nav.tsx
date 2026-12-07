@@ -12,7 +12,10 @@ export const NAV = [
 ] as const;
 
 // owner만 보는 설정 메뉴 (사이드바 아래 "설정" 묶음). 모바일 하단 탭은 4칸이라 넣지 않고 대시보드 버튼으로 들어간다
-export const OWNER_NAV = [{ href: "/admin/staff", label: "직원·키오스크", icon: paths.staff }] as const;
+export const OWNER_NAV = [
+  { href: "/admin/staff", label: "직원", icon: paths.staff },
+  { href: "/admin/kiosks", label: "키오스크", icon: paths.kiosk },
+] as const;
 
 // 내 정보: 메뉴가 아니라 사이드바 아래 프로필 칩·폰 상단 바 버튼으로 간다 (app/shell.tsx)
 export const ME_NAV = { href: "/admin/me", label: "내 정보", icon: paths.user } as const;

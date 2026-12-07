@@ -10,7 +10,7 @@ import { TabBar } from "./tabs";
 // nav.tsx는 "use client"라 서버에서 그 객체(ME_NAV)의 필드를 읽으면 undefined (클라이언트 참조). 경로만 여기 둔다
 const ME_HREF = "/admin/me";
 
-// owner에게만 사이드바 "설정" 묶음 (직원·키오스크). 권한 자체는 /staff 페이지·RPC가 다시 확인한다
+// owner에게만 사이드바 "설정" 묶음 (직원 · 키오스크). 권한 자체는 각 페이지·RPC가 다시 확인한다
 async function OwnerNav() {
   const { role } = await requireGym();
   if (role !== "owner") return null;

@@ -35,10 +35,6 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           <Button asChild variant="secondary">
             <Link href="/m/login">회원 로그인</Link>
           </Button>
-          {/* 입구 태블릿은 가입 없이 키오스크 코드로 연결 */}
-          <Button asChild variant="secondary" className="col-span-2">
-            <Link href="/kiosk/setup">키오스크 기기 연결</Link>
-          </Button>
         </div>
       </div>
     </MobileScreen>

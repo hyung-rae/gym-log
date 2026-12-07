@@ -20,13 +20,13 @@ async function Guard() {
   return null;
 }
 
-// 입구 태블릿을 키오스크로 연결: 태블릿이 띄운 코드를 대표가 [직원·키오스크]에서 승인한다 (가입 없음). PRD: docs/wiki/prd-member-app.md M1
+// 입구 태블릿을 키오스크로 연결: 태블릿이 띄운 코드를 대표가 [키오스크]에서 승인한다 (가입 없음). PRD: docs/wiki/prd-member-app.md M1
 export default function KioskSetupPage({ searchParams }: PageProps<"/kiosk/setup">) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-6">
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold">키오스크 기기 연결</h1>
-        <p className="text-base text-muted-foreground">체육관 대표가 관리 화면의 [직원·키오스크] → ‘기기 연결’에 아래 코드와 기기 이름을 입력하면 연결됩니다. 한 번 연결하면 이 기기는 출석 화면으로 바로 열립니다.</p>
+        <p className="text-base text-muted-foreground">체육관 대표가 관리 화면의 [키오스크] → ‘기기 연결’에 아래 코드와 기기 이름을 입력하면 연결됩니다. 한 번 연결하면 이 기기는 출석 화면으로 바로 열립니다.</p>
         <Suspense fallback={null}>
           <Guard />
         </Suspense>

@@ -1,5 +1,7 @@
 import { Suspense, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import logo from "@/app/apple-icon.png";
 import { Sidebar } from "@/app/admin/sidebar";
 import { Toaster } from "@/app/toaster";
 import { Avatar } from "@/app/avatar";
@@ -38,7 +40,10 @@ export function AppShell({
     <div className="lg:flex lg:h-dvh lg:flex-col">
       <div className="lg:flex lg:min-h-0 lg:flex-1">
         <Sidebar
-          brand={<span className="px-2.5 text-base font-bold tracking-tight">Gym Log</span>}
+          brand={
+            // 사이드바는 좁아 글자 없이 앱 아이콘만 (휴대폰 한 열 화면 머리는 글자 + 아이콘)
+            <Image src={logo} alt="Gym Log" className="ml-1.5 size-7 rounded-lg" priority />
+          }
           gym={gym}
           footer={
             <div className="flex items-center gap-1 border-t border-sidebar-border pt-2 group-data-[collapsed]:flex-col">

@@ -48,7 +48,7 @@ async function Me({ searchParams }: PageProps<"/m/me">) {
             })}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">아직 등록된 체육관이 없습니다. 체육관 데스크에 아래 회원 코드를 보여 주세요.</p>
+          <p className="text-sm text-muted-foreground">아직 등록된 체육관이 없습니다. 아래 회원 코드 보기를 눌러 체육관 데스크에 보여 주세요.</p>
         )}
       </InfoSection>
 

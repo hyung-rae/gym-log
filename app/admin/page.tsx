@@ -43,13 +43,14 @@ export default async function Dashboard() {
         tabTitle="대시보드"
         description={fmt(new Date().toISOString(), { dateStyle: "full" })}
         icon={
-          <span aria-hidden className="grid size-12 place-items-center rounded-xl bg-accent text-2xl font-bold text-accent-foreground">
+          <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent text-2xl font-bold text-accent-foreground">
             {gymName[0]}
           </span>
         }
       >
         {/* 데스크톱은 사이드바 "설정" 메뉴로 들어간다. 모바일 하단 탭은 4칸이라 여기 버튼으로 */}
-        {role === "owner" && <Button asChild variant="outline" className="lg:hidden"><Link href="/admin/staff">직원·키오스크</Link></Button>}
+        {role === "owner" && <Button asChild variant="outline" className="lg:hidden"><Link href="/admin/staff">직원</Link></Button>}
+        {role === "owner" && <Button asChild variant="outline" className="lg:hidden"><Link href="/admin/kiosks">키오스크</Link></Button>}
         {canWrite && <Button asChild variant="outline"><Link href="/admin/members?new">회원 추가</Link></Button>}
         <Button asChild><Link href="/admin/attendance">{canWrite ? "출석 체크" : "출석 기록"}</Link></Button>
       </PageHeader>

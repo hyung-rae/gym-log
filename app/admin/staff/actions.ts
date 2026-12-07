@@ -61,16 +61,17 @@ export async function deleteStaff(userId: string) {
   done(BACK, "staff_deleted");
 }
 
-// 태블릿 /kiosk/setup에 뜬 코드 + 기기 이름으로 승인. 틀린 코드는 예외가 아니라 코드로 온다: KSK07 없음·만료, KSK08 시도 초과
-export async function approveKiosk(fd: FormData) {
-  const { supabase } = await requireGym();
-  const { data, error } = await supabase.rpc("approve_kiosk", { p_code: text(fd, "code") ?? "", p_name: text(fd, "name") ?? "" });
-  failIf(error, BACK);
-  if (data !== "ok") redirect(`${BACK}?error=${encodeURIComponent(String(data))}`);
-  done(BACK, "kiosk_approved");
+// 고른 직원 계정 일괄 삭제. 하나씩 확인·삭제하고, 실패하면 거기서 멈춘다(앞의 계정은 이미 삭제됨)
+export async function deleteStaffs(fd: FormData) {
+  for (const id of fd.getAll("id")) {
+    const admin = await ownedStaffAccount(String(id));
+    const { error } = await admin.auth.admin.deleteUser(String(id));
+    failIf(error, BACK);
+  }
+  done(BACK, "staffs_deleted");
 }
 
-// 키오스크 기기 · 직원 이름 변경 (rename_gym_staff가 owner만 허용)
+// 직원 이름 변경 (rename_gym_staff가 owner만 허용)
 export async function renameStaff(userId: string, fd: FormData) {
   const { supabase } = await requireGym();
   const { error } = await supabase.rpc("rename_gym_staff", { p_user_id: userId, p_name: text(fd, "name") ?? "" });
@@ -78,20 +79,10 @@ export async function renameStaff(userId: string, fd: FormData) {
   done(BACK, "staff_renamed");
 }
 
-// 소속만 해제: 키오스크 기기, 이메일로 합류한 예전 직원 (remove_gym_staff가 owner만 허용)
+// 소속만 해제: 이메일로 합류한 예전 직원 (remove_gym_staff가 owner만 허용)
 export async function removeStaff(userId: string) {
   const { supabase } = await requireGym();
   const { error } = await supabase.rpc("remove_gym_staff", { p_user_id: userId });
   failIf(error, BACK);
   done(BACK, "staff_removed");
-}
-
-// 고른 키오스크 기기 일괄 해제. RPC가 한 명씩이라 차례로 부르고, 실패하면 거기서 멈춘다(앞의 기기는 이미 해제됨)
-export async function removeKiosks(fd: FormData) {
-  const { supabase } = await requireGym();
-  for (const id of fd.getAll("id")) {
-    const { error } = await supabase.rpc("remove_gym_staff", { p_user_id: String(id) });
-    failIf(error, BACK);
-  }
-  done(BACK, "kiosks_removed");
 }

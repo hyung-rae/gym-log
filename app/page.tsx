@@ -12,7 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fmtPhone } from "@/lib/form";
 import { isAnonymousAccount, isMemberAccount, kakaoProfile, staffId } from "@/lib/gym";
 
-// 첫 화면 (계정 구조 #landing). 로그인 안 했으면 체육관 vs 개인 회원 두 갈래,
+// 첫 화면 (계정 구조 #landing). 로그인 안 했으면 체육관 vs 개인 회원 두 갈래 + 맨 아래 키오스크 기기 연결,
 // 로그인했으면 두 갈래 대신 지금 계정 카드 하나(이동 · 로그아웃). 키오스크 기기(익명)는 로그인 안 한 것과 같다.
 type Account = {
   kind: string; // 배지: 대표 · 직원 · 회원 · 체육관 만들기 전
@@ -56,7 +56,8 @@ async function Entry() {
 
 function AccountCard({ me }: { me: Account }) {
   return (
-    <div className="mt-auto space-y-2">
+    // 두 입구(화면 아래)와 달리 지금 계정 카드는 남은 높이의 가운데에
+    <div className="my-auto space-y-2">
       <Card>
         <CardContent className="space-y-4">
           <div className="flex items-center gap-3">
@@ -114,6 +115,11 @@ function Entrances() {
           <KakaoButton />
         </CardContent>
       </Card>
+
+      {/* 입구 태블릿은 가입 없이 키오스크 코드로 연결. 카드 둘보다 약하게 */}
+      <Button asChild variant="ghost" className="w-full text-muted-foreground">
+        <Link href="/kiosk/setup">입구 태블릿이라면 · 키오스크 기기 연결</Link>
+      </Button>
     </div>
   );
 }
@@ -121,7 +127,8 @@ function Entrances() {
 export default function LandingPage() {
   return (
     <MobileScreen>
-      <div className="space-y-2 pt-6">
+      {/* 카드 밖 문구(제목·설명·아래 안내)는 가운데, 카드 안은 왼쪽 */}
+      <div className="space-y-2 pt-6 text-center">
         <h1 className="text-2xl font-bold tracking-tight">체육관 운영을 한 곳에서</h1>
         <p className="text-sm text-muted-foreground">체육관은 회원·출석·수업을 관리하고, 회원은 카카오로 시간표와 내 기록을 봅니다.</p>
       </div>

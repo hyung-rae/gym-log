@@ -5,6 +5,10 @@ import { useFormStatus } from "react-dom";
 import { SubmitButton } from "@/app/submit-button";
 import { Button } from "@/components/ui/button";
 
+// 팝업 모양 (폼 없이 보여 주기만 하는 팝업도 같은 모양으로: 내 회원 코드)
+export const DIALOG =
+  "m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md rounded-lg border bg-background p-0 text-foreground shadow-lg transition-[opacity,scale] duration-150 backdrop:bg-black/50 starting:open:scale-95 starting:open:opacity-0";
+
 // 등록 폼을 화면 가운데 팝업으로 연다. 네이티브 <dialog>의 showModal()이 배경 막·Esc 닫기·포커스 가두기·닫은 뒤 포커스 복귀를 처리한다.
 // 배경 클릭·닫기/취소로도 닫힌다. 성공하면(액션 후 URL에 ?error 없음) 폼을 비우고 닫고, 실패하면 열린 채 입력값과 error 슬롯을 보여 준다.
 export function FormDialog({
@@ -92,7 +96,7 @@ export function FormDialog({
         onClose={() => setSubmitted(false)}
         // 배경(::backdrop) 클릭은 dialog 자신에 대한 클릭으로 들어온다
         onClick={(e) => e.target === e.currentTarget && close()}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md rounded-lg border bg-background p-0 text-foreground shadow-lg transition-[opacity,scale] duration-150 backdrop:bg-black/50 starting:open:scale-95 starting:open:opacity-0"
+        className={DIALOG}
       >
         <form action={action} onSubmit={(e) => {
             setSubmitted(true);

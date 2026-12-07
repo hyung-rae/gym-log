@@ -3,6 +3,7 @@ import { Geist_Mono } from "next/font/google";
 // 한글·영문 공통 글꼴. 동적 서브셋: 화면에 나온 글자 범위의 woff2만 내려받는다
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
+import { ConfirmHost } from "@/app/confirm";
 
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
@@ -16,6 +17,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ko" className={`${geistMono.variable} h-full antialiased`}>
       <body className="min-h-full">
         {children}
+        <ConfirmHost />
       </body>
     </html>
   );

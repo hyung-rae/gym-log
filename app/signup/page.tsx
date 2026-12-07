@@ -34,9 +34,9 @@ async function Signup({ searchParams }: Search) {
   const { data: auth } = await supabase.auth.getClaims();
   const jar = await cookies();
 
-  if (auth?.claims) {
+  // 키오스크 기기 연결 화면을 열었던 브라우저엔 익명 세션이 남는다. 랜딩처럼 비로그인으로 보고 가입을 시작한다 (인증하면 세션이 바뀐다)
+  if (auth?.claims && !isAnonymousAccount(auth.claims)) {
     if (isMemberAccount(auth.claims)) redirect("/m");
-    if (isAnonymousAccount(auth.claims)) redirect("/kiosk/setup");
     const { data, error } = await supabase.from("gym_staff").select("gym_id").limit(1);
     if (error) throw error;
     if (data.length) redirect("/admin"); // 이미 가입을 마친 계정 (기존 이메일로 코드 인증한 경우 포함)

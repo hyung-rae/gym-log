@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { InlineAlert } from "@/app/inline-alert";
 
 // Postgres SQLSTATE / Supabase Auth 에러 코드 → 사용자 문구
 export const MESSAGES: Record<string, string> = {
@@ -73,9 +74,5 @@ export function ErrorNote(props: Props) {
 async function Note({ searchParams }: Props) {
   const { error } = await searchParams;
   if (!error) return null;
-  return (
-    <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-      {MESSAGES[String(error)] ?? "처리 중 오류가 발생했습니다."}
-    </p>
-  );
+  return <InlineAlert>{MESSAGES[String(error)] ?? "처리 중 오류가 발생했습니다."}</InlineAlert>;
 }

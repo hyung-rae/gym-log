@@ -30,17 +30,19 @@ const NOTICES: Record<string, string> = {
   staff_renamed: "이름을 바꿨습니다.",
   staff_added: "직원 계정을 만들었습니다. 아이디와 비밀번호를 직원에게 알려 주세요.",
   staff_deleted: "직원 계정을 삭제했습니다.",
+  staffs_deleted: "선택한 직원 계정을 삭제했습니다.",
   staff_password_reset: "비밀번호를 재설정했습니다. 새 비밀번호를 직원에게 알려 주세요.",
   password_changed: "비밀번호를 바꿨습니다.",
   phone_saved: "휴대폰 번호를 저장했습니다.",
   booked: "예약했습니다.",
 };
 
-// 화면 오른쪽 아래(모바일은 하단 탭 위) 성공 알림. 4초 뒤 사라진다. 모든 레이어보다 위(시스템 UI).
+// 성공 알림 스낵바: 화면 위 가운데에 내려왔다가 3초 뒤 저절로 사라진다(닫기 버튼 없음). 모든 레이어보다 위(시스템 UI).
+// 에러 안내는 스낵바가 아니라 화면 안 InlineAlert(ErrorNote)로, 사용자가 읽고 닫는다.
 // useSearchParams를 쓰므로 레이아웃에서 <Suspense fallback={null}>로 감싼다.
 export function Toaster() {
   const code = useSearchParams().get("notice");
-  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const [toast, setToast] = useState<{ id: number; text: string; leaving?: boolean } | null>(null);
 
   useEffect(() => {
     if (!code) return;
@@ -54,7 +56,8 @@ export function Toaster() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 4000);
+    // 3초 보이고 → 0.2초 동안 사라지는 움직임 → 치운다
+    const t = setTimeout(() => (toast.leaving ? setToast(null) : setToast({ ...toast, leaving: true })), toast.leaving ? 200 : 3000);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -62,28 +65,18 @@ export function Toaster() {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4 lg:bottom-6 lg:justify-end lg:px-6"
+      className="pointer-events-none fixed inset-x-0 top-[calc(0.75rem+env(safe-area-inset-top))] z-30 flex justify-center px-4"
     >
       {toast && (
         <div
           key={toast.id}
-          className="pointer-events-auto flex items-center gap-2 rounded-md border bg-popover py-1.5 pr-1.5 pl-3 text-sm text-popover-foreground shadow-lg transition-[opacity,translate] duration-200 starting:translate-y-2 starting:opacity-0"
+          className={`flex items-center gap-2 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background shadow-lg transition-[opacity,translate] duration-200 starting:-translate-y-2 starting:opacity-0 ${toast.leaving ? "-translate-y-2 opacity-0" : ""}`}
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 text-emerald-400 dark:text-emerald-600" aria-hidden>
             <circle cx="12" cy="12" r="9" />
             <path d="m8 12 3 3 5-6" />
           </svg>
           {toast.text}
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            aria-label="알림 닫기"
-            className="grid size-7 place-items-center rounded-md text-muted-foreground pointer-coarse:size-11 hover:bg-accent hover:text-accent-foreground"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-3.5" aria-hidden>
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </button>
         </div>
       )}
     </div>
