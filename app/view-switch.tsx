@@ -47,8 +47,10 @@ const OPTIONS = [
   { view: "table", label: "표로 보기", d: <path d="M4 6h16M4 12h16M4 18h16" /> },
 ] as const;
 
-// 골라서 일괄 삭제: ids는 고를 수 있는(지울 수 있는) 행, action은 고른 id들을 FormData "id"로 받는 서버 액션
-type Select = { ids: string[]; action: (fd: FormData) => Promise<void>; noun: string; unit: string };
+// 골라서 일괄 삭제: ids는 고를 수 있는(지울 수 있는) 행, action은 고른 id들을 FormData "id"로 받는 서버 액션. verb 기본 "삭제"(키오스크는 "해제")
+type Select = { ids: string[]; action: (fd: FormData) => Promise<void>; noun: string; unit: string; verb?: string };
+// 받침이 있으면 "을", 없으면 "를" (회원을 / 키오스크 기기를)
+const eul = (w: string) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? "을" : "를");
 const Selection = createContext<{ chosen: Set<string>; ids: string[]; set: (s: Set<string>) => void } | null>(null);
 
 // toolbar(필터 탭 등)는 왼쪽, 보기 전환은 오른쪽 같은 줄. cards·table은 서버에서 그린 두 모양.
@@ -90,8 +92,8 @@ export function ViewSwitch({
                 {[...chosen].map((i) => (
                   <input key={i} type="hidden" name="id" value={i} />
                 ))}
-                <SubmitButton variant="destructive" confirm={`${n}${select.unit}의 ${select.noun}을 삭제합니다. 되돌릴 수 없습니다. 계속할까요?`}>
-                  삭제
+                <SubmitButton variant="destructive" confirm={`${n}${select.unit}의 ${select.noun}${eul(select.noun)} ${select.verb ?? "삭제"}합니다. 되돌릴 수 없습니다. 계속할까요?`}>
+                  {select.verb ?? "삭제"}
                 </SubmitButton>
               </form>
             </div>
@@ -124,7 +126,7 @@ export function ViewSwitch({
   );
 }
 
-const BOX = "relative z-10 -m-2 grid size-8 shrink-0 cursor-pointer place-items-center has-disabled:cursor-not-allowed pointer-coarse:size-11";
+const BOX = "relative z-10 -m-2 grid size-8 shrink-0 self-center cursor-pointer place-items-center has-disabled:cursor-not-allowed pointer-coarse:size-11";
 
 // 카드·행 하나 고르기. row-link(카드 전체 클릭) 위에 올라온다. locked면 고를 수 없고 이유를 title·aria-label로
 export function SelectCheck({ id, label, locked }: { id: string; label: string; locked?: string | false }) {

@@ -4,7 +4,7 @@ import { ErrorNote } from "@/app/error-note";
 import { PageHeader } from "@/app/page-header";
 import { SubmitButton } from "@/app/submit-button";
 import { FormDialog } from "@/app/form-dialog";
-import { ViewSwitch } from "@/app/view-switch";
+import { SelectAll, SelectCheck, ViewSwitch } from "@/app/view-switch";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireGym, staffId } from "@/lib/gym";
 import { fmt } from "@/lib/time";
-import { addStaff, approveKiosk, deleteStaff, removeStaff, renameStaff, resetStaffPassword } from "./actions";
+import { addStaff, approveKiosk, deleteStaff, removeKiosks, removeStaff, renameStaff, resetStaffPassword } from "./actions";
 
 type Row = { user_id: string; email: string | null; role: "owner" | "staff" | "kiosk"; name: string | null; last_seen_at: string | null; password_changed_at: string | null; created_at: string };
 
@@ -74,13 +74,15 @@ async function Staff({ searchParams }: PageProps<"/admin/staff">) {
           <ViewSwitch
             id="staff" // 두 목록이 같은 보기를 쓴다 (한쪽을 바꾸면 함께 바뀐다)
             toolbar={<h2 className="font-semibold">키오스크 기기 {kiosks.length}대</h2>}
+            select={{ ids: kiosks.map((k) => k.user_id), action: removeKiosks, noun: "키오스크 기기", unit: "대", verb: "해제" }}
             cards={
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {kiosks.map((k) => (
                   <li key={k.user_id}>
-                    <Card size="sm" className="h-full">
+                    <Card size="sm" className="h-full has-checked:ring-2 has-checked:ring-primary">
                     <CardContent className="flex h-full flex-col gap-3">
                     <div className="flex items-start gap-3">
+                      <SelectCheck id={k.user_id} label={kioskLabel(k)} />
                       <Avatar label={kioskLabel(k)} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-medium">{kioskLabel(k)}</div>
@@ -100,6 +102,7 @@ async function Staff({ searchParams }: PageProps<"/admin/staff">) {
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead className="w-0"><SelectAll /></TableHead>
                       <TableHead>기기 이름</TableHead>
                       <TableHead className="hidden sm:table-cell">연결일</TableHead>
                       <TableHead>마지막 출석</TableHead>
@@ -108,7 +111,8 @@ async function Staff({ searchParams }: PageProps<"/admin/staff">) {
                   </TableHeader>
                   <TableBody>
                     {kiosks.map((k) => (
-                      <TableRow key={k.user_id}>
+                      <TableRow key={k.user_id} className="has-checked:bg-muted">
+                        <TableCell><SelectCheck id={k.user_id} label={kioskLabel(k)} /></TableCell>
                         <TableCell className="whitespace-nowrap font-medium">{kioskLabel(k)}</TableCell>
                         <TableCell className="hidden whitespace-nowrap text-muted-foreground tabular-nums sm:table-cell">{fmt(k.created_at, { dateStyle: "medium" })}</TableCell>
                         <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">

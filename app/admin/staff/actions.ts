@@ -85,3 +85,13 @@ export async function removeStaff(userId: string) {
   failIf(error, BACK);
   done(BACK, "staff_removed");
 }
+
+// 고른 키오스크 기기 일괄 해제. RPC가 한 명씩이라 차례로 부르고, 실패하면 거기서 멈춘다(앞의 기기는 이미 해제됨)
+export async function removeKiosks(fd: FormData) {
+  const { supabase } = await requireGym();
+  for (const id of fd.getAll("id")) {
+    const { error } = await supabase.rpc("remove_gym_staff", { p_user_id: String(id) });
+    failIf(error, BACK);
+  }
+  done(BACK, "kiosks_removed");
+}
