@@ -52,7 +52,7 @@ export async function PtEndingCard({ supabase, gymId }: { supabase: Supabase; gy
                 <span className="ml-2 text-xs text-muted-foreground">{r.title}</span>
               </span>
               <Badge variant="secondary" className={r.left_count ? AMBER : RED}>
-                {r.left_count ? `${r.left_count}회 남음` : "횟수 다 씀"}
+                {r.left_count ? `${r.left_count}회 남음` : "남은 횟수 없음"}
               </Badge>
               {r.unpaid > 0 && (
                 <span className="text-xs text-muted-foreground tabular-nums">
@@ -81,7 +81,7 @@ export async function PtEndingNote({ supabase, gymId, scheduleId }: { supabase: 
       <Link href={`/admin/members/${r.member_id}`} className="font-medium underline underline-offset-4">
         {r.member_name}
       </Link>{" "}
-      회원의 PT 횟수가 {r.left_count ? `${r.left_count}회 남았습니다` : "모두 끝났습니다"}.
+      회원의 {r.left_count ? `PT 횟수가 ${r.left_count}회 남았습니다` : "남은 PT 횟수가 없습니다"}.
       {r.unpaid > 0 && ` ${from(r)}일정 ${r.unpaid}개가 이용권 없이(차감 없음) 잡혀 있습니다.`} 재등록하면 회원 화면에서 이용권을 발급해 주세요. 차감 없던 앞으로의 일정에
       자동으로 붙습니다. 그만두면 아래 ‘반복 끝내기’를 눌러 주세요.
     </p>
