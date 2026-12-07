@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type Code = { code: string; expires_at: string };
@@ -47,19 +46,18 @@ export function MemberCode({ gyms }: { gyms: number }) {
   }, [router, gyms]);
 
   return (
-    <Card size="sm" aria-live="polite">
-      <CardContent className="space-y-2 text-center">
-        {code ? (
-          <p className="font-mono text-2xl font-semibold tracking-widest tabular-nums">
-            {code.code.slice(0, 4)} {code.code.slice(4)}
-          </p>
-        ) : (
-          <Skeleton className="mx-auto h-8 w-40" aria-label="코드를 받는 중" />
-        )}
-        <p className="text-xs text-muted-foreground">
-          데스크에 이 코드를 보여 주거나 보내 주세요. {left !== null && `${left || 1}분 안에 쓸 수 있고, 지나면 새 코드로 바뀝니다.`}
+    // 내 정보의 "내 회원 코드" 카드 안에 들어가므로 카드 대신 옅은 면
+    <div aria-live="polite" className="space-y-2 rounded-lg bg-muted p-4 text-center">
+      {code ? (
+        <p className="font-mono text-2xl font-semibold tracking-widest tabular-nums">
+          {code.code.slice(0, 4)} {code.code.slice(4)}
         </p>
-      </CardContent>
-    </Card>
+      ) : (
+        <Skeleton className="mx-auto h-8 w-40" aria-label="코드를 받는 중" />
+      )}
+      <p className="text-xs text-muted-foreground">
+        데스크에 이 코드를 보여 주거나 보내 주세요. {left !== null && `${left || 1}분 안에 쓸 수 있고, 지나면 새 코드로 바뀝니다.`}
+      </p>
+    </div>
   );
 }

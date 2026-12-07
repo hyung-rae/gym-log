@@ -21,14 +21,15 @@
 
 ## 1. 앱 셸 (손대지 말고 재사용)
 
-[`app/admin/layout.tsx`](../../app/admin/layout.tsx)가 모든 로그인 화면을 감싼다.
+공통 틀 [`app/shell.tsx`](../../app/shell.tsx) `AppShell`이 로그인한 계정의 모든 화면을 감싼다 (2026-12-07, 계정 구조 #shell): 대표·직원은 [`app/admin/layout.tsx`](../../app/admin/layout.tsx), 회원은 [`app/m/(app)/layout.tsx`](../../app/m/(app)/layout.tsx)가 메뉴만 바꿔 쓴다. 키오스크와 셸 밖 화면(로그인·가입·온보딩·회원 번호 입력)은 예외.
 
 | 영역 | 데스크톱 (`lg` 1024px+) | 모바일 |
 |---|---|---|
 | 화면 탭 | 사이드바 오른쪽 본문 영역 맨 위 탭 줄: 뒤로·앞으로 + 탭. 모든 탭이 같은 모양이고 색으로만 구분한다: 선택 `bg-background border shadow-xs`, 비선택 `bg-muted text-muted-foreground` (`tabs.tsx` `TabBar`). 제목 앞에 그 메뉴 아이콘(사이드바와 같은 것), 여는 중(선택 탭 주소가 아직 안 바뀜)에는 그 자리에 스피너. 탭이 많으면 좁아져서 4.5rem 미만은 아이콘만 남는다 | 없음 |
-| 내비게이션 | 왼쪽 **짙은 회색 떠 있는 사이드바**: 바탕에서 띄운(`my-2 ml-2`) `rounded-2xl bg-sidebar shadow-lg` 240px, 접으면 64px 아이콘 레일 (`sidebar.tsx`). 항목은 `nav.tsx` `SIDE_ITEM`(흐린 흰 글자, 호버·현재 메뉴 `bg-sidebar-accent`, 현재 메뉴는 `aria-current`로). 접기 버튼은 lucide `PanelLeftClose`/`PanelLeftOpen` | 하단 탭 4개 (`nav.tsx` `variant="tab"`) |
-| 서비스·체육관 | 사이드바 맨 위 `Gym Log` + 그 아래 로그인 계정의 체육관 | 상단 바 `Gym Log / 체육관` |
-| 본문 | `bg-background` 위 `Card`·`Table`, `max-w-6xl`, 좌우 `px-12` | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
+| 내비게이션 | 왼쪽 **짙은 회색 떠 있는 사이드바**: 바탕에서 띄운(`my-2 ml-2`) `rounded-2xl bg-sidebar shadow-lg` 240px, 접으면 64px 아이콘 레일 (`sidebar.tsx`). 항목은 `nav.tsx` `SIDE_ITEM`(흐린 흰 글자, 호버·현재 메뉴 `bg-sidebar-accent`, 현재 메뉴는 `aria-current`로). 접기 버튼은 lucide `PanelLeftClose`/`PanelLeftOpen` | 하단 탭 4개 (`nav.tsx` `variant="tab"`). 회원은 시간표 · 내 예약 · 내 기록 · 내 정보 (`app/m/member-nav.tsx`) |
+| 서비스·체육관 | 사이드바 맨 위 `Gym Log` + 그 아래 로그인 계정의 체육관 (`GymChip`). 회원이 여러 체육관이면 체육관 목록이 전환 링크 | 상단 바 `Gym Log / 체육관` |
+| 내 정보 · 로그아웃 | 사이드바 맨 아래 프로필 칩(`ProfileChip`: 사진·이름·`대표/직원/회원 · 내 정보`, 내 정보 화면이면 켜짐) + 로그아웃 아이콘 버튼 | 상단 바 오른쪽 프로필 사진 버튼 (회원은 하단 탭에도) |
+| 본문 | `bg-background` 위 `Card`·`Table`, `max-w-6xl`(회원 `max-w-3xl`), 좌우 `px-12`. 화면 탭 줄은 대표·직원만 | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
 
 - **메뉴 추가**는 [`nav.tsx`](../../app/admin/nav.tsx)의 `NAV`에 `{ href, label, icon }` 한 줄. 사이드바·하단 탭·탭 기본 이름이 모두 여기서 나온다. 하단 탭은 4칸이라 5번째 메뉴부터는 모바일 구조를 먼저 정한다.
 - **owner 전용 설정 메뉴**는 `OWNER_NAV`(지금은 `직원·키오스크`). 사이드바 아래 "설정" 묶음으로 owner에게만 보이고(`layout.tsx` `OwnerNav`), 하단 탭에는 넣지 않는다. 모바일은 대시보드 버튼(`lg:hidden`)으로 들어간다.
@@ -226,11 +227,11 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 
 ## 14. 회원 화면 (`/m`)
 
-회원이 자기 휴대폰에서 보는 화면. 관리 화면 셸도 상단 바도 없이 `max-w-sm` 한 열로 만든다 (2026-12-07 머리 제거). 시간표(`/m`) 맨 위 줄은 체육관(하나면 `h1` 이름, 여럿이면 전환 버튼) + 오른쪽 `outline` "내 정보", 로그아웃은 내 정보(`/m/me`) 맨 아래 `outline` 전체 폭 버튼. `/m/login`은 관리자 로그인과 같은 셸 밖 패턴(맨 위 `Gym Log` 홈 버튼). 나머지(컴포넌트, 색, 글자 크기)는 관리 화면 규칙과 같다.
+회원도 관리 화면과 같은 틀(1절 `AppShell`)을 쓴다 (2026-12-07, 계정 구조 #shell). 메뉴는 시간표 · 내 예약 · 내 기록(`/m?tab=`), 화면 탭 줄은 없다. 시간표(`/m`)는 `PageHeader`(제목 = 메뉴 이름, 설명 = 체육관) 아래 내 상태 카드 → 주 선택 → 날짜별 카드. 여러 체육관이면 폰에서만 본문 맨 위에 전환 버튼(데스크톱은 사이드바). `/m/login`은 관리자 로그인과 같은 셸 밖 패턴(맨 위 `Gym Log` 홈 버튼). 나머지(컴포넌트, 색, 글자 크기)는 관리 화면 규칙과 같다.
 
 - **카카오 로그인 버튼만 예외**: 카카오 디자인 가이드 색(바탕 `#FEE500`, 글자 `rgba(0,0,0,.85)`, 말풍선 심벌)을 `style`로 지정한다 (`app/m/kakao-button.tsx`의 `KakaoButton`, 문구는 "카카오로 시작하기" 하나: 처음이면 가입). 다른 곳에서 hex 색을 쓰지 않는다.
 - 다른 회원의 이름·명단은 보이지 않는다. 회원에게는 숫자(남은 자리 등)만.
-- 내 정보(`/m/me`): 맨 위 카카오 프로필(사진 `size-12 rounded-full`, 없으면 첫 글자 `bg-accent` 원, 아래 `카카오 계정 · 번호`), 그 아래 `h2` 섹션 두 개(내 체육관 `ul.divide-y` 행 링크 · 내 회원 코드 `font-mono text-2xl` 4자씩 띄움, `app/m/me/member-code.tsx`)를 `Card size="sm"`에.
+- **내 정보는 세 계정이 같은 부품**(`app/my-info.tsx`): `MyInfo`(제목 → 프로필 카드: `Avatar size-14` + 이름 + 계정 배지 + 로그인 수단 한 줄 → 섹션들 → `outline` 로그아웃) 안에 `InfoSection`(`CardTitle` + 설명) · `InfoRow`(이름 — 값 줄). 순서는 로그인·보안 → 소속 → 계정별 추가. 대표·직원 `/admin/me`(비밀번호 변경, 예전 `/admin/password`는 여기로 보낸다), 회원 `/m/me`(카카오·번호, 내 체육관 `ul.divide-y` 행 링크, 내 회원 코드 `font-mono text-2xl` 4자씩 띄움 `bg-muted` 면, `app/m/(app)/me/member-code.tsx`).
 - 휴대폰 번호(`/m/phone`): 셸 밖 패턴(제목 `text-xl font-bold` 질문형 + `Card` 폼), `type="tel"` `inputMode="numeric"`. 지금은 문구에 "인증"을 쓰지 않는다(POC).
 - 관리 화면 "회원 추가" 팝업의 회원 코드 칸은 `app/admin/members/member-code-check.tsx`: 입력 + `outline` [확인] 한 줄, 결과는 아래 한 줄(맞으면 emerald, 틀리면 `text-destructive`). 카카오 사진은 `<img>` 한 장(원격 이미지 설정을 두지 않는다).
 

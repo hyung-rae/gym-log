@@ -14,10 +14,13 @@ export const NAV = [
 // owner만 보는 설정 메뉴 (사이드바 아래 "설정" 묶음). 모바일 하단 탭은 4칸이라 넣지 않고 대시보드 버튼으로 들어간다
 export const OWNER_NAV = [{ href: "/admin/staff", label: "직원·키오스크", icon: paths.staff }] as const;
 
-// 탭 기본 이름·경로 줄은 설정 메뉴까지 본다
-export const ALL_NAV = [...NAV, ...OWNER_NAV];
+// 내 정보: 메뉴가 아니라 사이드바 아래 프로필 칩·폰 상단 바 버튼으로 간다 (app/shell.tsx)
+export const ME_NAV = { href: "/admin/me", label: "내 정보", icon: paths.user } as const;
 
-type Item = { href: string; label: string; icon: React.ReactNode };
+// 화면 탭의 기본 이름·아이콘은 설정 메뉴·내 정보까지 본다
+export const ALL_NAV = [...NAV, ...OWNER_NAV, ME_NAV];
+
+export type NavItem = { href: string; label: string; icon: React.ReactNode };
 
 export const isActive = (current: string | null, href: string) =>
   current === href || (href !== "/admin" && !!current?.startsWith(`${href}/`));
@@ -29,7 +32,7 @@ export const SIDE_ITEM =
 type Variant = "side" | "tab";
 
 // usePathname은 동적 경로(/members/[id])에서 Suspense가 필요하다: 레이아웃에서 <Suspense fallback={<NavLinks current={null} />}>로 감싼다
-export function Nav({ variant, items = NAV, label = "주 메뉴" }: { variant: Variant; items?: readonly Item[]; label?: string }) {
+export function Nav({ variant, items = NAV, label = "주 메뉴" }: { variant: Variant; items?: readonly NavItem[]; label?: string }) {
   return <NavLinks current={usePathname()} variant={variant} items={items} label={label} />;
 }
 
@@ -38,11 +41,13 @@ export function NavLinks({
   variant,
   items = NAV,
   label = "주 메뉴",
+  exact = false,
 }: {
   current: string | null;
   variant: Variant;
-  items?: readonly Item[];
+  items?: readonly NavItem[];
   label?: string;
+  exact?: boolean; // 회원 메뉴처럼 주소가 ?tab=로만 갈리면 하위 경로로 켜지지 않게
 }) {
   const side = variant === "side";
   return (
@@ -55,7 +60,7 @@ export function NavLinks({
       }
     >
       {items.map((n) => {
-        const active = isActive(current, n.href);
+        const active = exact ? current === n.href : isActive(current, n.href);
         return (
           <Link
             key={n.href}

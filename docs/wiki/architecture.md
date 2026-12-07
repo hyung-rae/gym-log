@@ -68,7 +68,8 @@ app/
   submit-button.tsx          제출 버튼: 전송 중 비활성, confirm 지원 (유일한 클라이언트 컴포넌트)
   login/, auth/, onboarding/ 인증·체육관 생성
   page.tsx                   랜딩 / (공개)
-  admin/                     관리 화면 /admin (로그인 후, 사이드바·탭 레이아웃)
+  shell.tsx · my-info.tsx    로그인한 계정 공통 틀(사이드바·상단 바·하단 탭) · 내 정보 부품 (대표·직원·회원)
+  admin/                     관리 화면 /admin (로그인 후, 공통 틀 + 화면 탭). 내 정보 /admin/me
     error.tsx                예상 못 한 에러 화면
     page.tsx                 대시보드
     members/                 회원 목록·상세 + actions.ts

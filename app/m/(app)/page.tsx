@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageSkeleton as Loading } from "@/app/skeletons";
-import { Toaster } from "@/app/toaster";
 import { ErrorNote } from "@/app/error-note";
+import { PageHeader } from "@/app/page-header";
 import { SubmitButton } from "@/app/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,9 +12,9 @@ import { requireMember } from "@/lib/gym";
 import { addDays, dayStartISO, fmt, kstDay, mondayOf, parseDay } from "@/lib/time";
 import { STATUS, STATUS_TONE, fmtDay } from "@/app/admin/members/status";
 import { CanceledBadge } from "@/app/admin/classes/class-fields";
-import { bookClass, cancelClass } from "./actions";
-import { memberHref, type MemberView } from "./path";
-import { MyRecord } from "./record";
+import { bookClass, cancelClass } from "@/app/m/actions";
+import { memberHref, type MemberView } from "@/app/m/path";
+import { MyRecord } from "@/app/m/record";
 
 type Row = {
   id: string;
@@ -77,6 +77,8 @@ function ClassItem({ c, view, canBook, nowMs }: { c: Row; view: MemberView; canB
   );
 }
 
+const TITLE = { week: "시간표", mine: "내 예약", record: "내 기록" } as const;
+
 // 회원 홈: 연결된 체육관의 이번 주·다음 주 시간표, 내 예약(M3), 내 기록(M4). PRD: docs/wiki/prd-member-app.md
 async function Home({ searchParams }: PageProps<"/m">) {
   const sp = await searchParams;
@@ -106,26 +108,20 @@ async function Home({ searchParams }: PageProps<"/m">) {
   const tabVariant = (on: boolean) => (on ? "default" : "outline");
 
   return (
-    <main className="mx-auto max-w-sm space-y-3 p-4">
-      {/* 맨 위 줄: 체육관(하나면 이름, 여럿이면 전환) + 내 정보 (로그아웃은 내 정보 아래) */}
-      <div className="flex items-start justify-between gap-2">
-        {memberships.length > 1 ? (
-          <nav aria-label="체육관" className="flex flex-wrap gap-1.5">
-            {memberships.map((m) => (
-              <Button key={m.gym_id} asChild variant={tabVariant(m.gym_id === me.gym_id)}>
-                <Link href={memberHref({ gym: m.gym_id, tab, week: null })} aria-current={m.gym_id === me.gym_id ? "true" : undefined}>
-                  {m.gym_name}
-                </Link>
-              </Button>
-            ))}
-          </nav>
-        ) : (
-          <h1 className="truncate pt-1.5 text-base font-semibold">{me.gym_name}</h1>
-        )}
-        <Button asChild variant="outline" className="shrink-0">
-          <Link href="/m/me">내 정보</Link>
-        </Button>
-      </div>
+    <div className="space-y-3">
+      <PageHeader title={TITLE[tab]} description={me.gym_name} />
+      {/* 체육관 전환: 데스크톱은 사이드바, 폰은 여기 (여러 곳일 때만) */}
+      {memberships.length > 1 && (
+        <nav aria-label="체육관" className="flex flex-wrap gap-1.5 lg:hidden">
+          {memberships.map((m) => (
+            <Button key={m.gym_id} asChild variant={tabVariant(m.gym_id === me.gym_id)}>
+              <Link href={memberHref({ gym: m.gym_id, tab, week: null })} aria-current={m.gym_id === me.gym_id ? "true" : undefined}>
+                {m.gym_name}
+              </Link>
+            </Button>
+          ))}
+        </nav>
+      )}
 
       <Card size="sm">
         <CardContent className="space-y-1">
@@ -145,24 +141,6 @@ async function Home({ searchParams }: PageProps<"/m">) {
       </Card>
 
       <ErrorNote searchParams={searchParams} />
-
-      <nav aria-label="보기" className="grid grid-cols-3 gap-1.5">
-        <Button asChild variant={tabVariant(tab === "week")}>
-          <Link href={memberHref({ gym: me.gym_id, tab: "week", week: null })} aria-current={tab === "week" ? "true" : undefined}>
-            시간표
-          </Link>
-        </Button>
-        <Button asChild variant={tabVariant(tab === "mine")}>
-          <Link href={memberHref({ gym: me.gym_id, tab: "mine", week: null })} aria-current={tab === "mine" ? "true" : undefined}>
-            내 예약
-          </Link>
-        </Button>
-        <Button asChild variant={tabVariant(tab === "record")}>
-          <Link href={memberHref({ gym: me.gym_id, tab: "record", week: null })} aria-current={tab === "record" ? "true" : undefined}>
-            내 기록
-          </Link>
-        </Button>
-      </nav>
 
       {tab === "week" && (
         <nav aria-label="주" className="flex items-center gap-1.5">
@@ -207,22 +185,15 @@ async function Home({ searchParams }: PageProps<"/m">) {
       )}
 
       {tab !== "record" && <p className="text-xs text-muted-foreground">예약은 2주 앞까지, 취소는 수업 시작 전까지 할 수 있습니다.</p>}
-      <Button asChild variant="ghost" className="w-full">
-        <Link href="/m/me">다른 체육관 등록 (내 회원 코드)</Link>
-      </Button>
-    </main>
+    </div>
   );
 }
 
+// 메뉴(시간표 · 내 예약 · 내 기록)는 틀의 사이드바 · 하단 탭 (app/m/(app)/layout.tsx)
 export default function MemberHomePage(props: PageProps<"/m">) {
   return (
-    <div className="min-h-dvh">
-      <Suspense fallback={<Loading />}>
-        <Home {...props} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <Toaster />
-      </Suspense>
-    </div>
+    <Suspense fallback={<Loading />}>
+      <Home {...props} />
+    </Suspense>
   );
 }

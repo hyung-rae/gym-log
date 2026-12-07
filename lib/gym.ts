@@ -35,7 +35,7 @@ export async function requireGym() {
   // shortcut: 여러 체육관 소속이면 첫 번째만 사용. 지점 전환이 필요해지면 쿠키로 선택 gym_id를 저장.
   const { data: staff, error } = await supabase
     .from("gym_staff")
-    .select("gym_id, role, password_changed_at, gyms(name)")
+    .select("gym_id, role, name, password_changed_at, gyms(name)")
     .order("created_at")
     .order("gym_id") // 같은 시각이면 두 진입점이 같은 행을 고르게
     .limit(1)
@@ -54,6 +54,8 @@ export async function requireGym() {
     passwordChangedAt: staff.password_changed_at as string | null,
     gymId: staff.gym_id as string,
     gymName: (staff.gyms as unknown as { name: string } | null)?.name ?? "",
+    name: staff.name as string | null, // 직원 이름 (대표는 비어 있을 수 있다)
+    email: String(auth.claims.email ?? ""), // 직원은 아이디@내부도메인 (staffId로 아이디만)
   };
 }
 
