@@ -1184,3 +1184,20 @@ test("예약 규칙: 이용권 자동 선택 · 주/총 횟수 · 취소·휴강
   await issue(await product("헬스 1개월", { months: 1, entry: true }));
   assert.equal((await one(K2, "select public.kiosk_check_in($1) as r", [me])).r, "checked_in");
 });
+
+test("강사 이름: 고르면 직원 이름 글자로, 비우면 지우고, 직원 이름을 바꾸면 따라간다. 강사 후보는 대표 · 직원만", async () => {
+  const T = "00000000-0000-0000-0000-0000000000f5"; // gymA 직원(강사)
+  await db.query("insert into auth.users (id, email) values ($1, 'coach2@staff.gymlog.invalid')", [T]);
+  await db.query("insert into gym_staff (gym_id, user_id, role, name) values ($1, $2, 'staff', '박코치')", [gymA, T]);
+  const c = (await one(A, "insert into classes (gym_id, title, instructor_id, starts_at) values ($1, '이름수업', $2, now() + interval '1 day') returning id", [gymA, T])).id;
+  const name = async () => (await sysOne("select instructor from classes where id = $1", [c])).instructor;
+  assert.equal(await name(), "박코치");
+  await sys("update gym_staff set name = '박트레이너' where gym_id = $1 and user_id = $2", [gymA, T]); // 앱은 rename_gym_staff RPC
+  assert.equal(await name(), "박트레이너");
+  await as(A, "update classes set instructor_id = null where id = $1", [c]);
+  assert.equal(await name(), null);
+  const list = await as(T, "select * from public.gym_instructors()");
+  assert.ok(list.some((i) => i.user_id === T && i.name === "박트레이너"));
+  assert.ok(list.every((i) => i.user_id !== K)); // 키오스크 제외
+  assert.equal((await as(M1, "select * from public.gym_instructors()")).length, 0); // 회원 계정
+});

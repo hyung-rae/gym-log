@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { requireGym } from "@/lib/gym";
 import { MESSAGES } from "@/app/error-note";
 import { done, failIf, text } from "@/lib/form";
-import { passEnd } from "@/lib/membership";
 
 // 번호는 회원 계정 것이라 직원이 고치지 않는다 (DB guard_member_user_id가 거부)
 const fields = (fd: FormData) => ({
@@ -68,21 +67,24 @@ export async function deleteMembers(fd: FormData) {
   done("/admin/members", "members_deleted");
 }
 
-// 이용권 (PRD docs/wiki/prd-members.md M-1·M-4). 개월 수를 고르면 종료일을 계산하고, 아니면 입력한 종료일을 쓴다.
-// 날짜 자체의 검증(2/31 등)은 DB date 형변환이 한다(22008).
-const passFields = (fd: FormData) => {
-  const starts_on = text(fd, "starts_on");
-  const months = Number(text(fd, "months"));
-  const calc = starts_on && /^\d{4}-\d{2}-\d{2}$/.test(starts_on) && Number.isInteger(months) && months > 0 && months <= 36;
-  return { name: text(fd, "name"), starts_on, ends_on: calc ? passEnd(starts_on, months) : text(fd, "ends_on"), memo: text(fd, "memo") };
-};
-
+// 이용권은 상품에서만 발급한다 (기획안 #plan-pass): 상품 · 시작일만 넣으면 DB(membership_from_product)가
+// 종료일 · 횟수 · 입장을 상품에서 채운다. 이름을 비우면 상품 이름. 날짜 검증(2/31 등)은 DB date 형변환(22008)
 export async function createMembership(memberId: string, fd: FormData) {
   const { supabase, gymId } = await requireGym();
-  const { error } = await supabase.from("memberships").insert({ gym_id: gymId, member_id: memberId, ...passFields(fd) });
+  const { error } = await supabase.from("memberships").insert({
+    gym_id: gymId,
+    member_id: memberId,
+    product_id: text(fd, "product_id"),
+    name: text(fd, "name"),
+    starts_on: text(fd, "starts_on"),
+    memo: text(fd, "memo"),
+  });
   failIf(error, `/admin/members/${memberId}`);
   done(`/admin/members/${memberId}`, "pass_created");
 }
+
+// 발급 뒤에는 이름 · 날짜 · 메모만 고친다 (상품 · 횟수 · 입장은 DB 권한이 없다)
+const passFields = (fd: FormData) => ({ name: text(fd, "name"), starts_on: text(fd, "starts_on"), ends_on: text(fd, "ends_on"), memo: text(fd, "memo") });
 
 // member_id 조건: bind된 memberId가 실제 이용권 주인과 다르면 아무것도 바뀌지 않는다
 export async function updateMembership(memberId: string, id: string, fd: FormData) {

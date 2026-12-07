@@ -26,6 +26,7 @@ export const MESSAGES: Record<string, string> = {
   CLS11: "강사는 대표나 직원만 될 수 있습니다.", // check_class_instructor
   CLS12: "개인 수업(PT)은 강사를 정해 주세요.", // check_class_instructor
   CLS13: "개인 수업(PT) 예약·취소는 강사에게 요청해 주세요.", // member_book, member_cancel
+  CLS14: "개인 수업(PT)은 회원을 골라 주세요.", // createClass (앱 검사)
   PAS01: "판매 중지된 이용권 상품입니다. 다른 상품을 골라 주세요.", // membership_from_product
   PAS02: "이번 주 예약 횟수를 다 썼습니다. 다음 주에 예약해 주세요.", // member_book (주 횟수, 월~일)
   PAS03: "이용권 횟수를 다 썼습니다.", // member_book (총 횟수)

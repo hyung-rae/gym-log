@@ -2,22 +2,41 @@
 
 import { redirect } from "next/navigation";
 import { requireGym } from "@/lib/gym";
-import { done, failIf, text } from "@/lib/form";
+import { done, failIf, memberFilter, searchTerm, text } from "@/lib/form";
 import { localInputToISO } from "@/lib/time";
 
-export async function createClass(fd: FormData) {
+// 강사: 대표는 고른 값(비우면 미정), 직원은 본인 (DB도 직원이 남을 강사로 넣는 것을 RLS로 막는다)
+const instructorOf = (fd: FormData, g: { canWrite: boolean; userId: string }) => (g.canWrite ? text(fd, "instructor_id") : g.userId);
+const productIds = (fd: FormData) => fd.getAll("product_ids").map(String);
+
+// 개인 수업(PT) 등록 팝업의 회원 고르기 (member-picker.tsx). 활성 회원만, 20명까지
+export async function findMembers(term: string) {
   const { supabase, gymId } = await requireGym();
+  const t = searchTerm(term);
+  if (!t) return [];
+  const { data } = await supabase.from("members").select("id, name, phone").eq("gym_id", gymId).eq("status", "active").or(memberFilter(t)).order("name").limit(20);
+  return data ?? [];
+}
+
+export async function createClass(fd: FormData) {
+  const g = await requireGym();
+  const { supabase, gymId } = g;
+  const back = "/admin/classes";
   const weekdays = fd.getAll("weekdays").map(Number);
+  const kind = text(fd, "kind") === "private" ? "private" : "group";
+  const memberId = kind === "private" ? text(fd, "member_id") : null;
   // 요일을 깜빡하고 종료일·횟수만 넣으면 단건 1개가 조용히 생기므로 막는다
-  if (!weekdays.length && (text(fd, "until") || text(fd, "count"))) failIf({ message: "no weekdays", code: "CLS05" }, "/admin/classes");
+  if (!weekdays.length && (text(fd, "until") || text(fd, "count"))) failIf({ message: "no weekdays", code: "CLS05" }, back);
+  if (kind === "private" && !memberId) failIf({ message: "no member", code: "CLS14" }, back);
+  let ids: string[];
   if (weekdays.length) {
-    // 반복: 회차 펼치기·검증(CLS05 조건, CLS06 100개 초과)은 RPC가 한 번에. datetime-local 값을 날짜·시각으로 나눠 KST로 해석시킨다
+    // 반복: 회차 펼치기·검증(CLS05 조건, CLS06 100개 초과)·상품 연결·PT 회원 예약을 RPC가 한 번에. datetime-local 값을 날짜·시각으로 나눠 KST로 해석시킨다
     const raw = text(fd, "starts_at");
     const startsAt = localInputToISO(raw) ? raw : null; // 형식 오류 → null → 23502 (단건 등록과 같은 문구)
-    const { error } = await supabase.rpc("create_class_series", {
+    const { data, error } = await supabase.rpc("create_class_series", {
       p_gym_id: gymId,
       p_title: text(fd, "title"),
-      p_instructor: text(fd, "instructor"),
+      p_instructor_id: instructorOf(fd, g),
       p_starts_on: startsAt?.slice(0, 10) ?? null,
       p_start_time: startsAt?.slice(11, 16) ?? null,
       p_weekdays: weekdays,
@@ -25,49 +44,87 @@ export async function createClass(fd: FormData) {
       p_count: text(fd, "count"),
       p_duration_min: text(fd, "duration_min"),
       p_capacity: text(fd, "capacity"),
+      p_kind: kind,
+      p_product_ids: productIds(fd),
+      p_member_id: memberId,
     });
-    failIf(error, "/admin/classes");
-    done("/admin/classes", "class_created");
+    failIf(error, back);
+    const { data: cs } = await supabase.from("classes").select("id").eq("series_id", data);
+    ids = (cs ?? []).map((c) => c.id);
+  } else {
+    const { data, error } = await supabase
+      .from("classes")
+      .insert({
+        gym_id: gymId,
+        title: text(fd, "title"),
+        kind,
+        instructor_id: instructorOf(fd, g),
+        starts_at: localInputToISO(text(fd, "starts_at")), // 형식 오류 → null → not null 위반(23502)
+        duration_min: text(fd, "duration_min") ?? 50,
+        capacity: kind === "private" ? 1 : text(fd, "capacity"), // 빈 값 = 무제한
+      })
+      .select("id")
+      .single();
+    failIf(error, back);
+    ids = [data!.id];
+    // 상품 연결 · PT 예약이 실패하면 방금 만든 수업을 지우고 알린다 (한 번에 되게)
+    const links = productIds(fd).map((p) => ({ gym_id: gymId, class_id: data!.id, product_id: p }));
+    const { error: e1 } = links.length ? await supabase.from("class_pass_products").insert(links) : { error: null };
+    const { error: e2 } = !e1 && memberId ? await supabase.from("class_bookings").insert({ gym_id: gymId, class_id: data!.id, member_id: memberId }) : { error: null };
+    if (e1 || e2) {
+      await supabase.from("classes").delete().eq("id", data!.id);
+      failIf(e1 ?? e2, back);
+    }
   }
-  const { error } = await supabase.from("classes").insert({
-    gym_id: gymId,
-    title: text(fd, "title"),
-    instructor: text(fd, "instructor"),
-    starts_at: localInputToISO(text(fd, "starts_at")), // 형식 오류 → null → not null 위반(23502)
-    duration_min: text(fd, "duration_min") ?? 50,
-    capacity: text(fd, "capacity"), // 빈 값 = 무제한
-  });
-  failIf(error, "/admin/classes");
-  done("/admin/classes", "class_created");
+  // PT: 쓸 이용권이 없어 차감 없이 들어간 회차가 있으면 알린다 (막지 않음, 기획안 #plan-pt 3·4)
+  if (memberId) {
+    const { count } = await supabase.from("class_bookings").select("class_id", { count: "exact", head: true }).in("class_id", ids).is("membership_id", null);
+    if (count) done(back, "class_created_free");
+  }
+  done(back, "class_created");
 }
 
+// 수업 상세 수정. scope=following이면 이후 회차 모두 (RPC). 구분은 바꾸지 않는다(PT는 정원 1 고정)
 export async function updateClass(id: string, fd: FormData) {
-  const { supabase } = await requireGym();
+  const g = await requireGym();
+  const { supabase } = g;
+  const back = `/admin/classes/${id}`;
+  const { data: cur } = await supabase.from("classes").select("kind, instructor_id").eq("id", id).maybeSingle();
+  const instructor = g.canWrite ? text(fd, "instructor_id") : (cur?.instructor_id ?? g.userId); // 직원은 강사를 못 바꾼다
+  const capacity = cur?.kind === "private" ? 1 : text(fd, "capacity");
   if (fd.get("scope") === "following") {
     // 이후 회차 일괄: 날짜는 회차별 유지, 날짜를 바꾸면 CLS07, 정원 축소 실패 시 전체 취소(CLS02)
     const { error } = await supabase.rpc("update_class_series", {
       p_class_id: id,
       p_title: text(fd, "title"),
-      p_instructor: text(fd, "instructor"),
+      p_instructor_id: instructor,
       p_starts_at: localInputToISO(text(fd, "starts_at")),
       p_duration_min: text(fd, "duration_min"),
-      p_capacity: text(fd, "capacity"),
+      p_capacity: capacity,
+      p_product_ids: productIds(fd),
     });
-    failIf(error, `/admin/classes/${id}`);
-    done(`/admin/classes/${id}`, "saved");
+    failIf(error, back);
+    done(back, "saved");
   }
   const { error } = await supabase
     .from("classes")
     .update({
       title: text(fd, "title"),
-      instructor: text(fd, "instructor"),
+      instructor_id: instructor,
       starts_at: localInputToISO(text(fd, "starts_at")),
       duration_min: text(fd, "duration_min"),
-      capacity: text(fd, "capacity"), // 빈 값 = 무제한. 예약 인원보다 작으면 트리거가 거부(CLS02)
+      capacity, // 빈 값 = 무제한. 예약 인원보다 작으면 트리거가 거부(CLS02)
     })
     .eq("id", id);
-  failIf(error, `/admin/classes/${id}`);
-  done(`/admin/classes/${id}`, "saved");
+  failIf(error, back);
+  // 이 수업이 받는 상품을 고른 것으로 바꾼다
+  const { gymId } = g;
+  const { error: e1 } = await supabase.from("class_pass_products").delete().eq("class_id", id);
+  failIf(e1, back);
+  const links = productIds(fd).map((p) => ({ gym_id: gymId, class_id: id, product_id: p }));
+  const { error: e2 } = links.length ? await supabase.from("class_pass_products").insert(links) : { error: null };
+  failIf(e2, back);
+  done(back, "saved");
 }
 
 // 휴강/되돌리기. 휴강 수업은 새 예약·참석 체크를 DB가 거부(CLS03)
@@ -110,11 +167,14 @@ export async function deleteClasses(past: boolean, fd: FormData) {
 
 export async function addBooking(classId: string, fd: FormData) {
   const { supabase, gymId } = await requireGym();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("class_bookings")
-    .insert({ gym_id: gymId, class_id: classId, member_id: text(fd, "member_id") });
+    .insert({ gym_id: gymId, class_id: classId, member_id: text(fd, "member_id") })
+    .select("membership_id")
+    .single();
   failIf(error, `/admin/classes/${classId}`);
-  done(`/admin/classes/${classId}`, "booking_added");
+  // 대표 · 강사 예약은 이용권이 없거나 횟수가 넘쳐도 들어간다 (차감 없음, 기획안 #plan-link 6)
+  done(`/admin/classes/${classId}`, data!.membership_id ? "booking_added" : "booking_added_free");
 }
 
 export async function removeBooking(classId: string, memberId: string) {
@@ -149,4 +209,12 @@ export async function cancelBookingFromMember(memberId: string, classId: string)
   const { error } = await supabase.from("class_bookings").delete().eq("class_id", classId).eq("member_id", memberId);
   failIf(error, `/admin/members/${encodeURIComponent(memberId)}`);
   done(`/admin/members/${encodeURIComponent(memberId)}`, "booking_removed");
+}
+
+// 노쇼 · PT 당일 취소의 횟수 돌려주기 / 되돌리기 (대표 · 그 강사, 기획안 #plan-use 3)
+export async function setWaived(classId: string, memberId: string, waived: boolean) {
+  const { supabase } = await requireGym();
+  const { error } = await supabase.from("class_bookings").update({ waived }).eq("class_id", classId).eq("member_id", memberId);
+  failIf(error, `/admin/classes/${classId}`);
+  done(`/admin/classes/${classId}`, waived ? "booking_waived" : "booking_charged");
 }

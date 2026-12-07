@@ -53,6 +53,7 @@ export async function requireGym() {
     canWrite: staff.role === "owner", // DB can_write()와 같은 규칙. 직원은 읽기 전용이라 쓰기 버튼을 그리지 않는다
     passwordChangedAt: staff.password_changed_at as string | null,
     gymId: staff.gym_id as string,
+    userId: auth.claims.sub, // 강사(직원)는 자기 수업만 쓴다 (classes.instructor_id = 이 값)
     gymName: (staff.gyms as unknown as { name: string } | null)?.name ?? "",
     name: staff.name as string | null, // 직원 이름 (대표는 비어 있을 수 있다)
     email: String(auth.claims.email ?? ""), // 직원은 아이디@내부도메인 (staffId로 아이디만)

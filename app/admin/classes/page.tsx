@@ -12,7 +12,8 @@ import { requireGym } from "@/lib/gym";
 import { fmt, kstDay, parseDay, todayStartISO } from "@/lib/time";
 import type { Supabase } from "@/lib/supabase/server";
 import { createClass, deleteClasses } from "./actions";
-import { CanceledBadge, ClassFields, RepeatFields } from "./class-fields";
+import { CanceledBadge, ClassFields, classFormData, RepeatFields } from "./class-fields";
+import { InstructorFilter } from "./instructor-filter";
 import { PageHeader } from "@/app/page-header";
 import { Calendar } from "./calendar";
 
@@ -31,12 +32,28 @@ async function ClassList({ searchParams }: PageProps<"/admin/classes">) {
   const view = VIEWS.find((v) => v.key === sp.view) ?? VIEWS[3];
   const n = Math.floor(Number(sp.page));
   const page = Number.isFinite(n) && n > 0 ? Math.min(n, 10_000) : 1; // Infinity·1e21은 PostgREST range가 거부
-  const { supabase, gymId, canWrite } = await requireGym();
+  const { supabase, gymId, canWrite, userId } = await requireGym();
+  const { instructors, products } = await classFormData(supabase, gymId);
+  // 강사 필터 (시간표 · 목록 공통, ?instructor=). 없는 값이면 무시
+  const instructor = instructors.find((i) => i.user_id === sp.instructor)?.user_id ?? null;
+  // 강사(직원)를 지워 강사가 빈 앞으로 수업 (기획안 #plan-staff: "강사 지정 필요 N개")
+  const { count: orphan } = await supabase
+    .from("classes")
+    .select("id", { count: "exact", head: true })
+    .eq("gym_id", gymId)
+    .is("instructor_id", null)
+    .not("instructor", "is", null)
+    .is("canceled_at", null)
+    .gte("starts_at", todayStartISO());
   // 오늘(kstDay)은 요청 시점 값이라 requireGym(안에서 connection()) 뒤에 읽는다: 앞에서 읽으면 프리렌더 중 new Date() 오류
   const date = parseDay(sp.date) ?? kstDay();
   // 시간표(월·주·일)는 보던 날짜를 이어서 본다
+  const q = (params: Record<string, string | null>) => {
+    const u = new URLSearchParams(Object.entries({ ...params, instructor }).filter((e): e is [string, string] => !!e[1]));
+    return `/admin/classes${u.size ? `?${u}` : ""}`;
+  };
   const link = (key: string) =>
-    key === "upcoming" ? "/admin/classes" : key === "past" ? "/admin/classes?view=past" : `/admin/classes?view=${key}${sp.date ? `&date=${date}` : ""}`;
+    key === "upcoming" ? q({}) : key === "past" ? q({ view: "past" }) : q({ view: key, date: sp.date ? date : null });
   const nav = (
     <nav aria-label="수업 보기" className="flex flex-wrap items-center gap-1.5">
       {VIEWS.map((v) => (
@@ -49,32 +66,42 @@ async function ClassList({ searchParams }: PageProps<"/admin/classes">) {
           </Button>
         </Fragment>
       ))}
+      {instructors.length > 1 && (
+        <InstructorFilter
+          value={instructor ?? ""}
+          options={[{ value: "", label: "모든 강사" }, ...instructors.map((i) => ({ value: i.user_id, label: i.name }))]}
+        />
+      )}
     </nav>
   );
 
   return (
     <div className="space-y-4">
       <PageHeader title="수업" description={view.description}>
-        {canWrite && (
+        {/* 직원도 자기가 강사인 수업을 등록한다 (강사 = 본인) */}
         <FormDialog label="수업 등록" title="수업 등록" action={createClass} error={<ErrorNote searchParams={searchParams} />}>
-          <ClassFields />
+          <ClassFields instructors={instructors} products={products} canAssign={canWrite} me={userId} />
           <RepeatFields />
         </FormDialog>
-        )}
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
+      {!!orphan && (
+        <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          강사 지정 필요 {orphan}개: 강사 직원을 지워 강사가 빈 앞으로 수업이 있습니다. 수업에서 강사를 다시 골라 주세요.
+        </p>
+      )}
 
       {view.key === "upcoming" || view.key === "past" ? (
-        <ListView supabase={supabase} gymId={gymId} past={view.key === "past"} page={page} nav={nav} canWrite={canWrite} />
+        <ListView supabase={supabase} gymId={gymId} past={view.key === "past"} page={page} nav={nav} canWrite={canWrite} instructor={instructor} />
       ) : (
-        <Calendar supabase={supabase} gymId={gymId} view={view.key} date={date} nav={nav} />
+        <Calendar supabase={supabase} gymId={gymId} view={view.key} date={date} nav={nav} instructor={instructor} />
       )}
     </div>
   );
 }
 
 // 예정 / 지난 수업 목록 (50개씩): 카드 그리드(기본) ↔ 표
-async function ListView({ supabase, gymId, past, page, nav, canWrite }: { supabase: Supabase; gymId: string; past: boolean; page: number; nav: React.ReactNode; canWrite: boolean }) {
+async function ListView({ supabase, gymId, past, page, nav, canWrite, instructor }: { supabase: Supabase; gymId: string; past: boolean; page: number; nav: React.ReactNode; canWrite: boolean; instructor: string | null }) {
   // 기준은 오늘 0시(KST): 오늘 이미 끝난 수업도 "예정"에 남는다
   const from = (page - 1) * PAGE;
   let query = supabase
@@ -85,11 +112,12 @@ async function ListView({ supabase, gymId, past, page, nav, canWrite }: { supaba
     .order("id", { ascending: !past }) // 같은 시각 수업이 페이지 경계에서 중복·누락되지 않게
     .range(from, from + PAGE); // 하나 더 받아 다음 페이지가 있는지 본다
   query = past ? query.lt("starts_at", todayStartISO()) : query.gte("starts_at", todayStartISO());
+  if (instructor) query = query.eq("instructor_id", instructor);
   const { data, error } = await query;
   if (error) throw error;
   const classes = data.slice(0, PAGE);
   const hasNext = data.length > PAGE;
-  const href = (p: number) => `/admin/classes?${past ? "view=past&" : ""}page=${p}`;
+  const href = (p: number) => `/admin/classes?${past ? "view=past&" : ""}${instructor ? `instructor=${instructor}&` : ""}page=${p}`;
   // 예약이 있으면 DB가 삭제를 거부한다(CLS04)
   const locked = (c: (typeof classes)[number]) => !!c.class_bookings.length && "예약이 있어 삭제할 수 없습니다";
 

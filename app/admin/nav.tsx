@@ -12,6 +12,7 @@ export const NAV = [
 
 // owner만 보는 설정 메뉴 (사이드바 아래 "설정" 묶음). 모바일 하단 탭은 4칸이라 넣지 않고 대시보드 버튼으로 들어간다
 export const OWNER_NAV = [
+  { href: "/admin/products", label: "이용권 상품", icon: paths.pass },
   { href: "/admin/staff", label: "직원", icon: paths.staff },
   { href: "/admin/kiosks", label: "키오스크", icon: paths.kiosk },
 ] as const;

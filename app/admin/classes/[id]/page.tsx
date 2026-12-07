@@ -14,34 +14,53 @@ import { requireGym } from "@/lib/gym";
 import { fmt, kstDay } from "@/lib/time";
 import { CopyButton } from "@/app/copy-button";
 import { icon } from "@/app/icons";
-import { passWarning, STATUS, STATUS_TONE } from "@/app/admin/members/status";
-import { addBooking, deleteClass, removeBooking, setAllAttended, setAttended, setCanceled, setSeriesCanceled, updateClass } from "../actions";
-import { CanceledBadge, ClassFields } from "../class-fields";
+import { STATUS, STATUS_TONE } from "@/app/admin/members/status";
+import { addBooking, deleteClass, removeBooking, setAllAttended, setAttended, setCanceled, setSeriesCanceled, setWaived, updateClass } from "../actions";
+import { CanceledBadge, ClassFields, classFormData } from "../class-fields";
 
 async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[id]">) {
   const { id } = await params;
   const term = searchTerm((await searchParams).q);
-  const { supabase, gymId, canWrite } = await requireGym();
-  const [{ data: c }, { data: found }] = await Promise.all([
+  const { supabase, gymId, canWrite, userId } = await requireGym();
+  const [{ data: c }, { data: found }, { instructors, products }] = await Promise.all([
     supabase
       .from("classes")
-      .select("*, class_bookings(member_id, attended, members(name, phone, status))")
+      .select("*, class_pass_products(product_id), class_bookings(member_id, attended, membership_id, waived, memberships(name), members(name, phone, status))")
       .eq("id", id)
       .maybeSingle(),
     term
       ? supabase
           .from("members")
-          .select("id, name, phone, memberships(starts_on, ends_on)")
+          .select("id, name, phone")
           .eq("gym_id", gymId)
           .eq("status", "active")
           .or(memberFilter(term))
           .order("name")
           .limit(20)
       : Promise.resolve({ data: null }),
+    classFormData(supabase, gymId),
   ]);
   if (!c) notFound();
+  // 대표, 또는 이 수업의 강사(직원)가 쓴다 (DB RLS와 같은 규칙, 기획안 #plan-staff)
+  const canEdit = canWrite || c.instructor_id === userId;
+  const isPrivate = c.kind === "private";
+  const started = Date.parse(c.starts_at) <= new Date().getTime();
+  // 검색한 회원마다 이 수업에 쓸 이용권 (없거나 넘쳐도 예약은 된다: 차감 없음)
+  const reasons = new Map(
+    await Promise.all(
+      (found ?? []).map(async (m) => [m.id, (await supabase.rpc("pick_pass", { p_class_id: id, p_member_id: m.id }).single<{ reason: string }>()).data?.reason] as const),
+    ),
+  );
+  const PICK_WARNING: Record<string, string> = { none: "쓸 이용권 없음", week_full: "이번 주 다 씀", used_up: "횟수 다 씀" };
 
-  type Booking = { member_id: string; attended: boolean; members: { name: string; phone: string | null; status: keyof typeof STATUS } };
+  type Booking = {
+    member_id: string;
+    attended: boolean;
+    membership_id: string | null;
+    waived: boolean;
+    memberships: { name: string } | null;
+    members: { name: string; phone: string | null; status: keyof typeof STATUS };
+  };
   const bookings = (c.class_bookings as Booking[]).sort((a, b) => a.members.name.localeCompare(b.members.name, "ko"));
   const attendedCount = bookings.filter((b) => b.attended).length;
   const booked = new Set(bookings.map((b) => b.member_id));
@@ -100,7 +119,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
           </>
         }
       >
-        {!canWrite ? null : canceled ? (
+        {!canEdit ? null : canceled ? (
           <form action={setCanceled.bind(null, id, false)}>
             <SubmitButton variant="outline">휴강 취소</SubmitButton>
           </form>
@@ -112,7 +131,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
           </form>
         )}
         {/* 예약이 있으면 DB도 삭제를 거부한다(CLS04). 잘못 만든 수업 정리용 */}
-        {canWrite && !bookings.length && (
+        {canEdit && !bookings.length && (
           <form action={deleteClass.bind(null, id)}>
             <SubmitButton variant="destructive" confirm="수업이 삭제되고 되돌릴 수 없습니다. 삭제할까요?">
               수업 삭제
@@ -163,22 +182,22 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
       </div>
 
       {/* 데스크톱: 위 숫자 카드 3칸에 열을 맞춰 왼쪽 2칸 예약자(현장 업무), 오른쪽 1칸 반복·수정. 모바일은 예약자가 먼저 */}
-      <div className={`grid gap-4 lg:items-start lg:gap-x-3 ${canWrite || following ? "lg:grid-cols-3" : ""}`}>
-        <Card className={canWrite || following ? "min-w-0 lg:col-span-2" : undefined}>
+      <div className={`grid gap-4 lg:items-start lg:gap-x-3 ${canEdit || following ? "lg:grid-cols-3" : ""}`}>
+        <Card className={canEdit || following ? "min-w-0 lg:col-span-2" : undefined}>
           <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold">예약자</h2>
             <span className="text-xs text-muted-foreground tabular-nums">
               {bookings.length}명 · 참석 {attendedCount}명
             </span>
-            {canWrite && !canceled && attendedCount < bookings.length && (
+            {canEdit && !canceled && attendedCount < bookings.length && (
               <form action={setAllAttended.bind(null, id)} className="ml-auto">
                 <SubmitButton variant="outline">전원 참석</SubmitButton>
               </form>
             )}
           </div>
 
-          {canWrite &&
+          {canEdit &&
             !canceled &&
             (remaining === 0 ? (
               <p className="text-sm text-muted-foreground">정원이 찼습니다. 예약을 취소하거나 정원을 늘리면 더 받을 수 있습니다.</p>
@@ -186,7 +205,14 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
               <MemberSearch
                 className="space-y-2"
                 term={term}
-                members={found?.filter((m) => !booked.has(m.id)).map((m) => ({ ...m, warning: passWarning(m.memberships, kstDay()) })) ?? null}
+                members={
+                  found
+                    ?.filter((m) => !booked.has(m.id))
+                    .map((m) => {
+                      const r = reasons.get(m.id);
+                      return { ...m, warning: r && r !== "ok" ? { text: `${PICK_WARNING[r]} · 차감 없이 예약`, tone: "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300" } : null };
+                    }) ?? null
+                }
                 action={addBooking.bind(null, id)}
                 label="예약"
               />
@@ -217,9 +243,14 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
                       </Badge>
                     )}
                   </div>
-                  <div className="text-xs text-muted-foreground tabular-nums">{fmtPhone(b.members.phone)}</div>
+                  <div className="text-xs text-muted-foreground tabular-nums">
+                    {fmtPhone(b.members.phone)}
+                    {" · "}
+                    {/* 쓴 이용권: 노쇼도 1회 사용, 돌려주면 빠진다 (기획안 #plan-use) */}
+                    {!b.membership_id ? "이용권 없이 (차감 없음)" : b.waived ? `${b.memberships?.name} · 돌려줌` : canceled ? `${b.memberships?.name} · 휴강이라 차감 없음` : b.memberships?.name}
+                  </div>
                 </div>
-                {!canWrite ? (
+                {!canEdit ? (
                   b.attended && <Badge variant="secondary" className="ml-auto shrink-0">참석 ✓</Badge>
                 ) : canceled ? (
                   // 휴강 수업은 참석 체크 불가(CLS03), 잘못 체크된 참석 해제만 허용
@@ -233,11 +264,25 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
                     <SubmitButton variant={b.attended ? "default" : "outline"}>{b.attended ? "참석 ✓" : "참석 체크"}</SubmitButton>
                   </form>
                 )}
-                {/* 휴강 수업은 예약 취소도 DB가 거부(CLS03): 예약 기록 보존 */}
-                {canWrite && !canceled && (
+                {/* 시작한 수업의 노쇼 · PT 당일 취소는 횟수를 돌려줄 수 있다 */}
+                {canEdit && !canceled && started && !b.attended && b.membership_id && (
+                  <form action={setWaived.bind(null, id, b.member_id, !b.waived)} className="shrink-0">
+                    <SubmitButton variant="ghost">{b.waived ? "다시 차감" : "횟수 돌려주기"}</SubmitButton>
+                  </form>
+                )}
+                {/* 휴강 수업은 예약 취소도 DB가 거부(CLS03): 예약 기록 보존. 취소하면 횟수도 돌아온다 */}
+                {canEdit && !canceled && (
                   <form action={removeBooking.bind(null, id, b.member_id)} className="shrink-0">
-                    <SubmitButton variant="ghost" className="hover:text-destructive" confirm="이 회원의 예약을 취소할까요?">
-                      예약 취소
+                    <SubmitButton
+                      variant="ghost"
+                      className="hover:text-destructive"
+                      confirm={
+                        isPrivate
+                          ? "PT를 취소하고 횟수를 돌려줄까요? 당일 취소로 차감하려면 취소하지 말고 그대로 두세요. 참석하지 않은 예약은 1회 사용으로 남습니다."
+                          : "이 회원의 예약을 취소할까요? 쓴 이용권 횟수도 돌아옵니다."
+                      }
+                    >
+                      {isPrivate ? "PT 취소" : "예약 취소"}
                     </SubmitButton>
                   </form>
                 )}
@@ -245,7 +290,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
             ))}
             {!bookings.length && (
               <li className="py-6 text-center text-muted-foreground">
-                예약한 회원이 없습니다.{canWrite && !canceled && " 위에서 회원을 검색해 예약하세요."}
+                예약한 회원이 없습니다.{canEdit && !canceled && " 위에서 회원을 검색해 예약하세요."}
               </li>
             )}
           </ul>
@@ -268,7 +313,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
                 </nav>
               )}
               <div className="flex flex-wrap gap-1.5">
-                {canWrite && followingCanceled < following.length && (
+                {canEdit && followingCanceled < following.length && (
                   <form action={setSeriesCanceled.bind(null, id, true)}>
                     <SubmitButton
                       variant="outline"
@@ -278,7 +323,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
                     </SubmitButton>
                   </form>
                 )}
-                {canWrite && followingCanceled > 0 && (
+                {canEdit && followingCanceled > 0 && (
                   <form action={setSeriesCanceled.bind(null, id, false)}>
                     <SubmitButton variant="ghost">이후 휴강 모두 취소</SubmitButton>
                   </form>
@@ -288,12 +333,19 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
             </Card>
           )}
 
-          {canWrite && (
+          {canEdit && (
           <Card>
           <CardContent>
             <h2 className="text-base font-semibold">수업 수정</h2>
             <form action={updateClass.bind(null, id)} className="mt-4 grid gap-x-3 gap-y-5 sm:grid-cols-2 lg:grid-cols-1">
-              <ClassFields c={c} />
+              <ClassFields
+                c={c}
+                instructors={instructors}
+                products={products}
+                linked={(c.class_pass_products as { product_id: string }[]).map((l) => l.product_id)}
+                canAssign={canWrite}
+                me={userId}
+              />
               {following && (
                 <fieldset className="space-y-1 sm:col-span-2 lg:col-span-1">
                   <legend className="text-sm text-muted-foreground">적용 범위</legend>

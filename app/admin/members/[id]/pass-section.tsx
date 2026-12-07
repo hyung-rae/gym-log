@@ -3,16 +3,43 @@ import { MoreSummary } from "@/app/more-summary";
 import { Select } from "@/app/select";
 import { FormDialog } from "@/app/form-dialog";
 import { SubmitButton } from "@/app/submit-button";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { passState, type Pass } from "@/lib/membership";
+import { passState, passTerms, type Pass } from "@/lib/membership";
+import { fmt } from "@/lib/time";
 import { createMembership, deleteMembership, endHold, startHold, updateMembership } from "../actions";
 import { fmtDay, PASS_TONE } from "../status";
 
 export type Hold = { id: string; starts_on: string; ends_on: string | null }; // ends_on: 해제일, null = 홀딩 중
-export type PassRow = Pass & { id: string; name: string; memo: string | null; membership_holds: Hold[] };
+export type PassRow = Pass & {
+  id: string;
+  name: string;
+  memo: string | null;
+  total_count: number | null;
+  weekly_limit: number | null;
+  allows_entry: boolean;
+  membership_holds: Hold[];
+};
+// 이 이용권으로 잡은 예약 (최근 순). counted: 1회 사용 (돌려주지 않았고 휴강 아님)
+export type Use = { class_id: string; title: string; starts_at: string; counted: boolean; waived: boolean; canceled: boolean };
+export type Product = { id: string; name: string; duration_months: number | null; duration_days: number | null; total_count: number | null; weekly_limit: number | null; allows_entry: boolean };
+
+// "10회 중 3회 사용 · 남은 7회 · 이번 주 1/2회"
+function usage(p: PassRow, uses: Use[], week: [string, string]) {
+  const used = uses.filter((u) => u.counted);
+  const weekUsed = used.filter((u) => u.starts_at >= week[0] && u.starts_at < week[1]).length;
+  return [
+    p.total_count ? `${p.total_count}회 중 ${used.length}회 사용 · 남은 ${Math.max(0, p.total_count - used.length)}회` : used.length ? `${used.length}회 사용` : null,
+    p.weekly_limit && `이번 주 ${weekUsed}/${p.weekly_limit}회`,
+    p.allows_entry && "입장 가능",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 const holdDays = (h: Hold) => Math.round((Date.parse(h.ends_on!) - Date.parse(h.starts_on)) / 86_400_000);
 
@@ -34,6 +61,9 @@ const rowSummary = (p: PassRow, state: keyof typeof ROW_LABEL) => (
 export function PassSection({
   memberId,
   passes,
+  uses,
+  week,
+  products,
   today,
   hold,
   canHold,
@@ -42,6 +72,9 @@ export function PassSection({
 }: {
   memberId: string;
   passes: PassRow[];
+  uses: Map<string, Use[]>; // 이용권 id → 예약
+  week: [string, string]; // 이번 주 [월요일 0시, 다음 월요일 0시) ISO
+  products: Product[]; // 판매 중인 상품
   today: string;
   hold: Hold | null;
   canHold: boolean;
@@ -53,27 +86,22 @@ export function PassSection({
       <CardHeader>
         <CardTitle>이용권</CardTitle>
         <CardAction>
-        {canWrite && (
+        {canWrite && !products.length && (
+          <Button asChild variant="outline"><Link href="/admin/products">이용권 상품 만들기</Link></Button>
+        )}
+        {canWrite && !!products.length && (
         <FormDialog label="이용권 추가" title="이용권 추가" action={createMembership.bind(null, memberId)} submitLabel="추가" error={error}>
           <label className="label">
-            이름
-            <Input name="name" placeholder="예: 3개월권" required />
+            상품
+            <Select name="product_id" defaultValue={products[0].id} options={products.map((p) => ({ value: p.id, label: `${p.name} (${passTerms(p)})` }))} />
           </label>
           <label className="label">
-            시작일
+            시작일 <span>종료일 · 횟수는 상품대로 정해집니다</span>
             <DatePicker name="starts_on" defaultValue={today} required />
           </label>
           <label className="label">
-            기간
-            <Select
-              name="months"
-              defaultValue="1"
-              options={[...[1, 3, 6, 12].map((n) => ({ value: String(n), label: `${n}개월` })), { value: "", label: "종료일 직접 입력" }]}
-            />
-          </label>
-          <label className="label">
-            종료일 <span className="text-xs text-muted-foreground">기간을 &lsquo;종료일 직접 입력&rsquo;으로 골랐을 때만 씁니다</span>
-            <DatePicker name="ends_on" />
+            이름 <span>비우면 상품 이름</span>
+            <Input name="name" />
           </label>
           <label className="label">
             메모
@@ -117,13 +145,23 @@ export function PassSection({
       <ul className="divide-y text-sm">
         {passes.map((p) => {
           const { state } = passState([p], today);
+          const list = uses.get(p.id) ?? [];
+          const line = usage(p, list, week);
           return (
             <li key={p.id}>
-              {!canWrite ? (
-                <div className="flex items-center gap-3 py-1.5">{rowSummary(p, state)}</div>
-              ) : (
               <details>
                 <MoreSummary className="gap-3 py-1.5">{rowSummary(p, state)}</MoreSummary>
+                {/* 사용 내역: 어느 수업에 썼나 (기획안 #plan-use 6) */}
+                <ul className="space-y-0.5 pb-2 text-xs text-muted-foreground tabular-nums">
+                  {list.map((u) => (
+                    <li key={u.class_id} className={u.counted ? undefined : "line-through"}>
+                      {fmt(u.starts_at, { dateStyle: "short", timeStyle: "short" })} {u.title}
+                      {u.canceled ? " · 휴강" : u.waived ? " · 돌려줌" : ""}
+                    </li>
+                  ))}
+                  {!list.length && <li>이 이용권으로 잡은 예약이 없습니다.</li>}
+                </ul>
+                {canWrite && (
                 <form action={updateMembership.bind(null, memberId, p.id)} className="grid gap-3 pb-3 pt-1 sm:grid-cols-2">
                   <label className="label">
                     이름
@@ -156,8 +194,9 @@ export function PassSection({
                     </SubmitButton>
                   </div>
                 </form>
+                )}
               </details>
-              )}
+              {line && <p className="pb-1.5 text-xs text-muted-foreground tabular-nums">{line}</p>}
               {p.memo && <p className="pb-1.5 text-xs text-muted-foreground">{p.memo}</p>}
               {p.membership_holds.map((h) => (
                 <p key={h.id} className="pb-1.5 text-xs text-muted-foreground tabular-nums">
@@ -167,7 +206,7 @@ export function PassSection({
             </li>
           );
         })}
-        {!passes.length && <li className="py-2 text-muted-foreground">이용권이 없습니다. &lsquo;이용권 추가&rsquo;로 등록해 주세요.</li>}
+        {!passes.length && <li className="py-2 text-muted-foreground">이용권이 없습니다.{canWrite && " ‘이용권 추가’로 상품에서 발급해 주세요."}</li>}
       </ul>
       </CardContent>
     </Card>

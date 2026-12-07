@@ -8,12 +8,12 @@ import { addDays, addMonths, dayStartISO, fmt, kstDay, kstMinutes, mondayOf, mon
 import { CanceledBadge } from "./class-fields";
 
 export type CalendarView = "month" | "week" | "day";
-type Item = { id: string; title: string; instructor: string | null; starts_at: string; duration_min: number; capacity: number | null; canceled_at: string | null; booked: number; full: boolean };
+type Item = { id: string; title: string; kind: string; instructor: string | null; starts_at: string; duration_min: number; capacity: number | null; canceled_at: string | null; booked: number; full: boolean };
 
 const HOUR = 60; // 시간표 1시간 높이(px) = 1분에 1px
 const pad = (n: number) => String(n).padStart(2, "0");
 const hm = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
-const href = (view: CalendarView, day: string) => `/admin/classes?view=${view}&date=${day}`;
+const href = (view: CalendarView, day: string, inst: string | null = null) => `/admin/classes?view=${view}&date=${day}${inst ? `&instructor=${inst}` : ""}`;
 const day2 = (day: string, opts: Intl.DateTimeFormatOptions) => fmt(dayStartISO(day), opts);
 const summary = (c: Item) =>
   `${c.title} · 예약 ${c.booked}${c.capacity ? `/${c.capacity}` : ""}명${c.instructor ? ` · ${c.instructor}` : ""}${c.canceled_at ? " · 휴강" : c.full ? " · 마감" : ""}`;
@@ -23,7 +23,7 @@ function Full() {
 }
 
 // 수업 시간표: 월간(달력) · 주간(시간 단위, 모바일은 날짜별 목록) · 일간(시간 단위)
-export async function Calendar({ supabase, gymId, view, date, nav }: { supabase: Supabase; gymId: string; view: CalendarView; date: string; nav: React.ReactNode }) {
+export async function Calendar({ supabase, gymId, view, date, nav, instructor }: { supabase: Supabase; gymId: string; view: CalendarView; date: string; nav: React.ReactNode; instructor: string | null }) {
   const today = kstDay();
   const [from, to] =
     view === "month"
@@ -33,19 +33,24 @@ export async function Calendar({ supabase, gymId, view, date, nav }: { supabase:
         : [date, addDays(date, 1)];
 
   // shortcut: PostgREST 기본 최대 1000행. 한 달(6주)에 수업이 1000개를 넘으면 잘린다
-  const { data, error } = await supabase
+  let query = supabase
     .from("classes")
-    .select("id, title, instructor, starts_at, duration_min, capacity, canceled_at, class_bookings(count)")
+    .select("id, title, kind, instructor, starts_at, duration_min, capacity, canceled_at, class_bookings(members(name))")
     .eq("gym_id", gymId)
     .gte("starts_at", dayStartISO(from))
     .lt("starts_at", dayStartISO(to))
     .order("starts_at")
     .order("id");
+  if (instructor) query = query.eq("instructor_id", instructor);
+  const { data, error } = await query;
   if (error) throw error;
 
   const items: Item[] = data.map(({ class_bookings, ...c }) => {
-    const booked = class_bookings[0]?.count ?? 0;
-    return { ...c, booked, full: !c.canceled_at && !!c.capacity && booked >= c.capacity };
+    const booked = class_bookings.length;
+    // 개인 수업(PT)은 회원 이름으로 보인다 (기획안 #plan-pt: 회원 이름 · 강사, 다른 색)
+    const member = (class_bookings[0]?.members as unknown as { name: string } | undefined)?.name;
+    const title = c.kind === "private" ? `${member ?? "회원 없음"} PT` : c.title;
+    return { ...c, title, booked, full: !c.canceled_at && !!c.capacity && booked >= c.capacity };
   });
   const byDay = Map.groupBy(items, (c) => kstDay(c.starts_at));
   const days: string[] = [];
@@ -66,23 +71,23 @@ export async function Calendar({ supabase, gymId, view, date, nav }: { supabase:
         {nav}
         <div className="ml-auto flex items-center gap-1.5">
           <h2 className="mr-1.5 text-base font-semibold tabular-nums">{label}</h2>
-          <Button asChild variant="outline"><Link href={href(view, step(-1))}>이전 {unit}</Link></Button>
-          <Button asChild variant="ghost"><Link href={href(view, today)}>오늘</Link></Button>
-          <Button asChild variant="outline"><Link href={href(view, step(1))}>다음 {unit}</Link></Button>
+          <Button asChild variant="outline"><Link href={href(view, step(-1), instructor)}>이전 {unit}</Link></Button>
+          <Button asChild variant="ghost"><Link href={href(view, today, instructor)}>오늘</Link></Button>
+          <Button asChild variant="outline"><Link href={href(view, step(1), instructor)}>다음 {unit}</Link></Button>
         </div>
       </div>
 
       {view === "month" ? (
-        <MonthGrid days={days} byDay={byDay} today={today} month={date.slice(0, 7)} />
+        <MonthGrid days={days} byDay={byDay} today={today} inst={instructor} month={date.slice(0, 7)} />
       ) : view === "week" ? (
         <>
           <div className="hidden lg:block">
-            <TimeGrid days={days} byDay={byDay} today={today} />
+            <TimeGrid days={days} byDay={byDay} today={today} inst={instructor} />
           </div>
-          <WeekList days={days} byDay={byDay} today={today} />
+          <WeekList days={days} byDay={byDay} today={today} inst={instructor} />
         </>
       ) : (
-        <TimeGrid days={days} byDay={byDay} today={today} />
+        <TimeGrid days={days} byDay={byDay} today={today} inst={instructor} />
       )}
 
       {!items.length && (
@@ -92,10 +97,10 @@ export async function Calendar({ supabase, gymId, view, date, nav }: { supabase:
   );
 }
 
-type GridProps = { days: string[]; byDay: Map<string, Item[]>; today: string };
+type GridProps = { days: string[]; byDay: Map<string, Item[]>; today: string; inst: string | null };
 
 // 월간 달력: 칸마다 수업 3개까지, 나머지는 일간으로. 폰·터치에서는 칸을 누르면 그날 일간으로 간다
-function MonthGrid({ days, byDay, today, month }: GridProps & { month: string }) {
+function MonthGrid({ days, byDay, today, inst, month }: GridProps & { month: string }) {
   return (
     <Card className="gap-0 py-0">
       <div className="grid grid-cols-7 border-b text-center text-xs text-muted-foreground">
@@ -113,7 +118,7 @@ function MonthGrid({ days, byDay, today, month }: GridProps & { month: string })
               className={`relative flex min-h-16 min-w-0 flex-col gap-0.5 border-r border-b p-1 nth-[7n]:border-r-0 nth-last-[-n+7]:border-b-0 sm:min-h-28 sm:p-1.5 ${other ? "bg-muted/50" : ""}`}
             >
               <Link
-                href={href("day", d)}
+                href={href("day", d, inst)}
                 aria-label={`${day2(d, { month: "long", day: "numeric", weekday: "long" })}, 수업 ${list.length}개`}
                 aria-current={d === today ? "date" : undefined}
                 className={`inline-flex size-7 items-center justify-center rounded-full text-xs tabular-nums max-sm:after:absolute max-sm:after:inset-0 pointer-coarse:after:absolute pointer-coarse:after:inset-0 ${
@@ -142,7 +147,7 @@ function MonthGrid({ days, byDay, today, month }: GridProps & { month: string })
                 ))}
                 {list.length > 3 && (
                   <li>
-                    <Link href={href("day", d)} className="block px-1 text-xs text-muted-foreground hover:underline">
+                    <Link href={href("day", d, inst)} className="block px-1 text-xs text-muted-foreground hover:underline">
                       +{list.length - 3}개 더
                     </Link>
                   </li>
@@ -157,7 +162,7 @@ function MonthGrid({ days, byDay, today, month }: GridProps & { month: string })
 }
 
 // 시간 단위 시간표 (주간 7열 / 일간 1열). 겹치는 수업은 옆으로 나눈다
-function TimeGrid({ days, byDay, today }: GridProps) {
+function TimeGrid({ days, byDay, today, inst }: GridProps) {
   const all = days.flatMap((d) => byDay.get(d) ?? []);
   // 기본 06–22시, 그 밖의 수업이 있으면 넓힌다
   const startH = Math.min(6, ...all.map((c) => Math.floor(kstMinutes(c.starts_at) / 60)));
@@ -173,7 +178,7 @@ function TimeGrid({ days, byDay, today }: GridProps) {
           {days.map((d) => (
             <Link
               key={d}
-              href={href("day", d)}
+              href={href("day", d, inst)}
               aria-current={d === today ? "date" : undefined}
               className="flex flex-col items-center gap-0.5 py-2 text-xs text-muted-foreground hover:bg-accent"
             >
@@ -215,7 +220,9 @@ function TimeGrid({ days, byDay, today }: GridProps) {
                 className={`absolute overflow-hidden rounded-lg px-1.5 py-1 text-xs leading-tight ${
                   c.canceled_at
                     ? "bg-muted text-muted-foreground hover:bg-accent"
-                    : "bg-accent text-accent-foreground hover:bg-accent/70"
+                    : c.kind === "private"
+                      ? "bg-primary/10 text-foreground hover:bg-primary/15"
+                      : "bg-accent text-accent-foreground hover:bg-accent/70"
                 }`}
               >
                 <span className="flex items-center gap-1 text-muted-foreground tabular-nums">
@@ -237,7 +244,7 @@ function TimeGrid({ days, byDay, today }: GridProps) {
 }
 
 // 주간 모바일: 7열이 좁아 날짜별로 쌓는다
-function WeekList({ days, byDay, today }: GridProps) {
+function WeekList({ days, byDay, today, inst }: GridProps) {
   return (
     <div className="grid gap-2 lg:hidden">
       {days.map((d) => {
@@ -246,7 +253,7 @@ function WeekList({ days, byDay, today }: GridProps) {
           <section key={d} aria-label={day2(d, { dateStyle: "full" })} className="min-w-0">
             <Card size="sm" className="gap-0 p-2">
             <h2 className="mb-1 flex items-center gap-1.5 px-1.5 text-xs font-medium text-muted-foreground tabular-nums">
-              <Link href={href("day", d)} className="hover:underline">{day2(d, { month: "numeric", day: "numeric", weekday: "short" })}</Link>
+              <Link href={href("day", d, inst)} className="hover:underline">{day2(d, { month: "numeric", day: "numeric", weekday: "short" })}</Link>
               {d === today && <Badge variant="secondary">오늘</Badge>}
             </h2>
             {list.length ? (

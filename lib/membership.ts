@@ -25,3 +25,15 @@ export function passState(passes: Pass[], today: string): { state: PassState; en
   if (endsOn) return { state: "upcoming", endsOn };
   return { state: passes.length ? "expired" : "none", endsOn: null };
 }
+
+// 이용권 상품 · 발급된 이용권의 조건 한 줄: "3개월 · 10회 · 주 2회 · 입장"
+export type PassTerms = { duration_months?: number | null; duration_days?: number | null; total_count: number | null; weekly_limit: number | null; allows_entry: boolean };
+export const passTerms = (p: PassTerms) =>
+  [
+    p.duration_months ? `${p.duration_months}개월` : p.duration_days ? `${p.duration_days}일` : null,
+    p.total_count && `${p.total_count}회`,
+    p.weekly_limit && `주 ${p.weekly_limit}회`,
+    p.allows_entry && "입장",
+  ]
+    .filter(Boolean)
+    .join(" · ");

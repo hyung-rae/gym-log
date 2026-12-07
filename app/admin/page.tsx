@@ -80,6 +80,7 @@ async function Dashboard({ searchParams }: PageProps<"/admin">) {
         }
       >
         {/* 데스크톱은 사이드바 "설정" 메뉴로 들어간다. 모바일 하단 탭은 4칸이라 여기 버튼으로 */}
+        {role === "owner" && <Button asChild variant="outline" className="lg:hidden"><Link href="/admin/products">이용권 상품</Link></Button>}
         {role === "owner" && <Button asChild variant="outline" className="lg:hidden"><Link href="/admin/staff">직원</Link></Button>}
         {role === "owner" && <Button asChild variant="outline" className="lg:hidden"><Link href="/admin/kiosks">키오스크</Link></Button>}
         {canWrite && <Button asChild><Link href="/admin/members?new">회원 추가</Link></Button>}
