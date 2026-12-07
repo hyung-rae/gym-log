@@ -195,7 +195,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 | 로딩 | URL 데이터를 읽는 페이지는 `<Suspense fallback={<PageSkeleton />}>`로 감싼다 (`app/skeletons.tsx`, 헤더+목록 모양, `app/admin/loading.tsx`도 이것). 일부만 늦게 오는 곳은 `ListSkeleton` 또는 `Skeleton` 막대. 루트 `app/loading.tsx`는 셸 밖 화면(로그인·가입·키오스크)으로 갈 때도 보여서 작은 가운데 스피너만 둔다. 셸 안에서는 스피너로 화면을 막지 않는다 |
 | 전송 중 | `SubmitButton`이 자동으로 비활성 + 스피너. 직접 만들지 않는다 |
 | 성공 알림 | 서버 액션은 `done(경로, 코드)`로 끝내고 문구는 `app/toaster.tsx`의 `NOTICES`에 추가한다. 성공 알림은 **스낵바**: 화면 위 가운데(폰·데스크톱 같음, safe-area 아래 12px)에 반전색 알약(`rounded-full bg-foreground text-background` + 체크 아이콘)으로 내려왔다가 3초 뒤 저절로 사라진다. 닫기 버튼은 없다. 에러는 스낵바로 띄우지 않는다(읽고 닫는 `InlineAlert`). 화면에서 바로 보이는 변화(참석 토글 등)는 알림 없이 `redirect` |
-| 빈 상태 | “없습니다” + **다음 행동**. 검색 결과 없음과 데이터 자체 없음을 구분한다 |
+| 빈 상태 | “없습니다” + **다음 행동**. 검색 결과 없음과 데이터 자체 없음을 구분한다. 목록 화면의 빈 문구는 `grid min-h-[50vh] place-items-center`로 남은 영역 가운데에 둔다 |
 | 에러 | `ErrorNote` (폼·액션). 화면 전체 실패(`error.tsx`)·없는 항목(`not-found.tsx`)은 `StatusPanel` + 다음 행동(다시 시도·대시보드로) |
 | 불가 상태 | 버튼을 숨기기보다 이유를 쓴다. 예: “정지 회원은 출석할 수 없습니다” |
 | 위험 행동 | `confirm` 문구는 "무엇을 할까요?" 한 문장(제목) + **무엇이 사라지는지**(설명) |

@@ -200,7 +200,7 @@ async function MemberList({ searchParams }: PageProps<"/admin/members">) {
         }
       />
       {!members.length && (
-        <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+        <p className="grid min-h-[50vh] place-items-center px-4 text-center text-sm text-muted-foreground">
           {term || filter !== "all" ? (
             <>
               조건에 맞는 회원이 없습니다.{" "}

@@ -121,7 +121,7 @@ async function Staff({ searchParams }: PageProps<"/admin/staff">) {
             }
           />
         ) : (
-          <Card><CardContent className="text-sm text-muted-foreground">직원이 없습니다. ‘직원 추가’로 아이디와 초기 비밀번호를 만들어 직원에게 알려 주세요.</CardContent></Card>
+          <p className="grid min-h-[50vh] place-items-center px-4 text-center text-sm text-muted-foreground">직원이 없습니다. ‘직원 추가’로 아이디와 초기 비밀번호를 만들어 직원에게 알려 주세요.</p>
         )}
     </div>
   );

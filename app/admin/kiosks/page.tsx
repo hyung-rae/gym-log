@@ -106,9 +106,10 @@ async function Kiosks({ searchParams }: PageProps<"/admin/kiosks">) {
           }
         />
       ) : (
-        <Card><CardContent className="text-sm text-muted-foreground">
-          연결된 기기가 없습니다. 입구 태블릿에서 <span className="font-mono">/kiosk</span>를 열고, 화면의 코드를 ‘기기 연결’에 입력해 주세요.
-        </CardContent></Card>
+        <p className="grid min-h-[50vh] place-items-center px-4 text-center text-sm text-muted-foreground">
+          {/* grid가 글자와 <span>을 따로 쌓지 않도록 한 덩어리로 감싼다 */}
+          <span>연결된 기기가 없습니다. 입구 태블릿에서 <span className="font-mono">/kiosk</span>를 열고, 화면의 코드를 ‘기기 연결’에 입력해 주세요.</span>
+        </p>
       )}
     </div>
   );

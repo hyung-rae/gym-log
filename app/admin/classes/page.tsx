@@ -184,7 +184,7 @@ async function ListView({ supabase, gymId, past, page, nav, canWrite }: { supaba
         }
       />
       {!classes.length && (
-        <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+        <p className="grid min-h-[50vh] place-items-center px-4 text-center text-sm text-muted-foreground">
           {page > 1
             ? "이 페이지에는 수업이 없습니다."
             : past
