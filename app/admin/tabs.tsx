@@ -8,6 +8,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { icon } from "@/app/icons";
 import { Spinner } from "@/app/submit-button";
 import { EMPTY, closeTab, openTab, parseTabs, syncTab, type Tab, type TabState } from "./tab-state";
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 
 // 노션식 화면 탭. 탭 = 경로 하나. 사이드바·본문 링크는 현재 탭 안에서 이동하고, 목록→상세 링크(TabLink)는 새 탭으로. 탭 전환은 router.push.
 // 탭 목록은 이 브라우저의 localStorage에 기억한다.
@@ -81,6 +83,14 @@ export function TabBar() {
     save(next);
     if (go) router.push(go);
   };
+  // 탭 끌어서 순서 바꾸기. 5px 넘게 움직여야 드래그라 클릭·닫기·가운데 클릭은 그대로
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const move = ({ active: from, over }: DragEndEvent) => {
+    const s = load();
+    const a = s.tabs.findIndex((t) => t.id === from.id);
+    const b = s.tabs.findIndex((t) => t.id === over?.id);
+    if (a >= 0 && b >= 0 && a !== b) save({ ...s, tabs: arrayMove(s.tabs, a, b) });
+  };
 
   return (
     <div
@@ -95,51 +105,56 @@ export function TabBar() {
       <button type="button" onClick={() => router.forward()} aria-label="앞으로" title="앞으로" className={buttonVariants({ variant: "ghost", size: "icon-xs" }) + " mr-1 shrink-0 pointer-coarse:size-11"}>
         {icon(<path d="m9 6 6 6-6 6" />)}
       </button>
-      {tabs.map((t) => {
-        const selected = t.id === active;
-        const menu = menuOf(t.href);
-        const label = titles[t.href] ?? menu?.label ?? "새 탭";
-        // 탭을 눌렀거나 TabLink로 막 연 탭: 주소가 아직 따라오지 않았으면 불러오는 중
-        const loading = selected && t.href !== pathname;
-        return (
-          <div
-            key={t.id}
-            onAuxClick={(e) => e.button === 1 && close(t.id)}
-            className={`group/tab @container flex h-8 w-48 items-center rounded-md text-sm ${
-              selected
-                ? "min-w-20 border bg-background font-medium text-foreground shadow-xs"
-                : "min-w-9 border border-transparent bg-muted text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              aria-busy={loading || undefined}
-              onClick={() => open(t)}
-              title={label}
-              aria-label={label}
-              className="flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 text-left @[4.5rem]:justify-start @[4.5rem]:pl-2.5"
-            >
-              {loading ? <Spinner className="size-4 shrink-0" /> : menu && icon(menu.icon)}
-              <span className="hidden truncate @[4.5rem]:inline">{label}</span>
-            </button>
-            {/* 좁아진 탭(4.5rem 미만)은 아이콘만 남기고 닫기 버튼도 숨긴다 (가운데 클릭이나 선택 후 닫기) */}
-            <button
-              type="button"
-              onClick={() => close(t.id)}
-              aria-label={`${label} 탭 닫기`}
-              className={`mr-1 hidden size-5 shrink-0 place-items-center rounded hover:bg-accent focus-visible:opacity-100 @[4.5rem]:grid ${
-                selected ? "" : "opacity-0 group-hover/tab:opacity-100"
-              }`}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-3" aria-hidden>
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
-          </div>
-        );
-      })}
+      <DndContext id="tab-bar" sensors={sensors} collisionDetection={closestCenter} onDragEnd={move}>
+        <SortableContext items={tabs} strategy={horizontalListSortingStrategy}>
+          {tabs.map((t) => {
+            const selected = t.id === active;
+            const menu = menuOf(t.href);
+            const label = titles[t.href] ?? menu?.label ?? "새 탭";
+            // 탭을 눌렀거나 TabLink로 막 연 탭: 주소가 아직 따라오지 않았으면 불러오는 중
+            const loading = selected && t.href !== pathname;
+            return (
+              <SortableTab
+                key={t.id}
+                id={t.id}
+                onAuxClick={(e) => e.button === 1 && close(t.id)}
+                className={`group/tab @container flex h-8 w-48 items-center rounded-md text-sm ${
+                  selected
+                    ? "min-w-20 border bg-background font-medium text-foreground shadow-xs"
+                    : "min-w-9 border border-transparent bg-muted text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-busy={loading || undefined}
+                  onClick={() => open(t)}
+                  title={label}
+                  aria-label={label}
+                  className="flex h-full min-w-0 flex-1 cursor-[inherit] items-center justify-center gap-1.5 text-left @[4.5rem]:justify-start @[4.5rem]:pl-2.5"
+                >
+                  {loading ? <Spinner className="size-4 shrink-0" /> : menu && icon(menu.icon)}
+                  <span className="hidden truncate @[4.5rem]:inline">{label}</span>
+                </button>
+                {/* 좁아진 탭(4.5rem 미만)은 아이콘만 남기고 닫기 버튼도 숨긴다 (가운데 클릭이나 선택 후 닫기) */}
+                <button
+                  type="button"
+                  onClick={() => close(t.id)}
+                  aria-label={`${label} 탭 닫기`}
+                  className={`mr-1 hidden size-5 shrink-0 place-items-center rounded hover:bg-accent focus-visible:opacity-100 @[4.5rem]:grid ${
+                    selected ? "" : "opacity-0 group-hover/tab:opacity-100"
+                  }`}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-3" aria-hidden>
+                    <path d="M6 6l12 12M18 6 6 18" />
+                  </svg>
+                </button>
+              </SortableTab>
+            );
+          })}
+        </SortableContext>
+      </DndContext>
       <button
         type="button"
         onClick={add}
@@ -152,6 +167,21 @@ export function TabBar() {
         </svg>
       </button>
     </div>
+  );
+}
+
+// 끌 수 있는 탭 껍데기. 손 모양 커서로 끌 수 있음을 보이고, 세로로는 안 움직이게 x만 쓴다
+// shortcut: 키보드로는 순서를 못 바꾼다 (KeyboardSensor가 Enter·Space를 가로채 탭 버튼과 겹침). 필요해지면 단축키를 따로 둔다
+function SortableTab({ id, className, ...props }: ComponentProps<"div"> & { id: string }) {
+  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id });
+  return (
+    <div
+      ref={setNodeRef}
+      {...props}
+      {...listeners}
+      style={{ transform: transform ? `translate3d(${transform.x}px, 0, 0)` : undefined, transition }}
+      className={`${className} ${isDragging ? "relative z-10 cursor-grabbing" : "cursor-grab"}`}
+    />
   );
 }
 
