@@ -35,10 +35,9 @@
 - **owner 전용 설정 메뉴**는 `OWNER_NAV`(지금은 `직원·키오스크`). 사이드바 아래 "설정" 묶음으로 owner에게만 보이고(`layout.tsx` `OwnerNav`), 하단 탭에는 넣지 않는다. 모바일은 대시보드 버튼(`lg:hidden`)으로 들어간다.
 - 페이지 안에서 셸(사이드바·탭 바)을 다시 그리거나 `position: fixed` 요소를 새로 만들지 않는다.
 - **위계(위에 오는 순서)**: 등록 팝업(`FormDialog`, 화면 전체를 덮는 모달) > 토스트 > 탭 줄·사이드바·모바일 상하단 바 > 본문. 모달은 `FormDialog` 하나만 쓰고 새로 만들지 않는다.
-- **셸 밖 화면**(랜딩·관리자 로그인·가입·회원 로그인)은 **데스크톱에서도 휴대폰 한 열**: [`app/mobile-screen.tsx`](../../app/mobile-screen.tsx) `MobileScreen`으로 감싼다 (2026-12-07). `max-w-sm` 세로 flex 한 열, 좌우 `px-5`, 위아래 safe-area(`env(safe-area-inset-*)`) 여백, 맨 위 가운데 홈(`/`)으로 가는 `Gym Log` 텍스트 버튼(`Button variant="ghost"` + `text-base font-bold`). `sm` 이상에서는 `bg-muted` 바탕 가운데에 휴대폰 크기(최대 48rem 높이) `rounded-xl border` 면으로 띄운다.
+- **셸 밖 화면**(랜딩·관리자 로그인·가입·온보딩·회원 로그인·휴대폰 번호)은 **데스크톱에서도 휴대폰 한 열**: [`app/mobile-screen.tsx`](../../app/mobile-screen.tsx) `MobileScreen`으로 감싼다 (2026-12-07). `max-w-sm` 세로 flex 한 열, 좌우 `px-5`, 위아래 safe-area(`env(safe-area-inset-*)`) 여백, 맨 위 가운데 홈(`/`)으로 가는 `Gym Log` 텍스트 버튼(`Button variant="ghost"` + `text-base font-bold`). `sm` 이상에서는 `bg-muted` 바탕 가운데에 휴대폰 크기(최대 48rem 높이) `rounded-xl border` 면으로 띄운다.
   - 순서: 제목 `text-xl font-bold`(+ 설명 `text-sm`) → `ErrorNote` → 입력 → **화면 아래** 주요 버튼(전체 폭) → 그 아래 보조 버튼. 폼은 `Card`로 감싸지 않고 바로 놓는다: `<form className="flex flex-1 flex-col gap-3">` + 주요 `SubmitButton className="mt-auto w-full"`. 폼이 없는 화면은 주요 버튼(또는 입구 카드 묶음)에 `mt-auto`.
   - 다른 화면으로 가는 길·보조 행동은 텍스트 링크가 아니라 `Button variant="secondary"`(위에 가운데 `text-xs` 한 줄 안내), 주요 버튼 아래에 둔다.
-  - 온보딩·휴대폰 번호(`/m/phone`)는 아직 예전 가운데 좁은 `Card` 패턴(`mx-auto mt-12 max-w-sm space-y-4 p-6`)이다. 손볼 때 `MobileScreen`으로 옮긴다.
 - **가입(`/signup`)은 퍼널**: 한 화면에 질문 하나(이메일 → 인증 코드 → 체육관 이름 → 비밀번호). 맨 위 4칸 진행 바(`bg-primary` / `bg-muted`, `aria-current="step"`) + `체육관 시작하기 · n/4`, 제목은 질문형(“~을 알려 주세요”), 첫 입력 `autoFocus`. 같은 단계의 보조 행동(다시 받기·이전)은 같은 폼 안 `formAction` + `formNoValidate` `variant="secondary"` 버튼으로, 주요 버튼을 DOM 앞에 둬 Enter가 주요 행동이 되게 한다. 입력 아래 도움말(스팸함 확인 등)은 라벨 안 힌트 줄로.
 
 ## 2. 화면 구조
@@ -235,7 +234,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 - **카카오 로그인 버튼만 예외**: 카카오 디자인 가이드 색(바탕 `#FEE500`, 글자 `rgba(0,0,0,.85)`, 말풍선 심벌)을 `style`로 지정한다 (`app/m/kakao-button.tsx`의 `KakaoButton`, 문구는 "카카오로 시작하기" 하나: 처음이면 가입). 다른 곳에서 hex 색을 쓰지 않는다.
 - 다른 회원의 이름·명단은 보이지 않는다. 회원에게는 숫자(남은 자리 등)만.
 - **내 정보는 세 계정이 같은 부품**(`app/my-info.tsx`): `MyInfo`(제목 → 프로필 카드: `Avatar size-14` + 이름 + 계정 배지 + 로그인 수단 한 줄 → 섹션들 → `outline` 로그아웃) 안에 `InfoSection`(`CardTitle` + 설명) · `InfoRow`(이름 — 값 줄). 순서는 로그인·보안 → 소속 → 계정별 추가. 대표·직원 `/admin/me`(비밀번호 변경, 예전 `/admin/password`는 여기로 보낸다), 회원 `/m/me`(카카오·번호, 내 체육관 `ul.divide-y` 행 링크, 내 회원 코드 `font-mono text-2xl` 4자씩 띄움 `bg-muted` 면, `app/m/(app)/me/member-code.tsx`).
-- 휴대폰 번호(`/m/phone`): 셸 밖 패턴(제목 `text-xl font-bold` 질문형 + `Card` 폼), `type="tel"` `inputMode="numeric"`. 지금은 문구에 "인증"을 쓰지 않는다(POC).
+- 휴대폰 번호(`/m/phone`): 셸 밖 `MobileScreen`(제목 `text-xl font-bold` 질문형, 아래 전체 폭 저장), `type="tel"` `inputMode="numeric"`. 지금은 문구에 "인증"을 쓰지 않는다(POC).
 - 관리 화면 "회원 추가" 팝업의 회원 코드 칸은 `app/admin/members/member-code-check.tsx`: 입력 + `outline` [확인] 한 줄, 결과는 아래 한 줄(맞으면 emerald, 틀리면 `text-destructive`). 카카오 사진은 `<img>` 한 장(원격 이미지 설정을 두지 않는다).
 
 ## 15. 랜딩 (`/`)
