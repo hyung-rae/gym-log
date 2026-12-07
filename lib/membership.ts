@@ -26,23 +26,17 @@ export function passState(passes: Pass[], today: string): { state: PassState; en
   return { state: passes.length ? "expired" : "none", endsOn: null };
 }
 
-// 이용권 상품 · 발급된 이용권의 조건 한 줄: "3개월 · 10회 · 주 2회"
-export type PassTerms = { duration_months?: number | null; duration_days?: number | null; total_count: number | null; weekly_limit: number | null };
+// 이용권 상품 · 발급된 이용권의 조건 한 줄: "3개월 · 10회"
+export type PassTerms = { duration_months?: number | null; duration_days?: number | null; total_count: number | null };
 export const passTerms = (p: PassTerms) =>
   [
     p.duration_months ? `${p.duration_months}개월` : p.duration_days ? `${p.duration_days}일` : null,
     p.total_count && `${p.total_count}회`,
-    p.weekly_limit && `주 ${p.weekly_limit}회`,
   ]
     .filter(Boolean)
     .join(" · ");
 
-// 횟수 한 줄 (회원 상세 · 회원 내 기록 · 회원 시간표): "10회 중 3회 사용 · 남은 7회 · 이번 주 1/2회"
-export type PassUsage = { total_count: number | null; used: number; weekly_limit: number | null; week_used: number };
+// 횟수 한 줄 (회원 상세 · 회원 내 기록 · 회원 시간표): "10회 중 3회 사용 · 남은 7회", 총 횟수가 없으면 "3회 사용"
+export type PassUsage = { total_count: number | null; used: number };
 export const usageLine = (u: PassUsage) =>
-  [
-    u.total_count ? `${u.total_count}회 중 ${u.used}회 사용 · 남은 ${Math.max(0, u.total_count - u.used)}회` : u.used ? `${u.used}회 사용` : null,
-    u.weekly_limit && `이번 주 ${u.week_used}/${u.weekly_limit}회`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  u.total_count ? `${u.total_count}회 중 ${u.used}회 사용 · 남은 ${Math.max(0, u.total_count - u.used)}회` : u.used ? `${u.used}회 사용` : "";

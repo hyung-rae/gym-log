@@ -6,14 +6,13 @@ import { done, failIf, text } from "@/lib/form";
 // 이용권 상품 (owner 전용, RLS can_write). 발급된 이용권은 상품 값을 복사해 두므로 상품을 고쳐도 이미 준 이용권은 그대로다
 const BACK = "/admin/products";
 
-// 기간은 숫자 + 단위(개월/일) 한 칸. 비운 횟수는 제한 없음(null)
+// 기간은 숫자 + 단위(개월/일) 한 칸. 비운 총 횟수는 제한 없음(null)
 const terms = (fd: FormData) => {
   const days = text(fd, "unit") === "days";
   return {
     duration_months: days ? null : text(fd, "duration"),
     duration_days: days ? text(fd, "duration") : null,
     total_count: text(fd, "total_count"),
-    weekly_limit: text(fd, "weekly_limit"),
   };
 };
 

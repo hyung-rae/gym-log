@@ -798,7 +798,7 @@ test("회원 내 기록: 본인의 이용권·최근 출석·지난 수업만, �
   await bookAs(next, me); // 시작 전 예약은 "내 예약"에 있으므로 기록에 없다
 
   const r = await record();
-  const P = "ends_on,name,starts_on,total_count,used,week_used,weekly_limit";
+  const P = "ends_on,name,starts_on,total_count,used";
   assert.deepEqual(r.passes.map((p) => [p.name, Object.keys(p).sort().join()]), [["지금권", P], ["지난권", P]]);
   assert.equal(r.checkins.length, 2); // 40일 전 + 참석 수업. 다른 회원 출석은 없음
   assert.ok(Math.abs(Date.parse(r.checkins[0]) - Date.parse(at(-48))) < 60_000); // 참석 수업 시각으로 생긴 출석이 가장 최근
@@ -1013,21 +1013,21 @@ test("이용권 상품: 발급하면 값이 복사되고 종료일이 계산된�
   const T = "00000000-0000-0000-0000-0000000000f1"; // gymA 직원
   await db.query("insert into auth.users (id) values ($1)", [T]);
   await db.query("insert into gym_staff (gym_id, user_id, role, name) values ($1, $2, 'staff', '상품직원')", [gymA, T]);
-  const product = async (user, gym, extra = "duration_months, weekly_limit) values ($1, '그룹 PT 주 4회', 3, 4")=>
+  const product = async (user, gym, extra = "duration_months, total_count) values ($1, '그룹 PT 30회', 3, 30")=>
     (await one(user, `insert into pass_products (gym_id, name, ${extra}) returning id`, [gym])).id;
   const P = await product(A, gymA);
   const m = (await sysOne("insert into members (gym_id, name) values ($1, '상품회원') returning id", [gymA])).id;
   const issue = (pid, starts = "2026-12-01", user = A, gym = gymA) =>
-    one(user, "insert into memberships (gym_id, member_id, product_id, starts_on) values ($1, $2, $3, $4) returning name, ends_on::text e, total_count, weekly_limit", [gym, m, pid, starts]);
+    one(user, "insert into memberships (gym_id, member_id, product_id, starts_on) values ($1, $2, $3, $4) returning name, ends_on::text e, total_count", [gym, m, pid, starts]);
 
-  assert.deepEqual(await issue(P), { name: "그룹 PT 주 4회", e: "2027-02-28", total_count: null, weekly_limit: 4 });
+  assert.deepEqual(await issue(P), { name: "그룹 PT 30회", e: "2027-02-28", total_count: 30 });
   const D = await product(A, gymA, "duration_days, total_count) values ($1, 'PT 10회', 10, 10");
-  assert.deepEqual(await issue(D, "2026-12-07"), { name: "PT 10회", e: "2026-12-16", total_count: 10, weekly_limit: null });
+  assert.deepEqual(await issue(D, "2026-12-07"), { name: "PT 10회", e: "2026-12-16", total_count: 10 });
 
   // 상품을 고쳐도 이미 준 이용권은 그대로, 발급 뒤 횟수·상품은 못 바꾼다
-  await as(A, "update pass_products set weekly_limit = 2 where id = $1", [P]);
-  assert.equal((await one(A, "select weekly_limit from memberships where product_id = $1", [P])).weekly_limit, 4);
-  await assert.rejects(as(A, "update memberships set weekly_limit = 9 where product_id = $1", [P]), /permission denied/);
+  await as(A, "update pass_products set total_count = 20 where id = $1", [P]);
+  assert.equal((await one(A, "select total_count from memberships where product_id = $1", [P])).total_count, 30);
+  await assert.rejects(as(A, "update memberships set total_count = 9 where product_id = $1", [P]), /permission denied/);
   await assert.rejects(as(A, "update memberships set product_id = $1 where product_id = $2", [D, P]), /permission denied/);
 
   // 발급된 상품은 지울 수 없고(판매 중지로), 판매 중지 상품은 새로 발급하지 않는다
@@ -1102,16 +1102,16 @@ test("반복 수업 RPC: 상품을 모든 회차에 연결하고, PT는 정원 1
   assert.deepEqual(after.map((r) => r.ps), [[P1], [P1], [P2], [P2]]);
 });
 
-test("예약 규칙: 이용권 자동 선택 · 주/총 횟수 · 취소·휴강·돌려주기로 횟수 복구 · PT는 회원이 못 건드림 · 키오스크는 어떤 이용권으로도", async () => {
+test("예약 규칙: 이용권 자동 선택 · 총 횟수 · 취소·휴강·돌려주기로 횟수 복구 · PT는 회원이 못 건드림 · 키오스크는 어떤 이용권으로도", async () => {
   const M6 = "00000000-0000-0000-0000-0000000000f4";
   KAKAO.add(M6);
   await db.query("insert into auth.users values ($1, null)", [M6]);
   const me = (await sysOne("insert into members (gym_id, name, user_id) values ($1, '규칙회원', $2) returning id", [gymA, M6])).id;
   const other = (await sysOne("insert into members (gym_id, name) values ($1, '남PT') returning id", [gymA])).id;
   const product = async (name, cols) =>
-    (await sysOne(`insert into pass_products (gym_id, name, duration_months, total_count, weekly_limit) values ($1, $2, $3, $4, $5) returning id`,
-      [gymA, name, cols.months, cols.total ?? null, cols.weekly ?? null])).id;
-  const G = await product("그룹 3개월 주2회", { months: 3, weekly: 2 });
+    (await sysOne(`insert into pass_products (gym_id, name, duration_months, total_count) values ($1, $2, $3, $4) returning id`,
+      [gymA, name, cols.months, cols.total ?? null])).id;
+  const G = await product("그룹 3개월", { months: 3 });
   const T = await product("PT 3회", { months: 1, total: 3 });
   const issue = async (p) => (await sysOne("insert into memberships (gym_id, member_id, product_id, starts_on) values ($1, $2, $3, public.kst_today() - 1) returning id", [gymA, me, p])).id;
   const mG = await issue(G);
@@ -1130,26 +1130,18 @@ test("예약 규칙: 이용권 자동 선택 · 주/총 횟수 · 취소·휴강
   const used = async (c) => (await sysOne("select membership_id from class_bookings where class_id = $1 and member_id = $2", [c, me]))?.membership_id;
   const passOf = async (c) => (await as(M6, "select * from public.member_classes($1, now(), now() + interval '20 days')", [gymA])).find((r) => r.id === c)?.pass;
 
-  // 주 2회: 같은 주 3번째는 PAS02, 시작 전 취소하면 돌아온다
+  // 기간권(총 횟수 없음): 같은 주에 몇 번이든 예약된다 (주 횟수 제한 없음, 20261207200000)
   const [g1, g2, g3] = [await cls(0, 10, [G]), await cls(1, 10, [G]), await cls(2, 10, [G])];
   await book(g1);
   await book(g2);
   assert.equal(await used(g1), mG);
-  assert.equal(await passOf(g3), "week_full");
-  await assert.rejects(book(g3), { code: "PAS02" });
-  await cancel(g2);
+  assert.equal(await passOf(g3), "ok");
   await book(g3);
-  // 대표 예약은 넘쳐도 되고, 쓸 이용권이 없으면 차감 없이(null) 들어간다
-  await as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, g2, me]);
-  assert.equal(await used(g2), null);
-  // 휴강하면 그 예약은 횟수에서 빠진다. 다른 주는 따로 센다
-  const g4 = await cls(3, 10, [G]);
-  assert.equal(await passOf(g4), "week_full");
+  assert.equal((await one(A, "select public.pass_use_count($1) as n", [mG])).n, 3);
+  // 시작 전 취소 · 휴강은 사용 횟수에서 빠진다
+  await cancel(g2);
   await as(A, "update classes set canceled_at = now() where id = $1", [g1]);
-  assert.equal(await passOf(g4), "ok");
-  const later = (await one(A, "insert into classes (gym_id, title, starts_at) values ($1, '다다음주', $2::timestamptz + interval '7 days') returning id", [gymA, await day(0)])).id;
-  await sys("insert into class_pass_products (gym_id, class_id, product_id) values ($1, $2, $3)", [gymA, later, G]);
-  assert.equal((await one(A, "select (public.pick_pass($1, $2)).reason as r", [later, me])).r, "ok");
+  assert.equal((await one(A, "select public.pass_use_count($1) as n", [mG])).n, 1);
 
   // 두 이용권이 다 되면 종료일이 가까운 것(PT 1개월)부터. 총 3회를 다 쓰면 PAS03, 돌려주면 다시 된다
   const [t1, t2, t3, t4] = [await cls(4, 10, [G, T]), await cls(4, 12, [T]), await cls(4, 14, [T]), await cls(4, 16, [T])];
@@ -1157,12 +1149,18 @@ test("예약 규칙: 이용권 자동 선택 · 주/총 횟수 · 취소·휴강
   assert.equal(await used(t1), mT);
   await book(t2);
   await book(t3);
+  assert.equal(await passOf(t4), "used_up");
   await assert.rejects(book(t4), { code: "PAS03" });
+  // 대표 예약은 넘쳐도 되고, 쓸 이용권이 없으면 차감 없이(null) 들어간다
+  const t5 = await cls(4, 18, [T]);
+  assert.equal((await one(A, "select (public.pick_pass($1, $2)).reason as r", [t5, me])).r, "used_up");
+  await as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, t5, me]);
+  assert.equal(await used(t5), null);
   await as(A, "update class_bookings set waived = true where class_id = $1 and member_id = $2", [t1, me]);
   await book(t4);
   assert.equal((await one(A, "select public.pass_use_count($1) as n", [mT])).n, 3);
   const rec = (await one(M6, "select public.member_record($1) as r", [gymA])).r;
-  assert.deepEqual(rec.passes.find((p) => p.name === "PT 3회"), { name: "PT 3회", starts_on: rec.passes[0].starts_on, ends_on: rec.passes.find((p) => p.name === "PT 3회").ends_on, total_count: 3, used: 3, weekly_limit: null, week_used: 0 });
+  assert.deepEqual(rec.passes.find((p) => p.name === "PT 3회"), { name: "PT 3회", starts_on: rec.passes[0].starts_on, ends_on: rec.passes.find((p) => p.name === "PT 3회").ends_on, total_count: 3, used: 3 });
 
   // 수업이 받지 않는 이용권뿐이면 MEM03
   const none = await cls(5, 10, []);

@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { requireGym } from "@/lib/gym";
-import { addDays, dayStartISO, fmt, kstDay, mondayOf } from "@/lib/time";
+import { dayStartISO, fmt, kstDay } from "@/lib/time";
 import { passState } from "@/lib/membership";
 import { fmtPhone } from "@/lib/form";
 import { checkIn } from "../../actions";
@@ -26,9 +26,9 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
   const [{ data: m }, { data: visits, count: visitCount }, { data: passes, error: passError }, { count: bookingCount }, { data: products }, { data: used }] = await Promise.all([
     supabase.from("members").select("*").eq("id", id).maybeSingle(),
     supabase.from("attendances").select("id, checked_in_at", { count: "exact" }).eq("member_id", id).order("checked_in_at", { ascending: false }).limit(30),
-    supabase.from("memberships").select("id, name, starts_on, ends_on, memo, total_count, weekly_limit, membership_holds(id, starts_on, ends_on)").eq("member_id", id).order("starts_on", { ascending: false }),
+    supabase.from("memberships").select("id, name, starts_on, ends_on, memo, total_count, membership_holds(id, starts_on, ends_on)").eq("member_id", id).order("starts_on", { ascending: false }),
     supabase.from("class_bookings").select("member_id", { count: "exact", head: true }).eq("member_id", id),
-    supabase.from("pass_products").select("id, name, duration_months, duration_days, total_count, weekly_limit").eq("gym_id", gymId).is("archived_at", null).order("created_at"),
+    supabase.from("pass_products").select("id, name, duration_months, duration_days, total_count").eq("gym_id", gymId).is("archived_at", null).order("created_at"),
     // 이용권별 사용 내역: 이 회원이 이용권으로 잡은 예약 (횟수는 DB pass_use_count와 같은 규칙: 돌려주지 않았고 휴강 아님)
     supabase.from("class_bookings").select("class_id, membership_id, waived, classes(title, starts_at, canceled_at)").eq("member_id", id).not("membership_id", "is", null),
   ]);
@@ -42,7 +42,6 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
     uses.set(b.membership_id!, [...(uses.get(b.membership_id!) ?? []), u]);
   }
   for (const l of uses.values()) l.sort((a, b) => b.starts_at.localeCompare(a.starts_at));
-  const week: [string, string] = [dayStartISO(mondayOf(today)), dayStartISO(addDays(mondayOf(today), 7))];
   // 삭제 보호 (회원 PRD X-1): 기록이 있으면 삭제 버튼 대신 탈퇴 안내. 실제 차단은 DB 트리거(MEM02)
   const deletable = !visitCount && !passes.length && !bookingCount;
   const pass = passState(passes, today);
@@ -124,7 +123,6 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
             memberId={id}
             passes={passes}
             uses={uses}
-            week={week}
             products={products ?? []}
             today={today}
             hold={hold}

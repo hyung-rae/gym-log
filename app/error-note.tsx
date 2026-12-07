@@ -30,7 +30,6 @@ export const MESSAGES: Record<string, string> = {
   CLS15: "반복할 요일을 골라 주세요. 한 번만 하는 수업이면 종료일 · 횟수를 비워 주세요.", // FormCheck (제출 전)
   CLS16: "반복은 종료일과 횟수 중 하나만 입력해 주세요.", // FormCheck (제출 전)
   PAS01: "판매 중지된 이용권 상품입니다. 다른 상품을 골라 주세요.", // membership_from_product
-  PAS02: "이번 주 예약 횟수를 다 썼습니다. 다음 주에 예약해 주세요.", // member_book (주 횟수, 월~일)
   PAS03: "이용권 횟수를 다 썼습니다.", // member_book (총 횟수)
   PAS04: "종료일이 시작일보다 빠릅니다.", // FormCheck (제출 전, DB는 23514)
   MEM01: "활성 회원만 출석·예약할 수 있습니다. 회원 상태를 확인해 주세요.", // check_member_active 트리거, member_book

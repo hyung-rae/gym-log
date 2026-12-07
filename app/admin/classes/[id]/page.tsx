@@ -51,7 +51,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
       (found ?? []).map(async (m) => [m.id, (await supabase.rpc("pick_pass", { p_class_id: id, p_member_id: m.id }).single<{ reason: string }>()).data?.reason] as const),
     ),
   );
-  const PICK_WARNING: Record<string, string> = { none: "쓸 이용권 없음", week_full: "이번 주 다 씀", used_up: "횟수 다 씀" };
+  const PICK_WARNING: Record<string, string> = { none: "쓸 이용권 없음", used_up: "횟수 다 씀" };
 
   type Booking = {
     member_id: string;

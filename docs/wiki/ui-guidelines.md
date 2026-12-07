@@ -120,7 +120,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 | `Button asChild` + `Link` | 버튼 모양 링크. 트리거처럼 `Button`을 못 쓰는 곳은 `buttonVariants({ variant })` |
 | `SubmitButton` | 폼 제출. `Button`을 감싸 같은 `variant`/`size`를 받는다 (7절) |
 | `Input` / `Textarea` | 텍스트 입력. 선택·날짜는 아래 컴포넌트를 쓴다 |
-| `.label` (CSS) | `<label className="label">라벨 <Input …/></label>` 처럼 입력을 감싸는 세로형 라벨. 힌트는 `<span className="font-normal text-muted-foreground">` (행간은 `.label > span`이 `leading-normal`로). 짧은 입력 두 칸이 나란한 곳(이용권 상품의 총 · 주 횟수)처럼 힌트 줄이 라벨을 두 줄로 만들면 라벨 옆 `Hint`(`app/hint.tsx`, (?) 툴팁: 마우스는 올리면, 터치는 누르면, 팝업 안에서도 보임)로 옮긴다. 버튼이 `<label>` 안에 있으면 라벨 대상이 버튼이 되므로 그 칸은 `<div className="label">` + 입력에 `aria-label` |
+| `.label` (CSS) | `<label className="label">라벨 <Input …/></label>` 처럼 입력을 감싸는 세로형 라벨. 힌트는 `<span className="font-normal text-muted-foreground">` (행간은 `.label > span`이 `leading-normal`로). 힌트가 길어 라벨을 두 줄로 만들면(이용권 상품 추가의 "예약할 수 있는 반복 수업") 라벨 옆 `Hint`(`app/hint.tsx`, (?) 툴팁: 마우스는 올리면, 터치는 누르면, 팝업 안에서도 보임)로 옮긴다. 버튼이 `<label>` 안에 있으면 라벨 대상이 버튼이 되므로 그 칸은 `<div className="label">` + 입력에 `aria-label` |
 | `Card` + `CardHeader`·`CardTitle`·`CardDescription`·`CardAction`·`CardContent` | 내용 묶음. 목록 카드는 `size="sm"` |
 | `Badge` + 톤 | 상태 표시. 회원 상태는 `STATUS_TONE` ([`members/status.ts`](../../app/admin/members/status.ts)) |
 | `Table` … `TableCell` / `.row-link` | 목록 표 (아래 6절) |

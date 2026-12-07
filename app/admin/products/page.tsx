@@ -36,7 +36,7 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
   const [{ data: products, error }, { data: upcoming, error: e2 }] = await Promise.all([
     supabase
       .from("pass_products")
-      .select("id, name, duration_months, duration_days, total_count, weekly_limit, archived_at, created_at, memberships(count), class_pass_products(count)")
+      .select("id, name, duration_months, duration_days, total_count, archived_at, created_at, memberships(count), class_pass_products(count)")
       .eq("gym_id", gymId)
       .order("archived_at", { nullsFirst: true })
       .order("created_at"),
@@ -80,7 +80,7 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
         <FormDialog label="상품 추가" title="이용권 상품 추가" submitLabel="추가" action={createProduct} error={<ErrorNote searchParams={searchParams} />}>
           <label className="label">
             이름
-            <Input name="name" required maxLength={40} placeholder="예: 그룹 PT 3개월 주 2회" />
+            <Input name="name" required maxLength={40} placeholder="예: 그룹 PT 3개월" />
           </label>
           <TermFields />
           {series.length > 0 && (
@@ -155,7 +155,7 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
 }
 
 // 기간 · 횟수 칸 (추가 · 수정 같음)
-type Terms = { duration_months: number | null; duration_days: number | null; total_count: number | null; weekly_limit: number | null };
+type Terms = { duration_months: number | null; duration_days: number | null; total_count: number | null };
 function TermFields({ p }: { p?: Terms }) {
   return (
     <>
@@ -169,21 +169,10 @@ function TermFields({ p }: { p?: Terms }) {
           <Select name="unit" defaultValue={p?.duration_days ? "days" : "months"} options={[{ value: "months", label: "개월" }, { value: "days", label: "일" }]} />
         </label>
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        {/* 도움말 버튼이 label 안에 있으면 버튼이 라벨 대상이 되므로 div + aria-label */}
-        <div className="label">
-          <span className="flex items-center gap-1">
-            총 횟수 <Hint label="총 횟수">비우면 제한 없음</Hint>
-          </span>
-          <Input name="total_count" aria-label="총 횟수" type="number" min={1} max={1000} placeholder="제한 없음" defaultValue={p?.total_count ?? undefined} />
-        </div>
-        <div className="label">
-          <span className="flex items-center gap-1">
-            주 횟수 <Hint label="주 횟수">월~일 예약 수. 비우면 제한 없음</Hint>
-          </span>
-          <Input name="weekly_limit" aria-label="주 횟수" type="number" min={1} max={50} placeholder="제한 없음" defaultValue={p?.weekly_limit ?? undefined} />
-        </div>
-      </div>
+      <label className="label">
+        총 횟수 <span className="font-normal text-muted-foreground">비우면 기간 안에 횟수 제한 없이 씁니다</span>
+        <Input name="total_count" type="number" min={1} max={1000} placeholder="제한 없음" defaultValue={p?.total_count ?? undefined} />
+      </label>
     </>
   );
 }

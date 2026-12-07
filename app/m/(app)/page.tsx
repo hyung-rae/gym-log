@@ -28,11 +28,11 @@ type Row = {
   canceled: boolean;
   mine: boolean;
   kind: "group" | "private";
-  pass: "ok" | "none" | "week_full" | "used_up" | null; // 예약 안 한 시작 전 수업에만: 내 이용권으로 예약할 수 있나 (DB pick_pass)
+  pass: "ok" | "none" | "used_up" | null; // 예약 안 한 시작 전 수업에만: 내 이용권으로 예약할 수 있나 (DB pick_pass)
 };
 
-// 내 이용권으로 못 하는 수업은 [예약] 대신 이유 (기획안 #plan-link 5, #plan-pass 주 N회 6)
-const NO_PASS = { none: "이용권 필요", week_full: "이 주 예약 완료", used_up: "횟수 소진" } as const;
+// 내 이용권으로 못 하는 수업은 [예약] 대신 이유 (기획안 #plan-link 5)
+const NO_PASS = { none: "이용권 필요", used_up: "횟수 소진" } as const;
 
 // 남은 자리는 숫자만 (다른 회원 명단은 보이지 않는다)
 function Seats({ c }: { c: Row }) {
@@ -126,10 +126,10 @@ async function Home({ searchParams }: PageProps<"/m">) {
         ]);
   if (error) throw error;
   if (e2) throw e2;
-  // 지금 쓰는 이용권 중 횟수 제한이 있는 것: "그룹 PT 주 2회 · 이번 주 1/2회"
+  // 지금 쓰는 이용권 중 횟수 제한이 있는 것: "PT 10회 · 10회 중 3회 사용 · 남은 7회"
   const today = kstDay();
   const limited = ((rec as { passes: RecordPass[] } | null)?.passes ?? []).filter(
-    (p) => p.starts_on <= today && today <= p.ends_on && (p.total_count || p.weekly_limit),
+    (p) => p.starts_on <= today && today <= p.ends_on && p.total_count,
   );
   const rows = tab === "week" ? (data as Row[]) : (data as Row[]).filter((c) => c.mine);
   const byDay = Map.groupBy(rows, (c) => kstDay(c.starts_at));

@@ -21,19 +21,14 @@ export type PassRow = Pass & {
   name: string;
   memo: string | null;
   total_count: number | null;
-  weekly_limit: number | null;
   membership_holds: Hold[];
 };
 // 이 이용권으로 잡은 예약 (최근 순). counted: 1회 사용 (돌려주지 않았고 휴강 아님)
 export type Use = { class_id: string; title: string; starts_at: string; counted: boolean; waived: boolean; canceled: boolean };
-export type Product = { id: string; name: string; duration_months: number | null; duration_days: number | null; total_count: number | null; weekly_limit: number | null };
+export type Product = { id: string; name: string; duration_months: number | null; duration_days: number | null; total_count: number | null };
 
-// "10회 중 3회 사용 · 남은 7회 · 이번 주 1/2회"
-function usage(p: PassRow, uses: Use[], week: [string, string]) {
-  const used = uses.filter((u) => u.counted);
-  const week_used = used.filter((u) => u.starts_at >= week[0] && u.starts_at < week[1]).length;
-  return usageLine({ ...p, used: used.length, week_used });
-}
+// "10회 중 3회 사용 · 남은 7회"
+const usage = (p: PassRow, uses: Use[]) => usageLine({ ...p, used: uses.filter((u) => u.counted).length });
 
 const holdDays = (h: Hold) => Math.round((Date.parse(h.ends_on!) - Date.parse(h.starts_on)) / 86_400_000);
 
@@ -56,7 +51,6 @@ export function PassSection({
   memberId,
   passes,
   uses,
-  week,
   products,
   today,
   hold,
@@ -67,7 +61,6 @@ export function PassSection({
   memberId: string;
   passes: PassRow[];
   uses: Map<string, Use[]>; // 이용권 id → 예약
-  week: [string, string]; // 이번 주 [월요일 0시, 다음 월요일 0시) ISO
   products: Product[]; // 판매 중인 상품
   today: string;
   hold: Hold | null;
@@ -140,7 +133,7 @@ export function PassSection({
         {passes.map((p) => {
           const { state } = passState([p], today);
           const list = uses.get(p.id) ?? [];
-          const line = usage(p, list, week);
+          const line = usage(p, list);
           return (
             <li key={p.id}>
               <details>
