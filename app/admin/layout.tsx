@@ -4,8 +4,11 @@ import { signOut } from "@/app/login/actions";
 import { AppShell, GymChip } from "@/app/shell";
 import type { Profile } from "@/app/profile-chip";
 import { requireGym, staffId } from "@/lib/gym";
-import { ME_NAV, Nav, NavLinks, OWNER_NAV } from "./nav";
+import { Nav, NavLinks, OWNER_NAV } from "./nav";
 import { TabBar } from "./tabs";
+
+// nav.tsx는 "use client"라 서버에서 그 객체(ME_NAV)의 필드를 읽으면 undefined (클라이언트 참조). 경로만 여기 둔다
+const ME_HREF = "/admin/me";
 
 // owner에게만 사이드바 "설정" 묶음 (직원·키오스크). 권한 자체는 /staff 페이지·RPC가 다시 확인한다
 async function OwnerNav() {
@@ -24,7 +27,7 @@ async function AccountNotice() {
   const { role, passwordChangedAt } = await requireGym();
   if (role !== "staff") return null;
   const link = (text: string) => (
-    <Link href={ME_NAV.href} className="font-medium underline underline-offset-4">
+    <Link href={ME_HREF} className="font-medium underline underline-offset-4">
       {text}
     </Link>
   );
@@ -47,7 +50,7 @@ async function Gym() {
 // 프로필 칩: 직원은 이름, 대표는 이름이 없으면 이메일 앞부분
 async function profile(): Promise<Profile> {
   const { role, name, email } = await requireGym();
-  return { href: ME_NAV.href, name: name || staffId(email) || email.split("@")[0], kind: role === "owner" ? "대표" : "직원" };
+  return { href: ME_HREF, name: name || staffId(email) || email.split("@")[0], kind: role === "owner" ? "대표" : "직원" };
 }
 
 // 공통 틀(app/shell.tsx) + 대표·직원 메뉴 + 화면 탭 줄. 목록→상세는 새 탭(TabLink)
