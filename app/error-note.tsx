@@ -25,10 +25,13 @@ export const MESSAGES: Record<string, string> = {
   CLS10: "수업은 2주 앞까지만 예약할 수 있습니다.", // member_book
   CLS11: "강사는 대표나 직원만 될 수 있습니다.", // check_class_instructor
   CLS12: "개인 수업(PT)은 강사를 정해 주세요.", // check_class_instructor
+  CLS13: "개인 수업(PT) 예약·취소는 강사에게 요청해 주세요.", // member_book, member_cancel
   PAS01: "판매 중지된 이용권 상품입니다. 다른 상품을 골라 주세요.", // membership_from_product
+  PAS02: "이번 주 예약 횟수를 다 썼습니다. 다음 주에 예약해 주세요.", // member_book (주 횟수, 월~일)
+  PAS03: "이용권 횟수를 다 썼습니다.", // member_book (총 횟수)
   MEM01: "활성 회원만 출석·예약할 수 있습니다. 회원 상태를 확인해 주세요.", // check_member_active 트리거, member_book
   MEM02: "출석·이용권·예약 기록이 있는 회원은 삭제할 수 없습니다. 상태를 ‘탈퇴’로 바꿔 주세요.", // check_member_deletable 트리거
-  MEM03: "유효한 이용권이 없습니다.", // 셀프 채널(회원 앱) 이용권 검사
+  MEM03: "쓸 수 있는 이용권이 없습니다.", // 셀프 채널: member_book(이 수업이 받는 이용권), kiosk_check_in(입장 가능 이용권)
   HLD01: "홀딩 시작일에 유효한 이용권이 없습니다.", // start_hold
   HLD02: "이미 홀딩 중입니다.", // start_hold
   HLD03: "활성 회원만 홀딩할 수 있습니다.", // start_hold

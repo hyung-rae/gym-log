@@ -46,7 +46,7 @@ export async function saveMemberPhone(fd: FormData) {
   done("/m/me", "phone_saved");
 }
 
-// 예약·취소. 회원·체육관은 RPC가 auth.uid()로 정한다 (classId만 받는다). 규칙 위반은 에러 코드로: MEM01·MEM03·CLS01·CLS03·CLS09·CLS10
+// 예약·취소. 회원·체육관은 RPC가 auth.uid()로 정한다 (classId만 받는다). 규칙 위반은 에러 코드로: MEM01·MEM03·PAS02·PAS03·CLS01·CLS03·CLS09·CLS10·CLS13
 export async function bookClass(view: MemberView, classId: string) {
   const { supabase } = await requireMember();
   const back = memberHref(view);
