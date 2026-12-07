@@ -72,7 +72,7 @@ async function Note({ searchParams }: Props) {
   const { error } = await searchParams;
   if (!error) return null;
   return (
-    <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+    <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
       {MESSAGES[String(error)] ?? "처리 중 오류가 발생했습니다."}
     </p>
   );

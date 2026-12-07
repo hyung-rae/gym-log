@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { ALL_NAV, isActive } from "./nav";
+import { buttonVariants } from "@/components/ui/button";
 import { icon } from "@/app/icons";
 import { EMPTY, closeTab, parseTabs, syncTab, type Tab, type TabState } from "./tab-state";
 
@@ -84,13 +85,13 @@ export function TabBar() {
     <div
       role="tablist"
       aria-label="열린 화면"
-      className="hidden h-11 shrink-0 items-center gap-1 overflow-x-auto bg-neutral-100 px-2 lg:flex dark:bg-neutral-950"
+      className="hidden h-11 shrink-0 items-center gap-1 overflow-x-auto bg-background px-2 lg:flex"
     >
       {/* 노션처럼 탭 앞에 뒤로·앞으로 */}
-      <button type="button" onClick={() => router.back()} aria-label="뒤로" title="뒤로" className="btn-quiet size-7 min-h-7 shrink-0 px-0">
+      <button type="button" onClick={() => router.back()} aria-label="뒤로" title="뒤로" className={buttonVariants({ variant: "ghost", size: "icon-xs" }) + " shrink-0 pointer-coarse:size-11"}>
         {icon(<path d="m15 6-6 6 6 6" />)}
       </button>
-      <button type="button" onClick={() => router.forward()} aria-label="앞으로" title="앞으로" className="btn-quiet mr-1 size-7 min-h-7 shrink-0 px-0">
+      <button type="button" onClick={() => router.forward()} aria-label="앞으로" title="앞으로" className={buttonVariants({ variant: "ghost", size: "icon-xs" }) + " mr-1 shrink-0 pointer-coarse:size-11"}>
         {icon(<path d="m9 6 6 6-6 6" />)}
       </button>
       {tabs.map((t) => {
@@ -100,10 +101,10 @@ export function TabBar() {
           <div
             key={t.id}
             onAuxClick={(e) => e.button === 1 && close(t.id)}
-            className={`group/tab flex h-8 max-w-48 min-w-24 shrink-0 items-center rounded-lg text-sm ${
+            className={`group/tab flex h-8 max-w-48 min-w-24 shrink-0 items-center rounded-md text-sm ${
               selected
-                ? "bg-white font-medium text-neutral-900 shadow-card dark:bg-neutral-900 dark:text-neutral-100 dark:shadow-none"
-                : "bg-neutral-200/70 text-neutral-600 hover:bg-neutral-200 hover:text-neutral-900 dark:bg-neutral-800/60 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                ? "border bg-background font-medium text-foreground shadow-xs"
+                : "border border-transparent bg-muted text-muted-foreground hover:text-foreground"
             }`}
           >
             <button
@@ -120,7 +121,7 @@ export function TabBar() {
               type="button"
               onClick={() => close(t.id)}
               aria-label={`${label} 탭 닫기`}
-              className={`mr-1 grid size-5 shrink-0 place-items-center rounded hover:bg-neutral-300/70 focus-visible:opacity-100 dark:hover:bg-neutral-700 ${
+              className={`mr-1 grid size-5 shrink-0 place-items-center rounded hover:bg-accent focus-visible:opacity-100 ${
                 selected ? "" : "opacity-0 group-hover/tab:opacity-100"
               }`}
             >
@@ -136,7 +137,7 @@ export function TabBar() {
         onClick={add}
         aria-label="새 탭"
         title="새 탭"
-        className="ml-0.5 grid size-7 shrink-0 place-items-center rounded-md text-neutral-500 hover:bg-neutral-200/60 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+        className="ml-0.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-3.5" aria-hidden>
           <path d="M12 5v14M5 12h14" />
@@ -153,17 +154,17 @@ export function Breadcrumbs() {
   const section = ALL_NAV.find((n) => isActive(pathname, n.href));
   const detail = section && pathname !== section.href ? titles[pathname] : undefined;
   return (
-    <nav aria-label="현재 위치" className="hidden h-11 shrink-0 items-center gap-0.5 px-3 text-sm text-neutral-600 lg:flex dark:text-neutral-400">
+    <nav aria-label="현재 위치" className="hidden h-11 shrink-0 items-center gap-0.5 px-3 text-sm text-muted-foreground lg:flex">
       {section && (
-        <Link href={section.href} className="btn-quiet min-h-7 gap-1.5 px-1.5" aria-current={detail ? undefined : "page"}>
+        <Link href={section.href} className={buttonVariants({ variant: "ghost", size: "sm" }) + " gap-1.5 px-1.5"} aria-current={detail ? undefined : "page"}>
           {icon(section.icon)}
           {section.label}
         </Link>
       )}
       {detail && (
         <>
-          <span className="text-neutral-300 dark:text-neutral-600" aria-hidden>/</span>
-          <span className="truncate px-1.5 text-neutral-900 dark:text-neutral-100" aria-current="page">{detail}</span>
+          <span aria-hidden>/</span>
+          <span className="truncate px-1.5 text-foreground" aria-current="page">{detail}</span>
         </>
       )}
     </nav>

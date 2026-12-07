@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import type { Supabase } from "@/lib/supabase/server";
 import { layoutLanes } from "@/lib/calendar";
 import { addDays, addMonths, dayStartISO, fmt, kstDay, kstMinutes, mondayOf, monthStart } from "@/lib/time";
@@ -16,7 +19,7 @@ const summary = (c: Item) =>
   `${c.title} · 예약 ${c.booked}${c.capacity ? `/${c.capacity}` : ""}명${c.instructor ? ` · ${c.instructor}` : ""}${c.canceled_at ? " · 휴강" : c.full ? " · 마감" : ""}`;
 
 function Full() {
-  return <span className="badge bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">마감</span>;
+  return <Badge variant="secondary" className="bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">마감</Badge>;
 }
 
 // 수업 시간표: 월간(달력) · 주간(시간 단위, 모바일은 날짜별 목록) · 일간(시간 단위)
@@ -63,9 +66,9 @@ export async function Calendar({ supabase, gymId, view, date, nav }: { supabase:
         {nav}
         <div className="ml-auto flex items-center gap-1.5">
           <h2 className="mr-1.5 text-base font-semibold tabular-nums">{label}</h2>
-          <Link href={href(view, step(-1))} className="btn-ghost">이전 {unit}</Link>
-          <Link href={href(view, today)} className="btn-quiet">오늘</Link>
-          <Link href={href(view, step(1))} className="btn-ghost">다음 {unit}</Link>
+          <Button asChild variant="outline"><Link href={href(view, step(-1))}>이전 {unit}</Link></Button>
+          <Button asChild variant="ghost"><Link href={href(view, today)}>오늘</Link></Button>
+          <Button asChild variant="outline"><Link href={href(view, step(1))}>다음 {unit}</Link></Button>
         </div>
       </div>
 
@@ -83,7 +86,7 @@ export async function Calendar({ supabase, gymId, view, date, nav }: { supabase:
       )}
 
       {!items.length && (
-        <p className="text-center text-sm text-neutral-500">이 {unit}에는 수업이 없습니다. 오른쪽 위 ‘수업 등록’으로 추가하세요.</p>
+        <p className="text-center text-sm text-muted-foreground">이 {unit}에는 수업이 없습니다. 오른쪽 위 ‘수업 등록’으로 추가하세요.</p>
       )}
     </>
   );
@@ -94,8 +97,8 @@ type GridProps = { days: string[]; byDay: Map<string, Item[]>; today: string };
 // 월간 달력: 칸마다 수업 3개까지, 나머지는 일간으로. 폰·터치에서는 칸을 누르면 그날 일간으로 간다
 function MonthGrid({ days, byDay, today, month }: GridProps & { month: string }) {
   return (
-    <div className="card overflow-hidden p-0">
-      <div className="grid grid-cols-7 border-b border-neutral-200 text-center text-xs text-neutral-500 dark:border-neutral-800">
+    <Card className="gap-0 py-0">
+      <div className="grid grid-cols-7 border-b text-center text-xs text-muted-foreground">
         {days.slice(0, 7).map((d) => (
           <div key={d} className="py-2">{day2(d, { weekday: "short" })}</div>
         ))}
@@ -107,7 +110,7 @@ function MonthGrid({ days, byDay, today, month }: GridProps & { month: string })
           return (
             <div
               key={d}
-              className={`relative flex min-h-16 min-w-0 flex-col gap-0.5 border-r border-b border-neutral-100 p-1 nth-[7n]:border-r-0 nth-last-[-n+7]:border-b-0 sm:min-h-28 sm:p-1.5 dark:border-neutral-800 ${other ? "bg-neutral-50 dark:bg-neutral-950/40" : ""}`}
+              className={`relative flex min-h-16 min-w-0 flex-col gap-0.5 border-r border-b p-1 nth-[7n]:border-r-0 nth-last-[-n+7]:border-b-0 sm:min-h-28 sm:p-1.5 ${other ? "bg-muted/50" : ""}`}
             >
               <Link
                 href={href("day", d)}
@@ -115,23 +118,23 @@ function MonthGrid({ days, byDay, today, month }: GridProps & { month: string })
                 aria-current={d === today ? "date" : undefined}
                 className={`inline-flex size-7 items-center justify-center rounded-full text-xs tabular-nums max-sm:after:absolute max-sm:after:inset-0 pointer-coarse:after:absolute pointer-coarse:after:inset-0 ${
                   d === today
-                    ? "bg-brand font-medium text-white hover:bg-brand/90"
-                    : `hover:bg-neutral-200/60 dark:hover:bg-neutral-800 ${other ? "text-neutral-500" : "text-neutral-900 dark:text-neutral-100"}`
+                    ? "bg-primary font-medium text-primary-foreground hover:bg-primary/90"
+                    : `hover:bg-accent ${other ? "text-muted-foreground" : "text-foreground"}`
                 }`}
               >
                 {Number(d.slice(8))}
               </Link>
-              {list.length > 0 && <span className="px-1 text-xs text-neutral-500 tabular-nums sm:hidden">{list.length}개</span>}
+              {list.length > 0 && <span className="px-1 text-xs text-muted-foreground tabular-nums sm:hidden">{list.length}개</span>}
               <ul className="hidden min-w-0 space-y-px sm:block">
                 {list.slice(0, 3).map((c) => (
                   <li key={c.id}>
                     <Link
                       href={`/admin/classes/${c.id}`}
                       title={summary(c)}
-                      className="flex min-w-0 items-center gap-1 rounded-md px-1 py-0.5 text-xs hover:bg-neutral-200/60 dark:hover:bg-neutral-800"
+                      className="flex min-w-0 items-center gap-1 rounded-md px-1 py-0.5 text-xs hover:bg-accent"
                     >
-                      <span className="shrink-0 text-neutral-500 tabular-nums">{hm(kstMinutes(c.starts_at))}</span>
-                      <span className={`truncate ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>{c.title}</span>
+                      <span className="shrink-0 text-muted-foreground tabular-nums">{hm(kstMinutes(c.starts_at))}</span>
+                      <span className={`truncate ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>{c.title}</span>
                       {c.canceled_at && <span className="sr-only">휴강</span>}
                       {c.full && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-red-500" title="마감" />}
                     </Link>
@@ -139,7 +142,7 @@ function MonthGrid({ days, byDay, today, month }: GridProps & { month: string })
                 ))}
                 {list.length > 3 && (
                   <li>
-                    <Link href={href("day", d)} className="block px-1 text-xs text-neutral-500 hover:underline">
+                    <Link href={href("day", d)} className="block px-1 text-xs text-muted-foreground hover:underline">
                       +{list.length - 3}개 더
                     </Link>
                   </li>
@@ -149,7 +152,7 @@ function MonthGrid({ days, byDay, today, month }: GridProps & { month: string })
           );
         })}
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -163,20 +166,20 @@ function TimeGrid({ days, byDay, today }: GridProps) {
   const cols = { gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` };
 
   return (
-    <div className="card overflow-hidden p-0">
+    <Card className="gap-0 py-0">
       {days.length > 1 && (
-        <div className="grid border-b border-neutral-200 dark:border-neutral-800" style={cols}>
+        <div className="grid border-b" style={cols}>
           <div />
           {days.map((d) => (
             <Link
               key={d}
               href={href("day", d)}
               aria-current={d === today ? "date" : undefined}
-              className="flex flex-col items-center gap-0.5 py-2 text-xs text-neutral-500 hover:bg-neutral-200/60 dark:hover:bg-neutral-800"
+              className="flex flex-col items-center gap-0.5 py-2 text-xs text-muted-foreground hover:bg-accent"
             >
               {day2(d, { weekday: "short" })}
               <span
-                className={`inline-flex size-7 items-center justify-center rounded-full text-sm tabular-nums ${d === today ? "bg-brand font-medium text-white" : "text-neutral-900 dark:text-neutral-100"}`}
+                className={`inline-flex size-7 items-center justify-center rounded-full text-sm tabular-nums ${d === today ? "bg-primary font-medium text-primary-foreground" : "text-foreground"}`}
               >
                 {Number(d.slice(8))}
               </span>
@@ -186,13 +189,13 @@ function TimeGrid({ days, byDay, today }: GridProps) {
       )}
       <div className="relative grid" style={{ ...cols, height: hours.length * HOUR }}>
         {hours.map((h, i) => (
-          <div key={h} aria-hidden className="absolute inset-x-0 border-t border-neutral-100 first:border-t-0 dark:border-neutral-800" style={{ top: i * HOUR }}>
-            <span className="absolute top-1 left-2 text-xs text-neutral-500 tabular-nums">{pad(h)}:00</span>
+          <div key={h} aria-hidden className="absolute inset-x-0 border-t first:border-t-0" style={{ top: i * HOUR }}>
+            <span className="absolute top-1 left-2 text-xs text-muted-foreground tabular-nums">{pad(h)}:00</span>
           </div>
         ))}
         <div />
         {days.map((d) => (
-          <div key={d} className={`relative border-l border-neutral-100 dark:border-neutral-800 ${d === today && days.length > 1 ? "bg-brand/5" : ""}`}>
+          <div key={d} className={`relative border-l ${d === today && days.length > 1 ? "bg-muted/50" : ""}`}>
             {layoutLanes(
               (byDay.get(d) ?? []).map((c) => {
                 const s = kstMinutes(c.starts_at);
@@ -211,16 +214,16 @@ function TimeGrid({ days, byDay, today }: GridProps) {
                 }}
                 className={`absolute overflow-hidden rounded-lg px-1.5 py-1 text-xs leading-tight ${
                   c.canceled_at
-                    ? "bg-neutral-100 text-neutral-500 hover:bg-neutral-200/60 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-700"
-                    : "bg-brand/10 text-neutral-900 hover:bg-brand/15 dark:bg-brand/20 dark:text-neutral-100 dark:hover:bg-brand/30"
+                    ? "bg-muted text-muted-foreground hover:bg-accent"
+                    : "bg-accent text-accent-foreground hover:bg-accent/70"
                 }`}
               >
-                <span className="flex items-center gap-1 text-neutral-600 tabular-nums dark:text-neutral-400">
+                <span className="flex items-center gap-1 text-muted-foreground tabular-nums">
                   {hm(c.s)}
                   {c.canceled_at ? <CanceledBadge /> : c.full && <Full />}
                 </span>
                 <span className={`block truncate font-medium ${c.canceled_at ? "line-through" : ""}`}>{c.title}</span>
-                <span className="block truncate text-neutral-600 tabular-nums dark:text-neutral-400">
+                <span className="block truncate text-muted-foreground tabular-nums">
                   {c.booked}
                   {c.capacity ? `/${c.capacity}` : ""}명{c.instructor && ` · ${c.instructor}`}
                 </span>
@@ -229,7 +232,7 @@ function TimeGrid({ days, byDay, today }: GridProps) {
           </div>
         ))}
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -240,22 +243,23 @@ function WeekList({ days, byDay, today }: GridProps) {
       {days.map((d) => {
         const list = byDay.get(d) ?? [];
         return (
-          <section key={d} aria-label={day2(d, { dateStyle: "full" })} className="card min-w-0 p-2">
-            <h2 className="mb-1 flex items-center gap-1.5 px-1.5 text-xs font-medium text-neutral-500 tabular-nums">
+          <section key={d} aria-label={day2(d, { dateStyle: "full" })} className="min-w-0">
+            <Card size="sm" className="gap-0 p-2">
+            <h2 className="mb-1 flex items-center gap-1.5 px-1.5 text-xs font-medium text-muted-foreground tabular-nums">
               <Link href={href("day", d)} className="hover:underline">{day2(d, { month: "numeric", day: "numeric", weekday: "short" })}</Link>
-              {d === today && <span className="badge bg-brand/10 text-brand dark:bg-brand/20 dark:text-brand-light">오늘</span>}
+              {d === today && <Badge variant="secondary">오늘</Badge>}
             </h2>
             {list.length ? (
               <ul className="space-y-0.5">
                 {list.map((c) => (
                   <li key={c.id}>
-                    <Link href={`/admin/classes/${c.id}`} className="block rounded-md px-1.5 py-1 hover:bg-neutral-200/60 pointer-coarse:min-h-11 dark:hover:bg-neutral-800">
-                      <span className="flex items-center gap-1 text-xs text-neutral-500 tabular-nums">
+                    <Link href={`/admin/classes/${c.id}`} className="block rounded-md px-1.5 py-1 hover:bg-accent pointer-coarse:min-h-11">
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
                         {hm(kstMinutes(c.starts_at))}
                         {c.canceled_at ? <CanceledBadge /> : c.full && <Full />}
                       </span>
-                      <span className={`block truncate text-sm font-medium ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>{c.title}</span>
-                      <span className="block truncate text-xs text-neutral-500 tabular-nums">
+                      <span className={`block truncate text-sm font-medium ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>{c.title}</span>
+                      <span className="block truncate text-xs text-muted-foreground tabular-nums">
                         {c.booked}
                         {c.capacity ? `/${c.capacity}` : ""}명{c.instructor && ` · ${c.instructor}`}
                       </span>
@@ -264,8 +268,9 @@ function WeekList({ days, byDay, today }: GridProps) {
                 ))}
               </ul>
             ) : (
-              <p className="px-1.5 py-1 text-xs text-neutral-500">수업 없음</p>
+              <p className="px-1.5 py-1 text-xs text-muted-foreground">수업 없음</p>
             )}
+            </Card>
           </section>
         );
       })}

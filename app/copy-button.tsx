@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
+import { Button } from "@/components/ui/button";
 
 // 텍스트를 클립보드에 복사. 결과는 버튼 글자로 알려 주고 스크린리더에도 읽힌다.
-export function CopyButton({ text, label, className = "btn-ghost" }: { text: string; label: string; className?: string }) {
+export function CopyButton({ text, label, className, variant = "outline" }: { text: string; label: string; className?: string; variant?: ComponentProps<typeof Button>["variant"] }) {
   const [state, setState] = useState<"idle" | "done" | "fail">("idle");
   return (
-    <button
+    <Button
       type="button"
+      variant={variant}
       className={className}
       aria-live="polite"
       onClick={() =>
@@ -21,6 +23,6 @@ export function CopyButton({ text, label, className = "btn-ghost" }: { text: str
       }
     >
       {state === "done" ? "복사했습니다" : state === "fail" ? "복사하지 못했습니다" : label}
-    </button>
+    </Button>
   );
 }

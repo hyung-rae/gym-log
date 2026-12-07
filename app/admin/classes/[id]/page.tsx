@@ -1,11 +1,14 @@
 import { Suspense } from "react";
-import Loading from "@/app/loading";
+import { PageSkeleton as Loading } from "@/app/skeletons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ErrorNote } from "@/app/error-note";
 import { MemberSearch } from "@/app/member-search";
 import { PageHeader } from "@/app/page-header";
 import { SubmitButton } from "@/app/submit-button";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { fmtPhone, memberFilter, searchTerm } from "@/lib/form";
 import { requireGym } from "@/lib/gym";
 import { fmt, kstDay } from "@/lib/time";
@@ -86,7 +89,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
             <Link
               href={`/admin/classes?view=day&date=${kstDay(c.starts_at)}`}
               title="그날 시간표 보기"
-              className="underline decoration-neutral-300 underline-offset-4 hover:decoration-current dark:decoration-neutral-600"
+              className="underline decoration-border underline-offset-4 hover:decoration-current"
             >
               {fmt(c.starts_at, { dateStyle: "full" })}
             </Link>{" "}
@@ -99,11 +102,11 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
       >
         {!canWrite ? null : canceled ? (
           <form action={setCanceled.bind(null, id, false)}>
-            <SubmitButton className="btn-ghost">휴강 취소</SubmitButton>
+            <SubmitButton variant="outline">휴강 취소</SubmitButton>
           </form>
         ) : (
           <form action={setCanceled.bind(null, id, true)}>
-            <SubmitButton className="btn-ghost" confirm="휴강할까요? 예약 기록은 남고, 예약 추가·취소와 참석 체크는 막힙니다.">
+            <SubmitButton variant="outline" confirm="휴강할까요? 예약 기록은 남고, 예약 추가·취소와 참석 체크는 막힙니다.">
               휴강
             </SubmitButton>
           </form>
@@ -111,7 +114,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
         {/* 예약이 있으면 DB도 삭제를 거부한다(CLS04). 잘못 만든 수업 정리용 */}
         {canWrite && !bookings.length && (
           <form action={deleteClass.bind(null, id)}>
-            <SubmitButton className="btn-danger" confirm="수업이 삭제되고 되돌릴 수 없습니다. 삭제할까요?">
+            <SubmitButton variant="destructive" confirm="수업이 삭제되고 되돌릴 수 없습니다. 삭제할까요?">
               수업 삭제
             </SubmitButton>
           </form>
@@ -120,7 +123,8 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
       <ErrorNote searchParams={searchParams} />
 
       {canceled && (
-        <div className="card flex flex-wrap items-center gap-2 text-sm">
+        <Card>
+          <CardContent className="flex flex-wrap items-center gap-2 text-sm">
           <p className="mr-auto text-amber-700 dark:text-amber-300">
             휴강한 수업입니다. 예약 추가·취소와 참석 체크는 할 수 없습니다.
             {bookings.length > 0 && ` 예약한 ${bookings.length}명에게 연락해 주세요.`}
@@ -131,41 +135,45 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
               text={bookings.map((b) => `${b.members.name} ${fmtPhone(b.members.phone)}`.trim()).join("\n")}
             />
           )}
-        </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* 폰에서도 한 줄: 예약자 목록(현장 업무)이 첫 화면에 보이게 */}
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {stats.map((s) => (
-          <div key={s.label} className="card min-w-0 space-y-1 p-3 sm:space-y-2 sm:p-5">
-            <div className="truncate text-xs text-neutral-500">{s.label}</div>
+          <Card key={s.label} size="sm" className="min-w-0">
+            <CardContent className="space-y-1 max-sm:px-3 sm:space-y-2">
+            <div className="truncate text-xs text-muted-foreground">{s.label}</div>
             <div className="text-base font-semibold tabular-nums sm:text-2xl">
               {s.value}
-              <span className="ml-1 text-xs font-normal text-neutral-500 sm:text-sm">{s.unit}</span>
+              <span className="ml-1 text-xs font-normal text-muted-foreground sm:text-sm">{s.unit}</span>
             </div>
             {s.label === "예약" && !!c.capacity && (
-              <div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800" aria-hidden>
+              <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
                 <div
-                  className={`h-full rounded-full ${remaining === 0 ? "bg-red-500" : "bg-brand"}`}
+                  className={`h-full rounded-full ${remaining === 0 ? "bg-red-500" : "bg-primary"}`}
                   style={{ width: `${Math.min(100, (bookings.length / c.capacity) * 100)}%` }}
                 />
               </div>
             )}
-          </div>
+            </CardContent>
+          </Card>
         ))}
       </div>
 
       {/* 데스크톱: 왼쪽 예약자(현장 업무), 오른쪽 반복·수정. 모바일은 예약자가 먼저 */}
       <div className={`grid gap-4 lg:items-start ${canWrite || following ? "lg:grid-cols-[minmax(0,1fr)_20rem]" : ""}`}>
-        <section className="card space-y-3">
+        <Card>
+          <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold">예약자</h2>
-            <span className="text-xs text-neutral-500 tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {bookings.length}명 · 참석 {attendedCount}명
             </span>
             {canWrite && !canceled && attendedCount < bookings.length && (
               <form action={setAllAttended.bind(null, id)} className="ml-auto">
-                <SubmitButton className="btn-ghost">전원 참석</SubmitButton>
+                <SubmitButton variant="outline">전원 참석</SubmitButton>
               </form>
             )}
           </div>
@@ -173,7 +181,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
           {canWrite &&
             !canceled &&
             (remaining === 0 ? (
-              <p className="text-sm text-neutral-500">정원이 찼습니다. 예약을 취소하거나 정원을 늘리면 더 받을 수 있습니다.</p>
+              <p className="text-sm text-muted-foreground">정원이 찼습니다. 예약을 취소하거나 정원을 늘리면 더 받을 수 있습니다.</p>
             ) : (
               <MemberSearch
                 className="space-y-2"
@@ -184,7 +192,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
               />
             ))}
 
-          <ul className={`divide-y divide-neutral-200 text-sm dark:divide-neutral-800 ${bookings.length ? "border-t border-neutral-200 dark:border-neutral-800" : ""}`}>
+          <ul className={`divide-y text-sm ${bookings.length ? "border-t" : ""}`}>
             {bookings.map((b) => (
               <li key={b.member_id} className="flex items-center gap-3 py-2.5">
                 <span
@@ -192,7 +200,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
                   className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-medium ${
                     b.attended
                       ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                      : "bg-brand/10 text-brand dark:bg-brand/20 dark:text-brand-light"
+                      : "bg-accent text-accent-foreground"
                   }`}
                 >
                   {b.attended ? icon(<path d="m5 12 5 5 9-10" />) : b.members.name[0]}
@@ -204,31 +212,31 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
                     </Link>
                     {/* 정지·만료 회원의 예약은 남기고 표시만 (PRD §8 결정 3). 참석 체크 시 출석은 기록되지 않는다 */}
                     {b.members.status !== "active" && (
-                      <span className={`badge shrink-0 ${STATUS_TONE[b.members.status]}`} title="참석 체크해도 출석은 기록되지 않습니다">
+                      <Badge variant="secondary" className={`shrink-0 ${STATUS_TONE[b.members.status]}`} title="참석 체크해도 출석은 기록되지 않습니다">
                         {STATUS[b.members.status]}
-                      </span>
+                      </Badge>
                     )}
                   </div>
-                  <div className="text-xs text-neutral-500 tabular-nums">{fmtPhone(b.members.phone)}</div>
+                  <div className="text-xs text-muted-foreground tabular-nums">{fmtPhone(b.members.phone)}</div>
                 </div>
                 {!canWrite ? (
-                  b.attended && <span className="badge ml-auto shrink-0 bg-brand/10 text-brand dark:bg-brand/20 dark:text-brand-light">참석 ✓</span>
+                  b.attended && <Badge variant="secondary" className="ml-auto shrink-0">참석 ✓</Badge>
                 ) : canceled ? (
                   // 휴강 수업은 참석 체크 불가(CLS03), 잘못 체크된 참석 해제만 허용
                   b.attended && (
                     <form action={setAttended.bind(null, id, b.member_id, false)} className="ml-auto shrink-0">
-                      <SubmitButton className="btn-quiet">참석 해제</SubmitButton>
+                      <SubmitButton variant="ghost">참석 해제</SubmitButton>
                     </form>
                   )
                 ) : (
                   <form action={setAttended.bind(null, id, b.member_id, !b.attended)} className="ml-auto shrink-0">
-                    <SubmitButton className={b.attended ? "btn" : "btn-ghost"}>{b.attended ? "참석 ✓" : "참석 체크"}</SubmitButton>
+                    <SubmitButton variant={b.attended ? "default" : "outline"}>{b.attended ? "참석 ✓" : "참석 체크"}</SubmitButton>
                   </form>
                 )}
                 {/* 휴강 수업은 예약 취소도 DB가 거부(CLS03): 예약 기록 보존 */}
                 {canWrite && !canceled && (
                   <form action={removeBooking.bind(null, id, b.member_id)} className="shrink-0">
-                    <SubmitButton className="btn-quiet hover:text-red-600" confirm="이 회원의 예약을 취소할까요?">
+                    <SubmitButton variant="ghost" className="hover:text-destructive" confirm="이 회원의 예약을 취소할까요?">
                       예약 취소
                     </SubmitButton>
                   </form>
@@ -236,32 +244,34 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
               </li>
             ))}
             {!bookings.length && (
-              <li className="py-6 text-center text-neutral-500">
+              <li className="py-6 text-center text-muted-foreground">
                 예약한 회원이 없습니다.{canWrite && !canceled && " 위에서 회원을 검색해 예약하세요."}
               </li>
             )}
           </ul>
-        </section>
+          </CardContent>
+        </Card>
 
         <aside className="space-y-4">
           {following && (
-            <div className="card space-y-3 text-sm">
+            <Card>
+              <CardContent className="space-y-3 text-sm">
               <h2 className="text-base font-semibold">반복 수업</h2>
-              <p className="text-neutral-600 dark:text-neutral-400">
+              <p className="text-muted-foreground">
                 이 회차를 포함해 이후 {following.length}회가 남아 있습니다
                 {followingCanceled > 0 && ` (휴강 ${followingCanceled}회)`}.
               </p>
               {(prev || next) && (
                 <nav aria-label="회차 이동" className="flex gap-1.5">
-                  {prev && <Link href={`/admin/classes/${prev.id}`} className="btn-ghost">이전 회차</Link>}
-                  {next && <Link href={`/admin/classes/${next.id}`} className="btn-ghost">다음 회차</Link>}
+                  {prev && <Button asChild variant="outline"><Link href={`/admin/classes/${prev.id}`}>이전 회차</Link></Button>}
+                  {next && <Button asChild variant="outline"><Link href={`/admin/classes/${next.id}`}>다음 회차</Link></Button>}
                 </nav>
               )}
               <div className="flex flex-wrap gap-1.5">
                 {canWrite && followingCanceled < following.length && (
                   <form action={setSeriesCanceled.bind(null, id, true)}>
                     <SubmitButton
-                      className="btn-ghost"
+                      variant="outline"
                       confirm={`이 회차부터 이후 ${following.length}회를 모두 휴강할까요? 예약 기록은 남고, 예약 추가·취소와 참석 체크는 막힙니다.`}
                     >
                       이후 모두 휴강
@@ -270,21 +280,24 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
                 )}
                 {canWrite && followingCanceled > 0 && (
                   <form action={setSeriesCanceled.bind(null, id, false)}>
-                    <SubmitButton className="btn-quiet">이후 휴강 모두 취소</SubmitButton>
+                    <SubmitButton variant="ghost">이후 휴강 모두 취소</SubmitButton>
                   </form>
                 )}
               </div>
-            </div>
+              </CardContent>
+            </Card>
           )}
 
           {canWrite && (
-          <details className="card">
+          <Card>
+          <CardContent>
+          <details>
             <summary className="cursor-pointer font-medium">수업 수정</summary>
             <form action={updateClass.bind(null, id)} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
               <ClassFields c={c} />
               {following && (
                 <fieldset className="space-y-1 sm:col-span-2 lg:col-span-1">
-                  <legend className="text-sm text-neutral-600 dark:text-neutral-400">적용 범위</legend>
+                  <legend className="text-sm text-muted-foreground">적용 범위</legend>
                   <div className="flex flex-wrap gap-x-4">
                     <label className="inline-flex items-center gap-1.5 text-sm pointer-coarse:min-h-11">
                       <input type="radio" name="scope" value="one" defaultChecked />이 수업만
@@ -293,12 +306,14 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
                       <input type="radio" name="scope" value="following" />이후 수업 모두 ({following.length}회)
                     </label>
                   </div>
-                  <p className="text-xs text-neutral-500">이후 수업 모두: 날짜는 회차마다 그대로 두고 시각과 나머지 내용을 바꿉니다. 따로 고친 회차도 덮어씁니다.</p>
+                  <p className="text-xs text-muted-foreground">이후 수업 모두: 날짜는 회차마다 그대로 두고 시각과 나머지 내용을 바꿉니다. 따로 고친 회차도 덮어씁니다.</p>
                 </fieldset>
               )}
-              <SubmitButton className="btn sm:col-span-2 lg:col-span-1">저장</SubmitButton>
+              <SubmitButton className="sm:col-span-2 lg:col-span-1">저장</SubmitButton>
             </form>
           </details>
+          </CardContent>
+          </Card>
           )}
         </aside>
       </div>

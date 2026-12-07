@@ -1,29 +1,12 @@
-// 기본 로딩 화면: 페이지 헤더 + 도구 줄 + 목록 모양 스켈레톤. 모든 페이지의 Suspense fallback으로 쓴다.
+import { Spinner } from "@/app/submit-button";
+
+// 루트 로딩 경계: 로그인·가입·키오스크·회원 화면으로 이동할 때도 보이므로 어떤 화면에도 어색하지 않은 작은 스피너만.
+// 관리 화면은 app/admin/loading.tsx가 목록 모양 스켈레톤을 따로 쓴다
 export default function Loading() {
   return (
-    <div role="status" className="space-y-4">
+    <div role="status" className="grid min-h-[50dvh] place-items-center text-muted-foreground">
+      <Spinner className="size-5" />
       <span className="sr-only">불러오는 중…</span>
-      <div className="space-y-1.5">
-        <div className="skeleton h-9 w-48" />
-        <div className="skeleton h-3 w-48" />
-      </div>
-      <div className="skeleton h-8 w-full" />
-      <ListSkeleton />
-    </div>
-  );
-}
-
-// 표·목록 자리. 화면 일부만 늦게 오는 곳에서도 쓴다.
-export function ListSkeleton({ rows = 6 }: { rows?: number }) {
-  return (
-    <div className="card space-y-3" aria-hidden>
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex items-center gap-4">
-          <div className="skeleton h-4 w-1/5" />
-          <div className="skeleton h-4 w-1/4" />
-          <div className="skeleton h-4 flex-1" />
-        </div>
-      ))}
     </div>
   );
 }

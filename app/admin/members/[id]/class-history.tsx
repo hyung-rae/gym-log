@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SubmitButton } from "@/app/submit-button";
+import { Card, CardContent, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
 import type { Supabase } from "@/lib/supabase/server";
 import { addDays, dayStartISO, fmt, kstDay } from "@/lib/time";
 import { CanceledBadge } from "../../classes/class-fields";
@@ -32,24 +33,27 @@ export async function ClassHistory({ supabase, gymId, memberId, canWrite }: { su
   const monthAttended = month.data!.filter(attendedOf).length;
 
   return (
-    <section className="card space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">수업</h2>
-        <p className="text-xs text-neutral-500 tabular-nums">
+    <Card>
+      <CardHeader>
+        <CardTitle>수업</CardTitle>
+        <CardAction>
+        <p className="text-xs text-muted-foreground tabular-nums">
           {monthTotal
             ? `최근 30일 참석 ${monthAttended}/${monthTotal}회 (${Math.round((monthAttended / monthTotal) * 100)}%)`
             : "최근 30일 수업이 없습니다."}
         </p>
-      </div>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="gap-4">
 
       <div>
-        <h3 className="mb-1 text-xs font-medium text-neutral-500">오늘 이후 예약</h3>
+        <h3 className="mb-1 text-xs font-medium text-muted-foreground">오늘 이후 예약</h3>
         {upcoming.data!.length ? (
-          <ul className="divide-y divide-neutral-100 text-sm dark:divide-neutral-800">
+          <ul className="divide-y text-sm">
             {upcoming.data!.map((c) => (
               <li key={c.id} className="flex items-center gap-2 py-1">
-                <span className="w-32 shrink-0 whitespace-nowrap text-neutral-500 tabular-nums">{when(c.starts_at)}</span>
-                <Link href={`/admin/classes/${c.id}`} className={`min-w-0 truncate font-medium hover:underline ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>
+                <span className="w-32 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{when(c.starts_at)}</span>
+                <Link href={`/admin/classes/${c.id}`} className={`min-w-0 truncate font-medium hover:underline ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>
                   {c.title}
                 </Link>
                 {c.canceled_at && <CanceledBadge />}
@@ -58,7 +62,7 @@ export async function ClassHistory({ supabase, gymId, memberId, canWrite }: { su
                   <span className="ml-auto shrink-0 text-xs text-emerald-700 dark:text-emerald-400">참석 ✓</span>
                 ) : canWrite && !c.canceled_at ? (
                   <form action={cancelBookingFromMember.bind(null, memberId, c.id)} className="ml-auto shrink-0">
-                    <SubmitButton className="btn-quiet hover:text-red-600" confirm={`${when(c.starts_at)} ‘${c.title}’ 예약을 취소할까요?`}>
+                    <SubmitButton variant="ghost" className="hover:text-destructive" confirm={`${when(c.starts_at)} ‘${c.title}’ 예약을 취소할까요?`}>
                       예약 취소
                     </SubmitButton>
                   </form>
@@ -67,37 +71,38 @@ export async function ClassHistory({ supabase, gymId, memberId, canWrite }: { su
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-neutral-500">
+          <p className="text-sm text-muted-foreground">
             예정된 예약이 없습니다.{" "}
-            <Link href="/admin/classes" className="underline">
+            <Link href="/admin/classes" className="font-medium underline underline-offset-4">
               수업 화면
             </Link>
             에서 예약할 수 있습니다.
           </p>
         )}
-        {upcoming.data!.length === 20 && <p className="mt-1 text-xs text-neutral-500">가까운 20개까지만 표시합니다.</p>}
+        {upcoming.data!.length === 20 && <p className="mt-1 text-xs text-muted-foreground">가까운 20개까지만 표시합니다.</p>}
       </div>
 
       <div>
-        <h3 className="mb-1 text-xs font-medium text-neutral-500">최근 수업 (최대 20개)</h3>
+        <h3 className="mb-1 text-xs font-medium text-muted-foreground">최근 수업 (최대 20개)</h3>
         {recent.data!.length ? (
-          <ul className="divide-y divide-neutral-100 text-sm dark:divide-neutral-800">
+          <ul className="divide-y text-sm">
             {recent.data!.map((c) => (
               <li key={c.id} className="flex items-center gap-2 py-1">
-                <span className="w-32 shrink-0 whitespace-nowrap text-neutral-500 tabular-nums">{when(c.starts_at)}</span>
-                <Link href={`/admin/classes/${c.id}`} className={`min-w-0 truncate hover:underline ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>
+                <span className="w-32 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{when(c.starts_at)}</span>
+                <Link href={`/admin/classes/${c.id}`} className={`min-w-0 truncate hover:underline ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>
                   {c.title}
                 </Link>
                 <span className="ml-auto shrink-0 text-xs">
-                  {c.canceled_at ? <CanceledBadge /> : attendedOf(c) ? <span className="text-emerald-700 dark:text-emerald-400">참석 ✓</span> : <span className="text-neutral-500">불참</span>}
+                  {c.canceled_at ? <CanceledBadge /> : attendedOf(c) ? <span className="text-emerald-700 dark:text-emerald-400">참석 ✓</span> : <span className="text-muted-foreground">불참</span>}
                 </span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-neutral-500">지난 수업 기록이 없습니다.</p>
+          <p className="text-sm text-muted-foreground">지난 수업 기록이 없습니다.</p>
         )}
       </div>
-    </section>
+      </CardContent>
+    </Card>
   );
 }

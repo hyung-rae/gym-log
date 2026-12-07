@@ -5,16 +5,16 @@ import { icon } from "@/app/icons";
 
 // 목록 보기: 카드 그리드(기본) ↔ 표. 고른 보기는 목록별로 이 브라우저에 기억한다 (localStorage, 막혀 있으면 메모리)
 // shortcut: 서버는 고른 보기를 몰라 새로고침 직후 한 번 카드로 그려진다. 깜빡임이 거슬리면 쿠키로 옮겨 서버에서 읽는다.
-type View = "card" | "table";
+type View = "grid" | "table";
 const EVENT = "gym-log:view";
 const memory: Record<string, View> = {};
 const keyOf = (id: string) => `gym-log:view:${id}`;
 
 const read = (id: string): View => {
   try {
-    return localStorage.getItem(keyOf(id)) === "table" ? "table" : "card";
+    return localStorage.getItem(keyOf(id)) === "table" ? "table" : "grid";
   } catch {
-    return memory[id] ?? "card";
+    return memory[id] ?? "grid";
   }
 };
 const save = (id: string, v: View) => {
@@ -31,7 +31,7 @@ const subscribe = (cb: () => void) => {
 
 const OPTIONS = [
   {
-    view: "card",
+    view: "grid",
     label: "카드로 보기",
     d: (
       <>
@@ -57,13 +57,13 @@ export function ViewSwitch({
   cards: React.ReactNode;
   table: React.ReactNode;
 }) {
-  const view = useSyncExternalStore(subscribe, () => read(id), () => "card" as View);
+  const view = useSyncExternalStore(subscribe, () => read(id), () => "grid" as View);
 
   return (
     <>
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">{toolbar}</div>
-        <div role="group" aria-label="목록 보기" className="flex shrink-0 rounded-full bg-neutral-200/70 p-0.5 dark:bg-neutral-800">
+        <div role="group" aria-label="목록 보기" className="flex shrink-0 rounded-md bg-muted p-0.5">
           {OPTIONS.map((o) => (
             <button
               key={o.view}
@@ -72,10 +72,10 @@ export function ViewSwitch({
               aria-pressed={view === o.view}
               aria-label={o.label}
               title={o.label}
-              className={`grid size-8 place-items-center rounded-full pointer-coarse:size-11 ${
+              className={`grid size-8 place-items-center rounded-sm pointer-coarse:size-11 ${
                 view === o.view
-                  ? "bg-white text-neutral-900 shadow-card dark:bg-neutral-900 dark:text-neutral-100"
-                  : "text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100"
+                  ? "bg-background text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {icon(o.d)}
@@ -83,7 +83,7 @@ export function ViewSwitch({
           ))}
         </div>
       </div>
-      {view === "card" ? cards : table}
+      {view === "grid" ? cards : table}
     </>
   );
 }

@@ -22,6 +22,10 @@ type Item = { href: string; label: string; icon: React.ReactNode };
 export const isActive = (current: string | null, href: string) =>
   current === href || (href !== "/admin" && !!current?.startsWith(`${href}/`));
 
+// 사이드바 항목 공통 모양 (짙은 회색 사이드바 위). 현재 메뉴는 aria-current="page", 접히면 아이콘만 가운데
+export const SIDE_ITEM =
+  "flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-sm text-sidebar-foreground/70 pointer-coarse:min-h-11 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground group-data-[collapsed]:justify-center group-data-[collapsed]:px-0";
+
 type Variant = "side" | "tab";
 
 // usePathname은 동적 경로(/members/[id])에서 Suspense가 필요하다: 레이아웃에서 <Suspense fallback={<NavLinks current={null} />}>로 감싼다
@@ -47,7 +51,7 @@ export function NavLinks({
       className={
         side
           ? "flex flex-col gap-1"
-          : "fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-neutral-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden dark:border-neutral-800 dark:bg-neutral-900"
+          : "fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden"
       }
     >
       {items.map((n) => {
@@ -60,9 +64,9 @@ export function NavLinks({
             aria-current={active ? "page" : undefined}
             className={
               side
-                ? `side-item ${active ? "bg-brand font-medium text-white hover:bg-brand/90 hover:text-white" : ""}`
+                ? SIDE_ITEM
                 : `flex h-14 flex-col items-center justify-center gap-1 text-xs ${
-                    active ? "font-semibold text-brand dark:text-brand-light" : "text-neutral-500"
+                    active ? "font-semibold text-primary" : "text-muted-foreground"
                   }`
             }
           >

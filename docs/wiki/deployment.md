@@ -28,7 +28,7 @@
    <p>Gym Log 인증 코드: <strong>{{ .Token }}</strong></p>
    <p>이 기기에서 열었다면 <a href="{{ .SiteURL }}/auth/callback?next=/signup&token_hash={{ .TokenHash }}&type=email">여기를 눌러도 됩니다</a>.</p>
    ```
-   `{{ .Token }}`이 없으면 코드가 메일에 안 나와 가입을 마칠 수 없다. 링크는 `next=/signup`이 있어야 가입 3단계(비밀번호·체육관)로 돌아온다. 코드 길이·만료는 Authentication > Providers > Email의 OTP 설정(기본 6자리·1시간).
+   `{{ .Token }}`이 없으면 코드가 메일에 안 나와 가입을 마칠 수 없다. 링크는 `next=/signup`이 있어야 가입 3단계(체육관 이름)로 돌아온다. 코드 길이·만료는 Authentication > Providers > Email의 OTP 설정(기본 6자리·1시간).
    현재 설정: 두 템플릿 모두 코드+링크로 변경, 가입 흐름 확인 완료 (2026-12-06). `20261206070000_email_registered` 원격 적용 완료.
    템플릿 Source 편집은 **custom SMTP를 설정해야** 열린다(Authentication > Emails > SMTP Settings). 기본 SMTP는 조직 팀원 주소로만, 시간당 몇 통만 보내므로 실사용 전에는 어차피 필요하다.
    현재 설정: Gmail SMTP (`smtp.gmail.com:587`, 앱 비밀번호, 하루 약 500통). 도메인이 생기면 Resend 등으로 옮긴다.

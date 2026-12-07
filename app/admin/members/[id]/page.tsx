@@ -1,10 +1,14 @@
 import { DatePicker } from "@/app/date-picker";
 import { Select } from "@/app/select";
 import { Suspense } from "react";
-import Loading, { ListSkeleton } from "@/app/loading";
+import { PageSkeleton as Loading, ListSkeleton } from "@/app/skeletons";
 import { notFound } from "next/navigation";
 import { ErrorNote } from "@/app/error-note";
 import { SubmitButton } from "@/app/submit-button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { requireGym } from "@/lib/gym";
 import { fmt, kstDay } from "@/lib/time";
 import { passState } from "@/lib/membership";
@@ -58,42 +62,48 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
         title={
           <>
             {m.name}
-            <span className={`badge ${STATUS_TONE[m.status as keyof typeof STATUS_TONE]}`}>{STATUS[m.status as keyof typeof STATUS]}</span>
-            <span className={`badge ${PASS_TONE[pass.state]}`}>{passLabel(pass)}</span>
+            <Badge variant="secondary" className={STATUS_TONE[m.status as keyof typeof STATUS_TONE]}>{STATUS[m.status as keyof typeof STATUS]}</Badge>
+            <Badge variant="secondary" className={PASS_TONE[pass.state]}>{passLabel(pass)}</Badge>
           </>
         }
       >
         {!canWrite ? null : m.status === "active" ? (
           <form action={checkIn.bind(null, id)}>
-            <SubmitButton className="btn">출석 체크</SubmitButton>
+            <SubmitButton>출석 체크</SubmitButton>
           </form>
         ) : (
-          <span className="text-sm text-neutral-500">{hold ? "홀딩 중인" : STATUS[m.status as keyof typeof STATUS]} 회원은 출석할 수 없습니다</span>
+          <span className="text-sm text-muted-foreground">{hold ? "홀딩 중인" : STATUS[m.status as keyof typeof STATUS]} 회원은 출석할 수 없습니다</span>
         )}
       </PageHeader>
       <ErrorNote searchParams={searchParams} />
 
       {/* 상단 요약 (회원 PRD P-1). 상태·이용권 배지는 제목 옆 */}
-      <dl className="card grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {summary.map((s) => (
-          <div key={s.label} className="min-w-0">
-            <dt className="text-xs text-neutral-500">{s.label}</dt>
-            <dd className="truncate font-medium tabular-nums">{s.value}</dd>
-            {s.sub && <dd className="text-xs text-neutral-500 tabular-nums">{s.sub}</dd>}
-          </div>
-        ))}
-      </dl>
+      <Card>
+        <CardContent>
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {summary.map((s) => (
+              <div key={s.label} className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{s.label}</dt>
+                <dd className="truncate font-medium tabular-nums">{s.value}</dd>
+                {s.sub && <dd className="text-xs text-muted-foreground tabular-nums">{s.sub}</dd>}
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
 
-      <form action={updateMember.bind(null, id)} className="card grid gap-3 sm:grid-cols-2">
+      <Card>
+        <CardContent>
+      <form action={updateMember.bind(null, id)} className="grid gap-3 sm:grid-cols-2">
         {/* 직원은 같은 칸을 보기만 한다 (fieldset disabled가 안의 입력·선택 버튼을 모두 막는다) */}
         <fieldset disabled={!canWrite} className="contents">
         <label className="label">
           이름
-          <input className="input" name="name" defaultValue={m.name} required />
+          <Input name="name" defaultValue={m.name} required />
         </label>
         <label className="label">
           전화번호
-          <input className="input" name="phone" type="tel" defaultValue={fmtPhone(m.phone)} />
+          <Input name="phone" type="tel" defaultValue={fmtPhone(m.phone)} />
         </label>
         <label className="label">
           상태
@@ -101,7 +111,7 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
           {hold ? (
             <>
               <input type="hidden" name="status" value={m.status} />
-              <span className="input text-neutral-500">{STATUS[m.status as keyof typeof STATUS]} (홀딩 중 · 이용권에서 해제)</span>
+              <span className="flex h-9 items-center rounded-md border border-input px-2.5 text-sm text-muted-foreground pointer-coarse:h-11">{STATUS[m.status as keyof typeof STATUS]} (홀딩 중 · 이용권에서 해제)</span>
             </>
           ) : (
             <Select name="status" defaultValue={m.status} options={Object.entries(STATUS).map(([value, label]) => ({ value, label }))} />
@@ -119,15 +129,16 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
         </div>
         <label className="label sm:col-span-2">
           메모
-          <textarea className="input" name="memo" rows={3} defaultValue={m.memo ?? ""} />
+          <Textarea name="memo" rows={3} defaultValue={m.memo ?? ""} />
         </label>
         </fieldset>
         {canWrite && (
         <div className="flex gap-2 sm:col-span-2">
-          <SubmitButton className="btn">저장</SubmitButton>
+          <SubmitButton>저장</SubmitButton>
           {deletable ? (
             <SubmitButton
-              className="btn-danger ml-auto"
+              variant="destructive"
+              className="ml-auto"
               formAction={deleteMember.bind(null, id)}
               formNoValidate
               confirm={`'${m.name}' 회원을 삭제합니다. 되돌릴 수 없습니다. 계속할까요?`}
@@ -135,11 +146,13 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
               회원 삭제
             </SubmitButton>
           ) : (
-            <p className="ml-auto self-center text-xs text-neutral-500">기록이 있는 회원은 삭제할 수 없습니다. 그만둔 회원은 상태를 &lsquo;탈퇴&rsquo;로 바꿔 주세요.</p>
+            <p className="ml-auto self-center text-xs text-muted-foreground">기록이 있는 회원은 삭제할 수 없습니다. 그만둔 회원은 상태를 &lsquo;탈퇴&rsquo;로 바꿔 주세요.</p>
           )}
         </div>
         )}
       </form>
+        </CardContent>
+      </Card>
 
       <PassSection
         memberId={id}
@@ -150,13 +163,18 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
         canWrite={canWrite}
         error={<ErrorNote searchParams={searchParams} />} />
 
-      <section className="card">
-        <h2 className="mb-2 font-semibold">최근 출석 <span className="text-sm font-normal text-neutral-500">(최근 30건)</span></h2>
-        <ul className="space-y-1 text-sm text-neutral-600 dark:text-neutral-400">
-          {visits?.map((v) => <li key={v.id}>{fmt(v.checked_in_at)}</li>)}
-          {!visits?.length && <li>출석 기록이 없습니다.</li>}
-        </ul>
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>최근 출석</CardTitle>
+          <CardDescription>(최근 30건)</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul className="space-y-1 text-sm text-muted-foreground">
+            {visits?.map((v) => <li key={v.id}>{fmt(v.checked_in_at)}</li>)}
+            {!visits?.length && <li>출석 기록이 없습니다.</li>}
+          </ul>
+        </CardContent>
+      </Card>
 
       <Suspense fallback={<ListSkeleton rows={2} />}>
         <MemberLink supabase={supabase} memberId={id} linked={!!m.user_id} canWrite={canWrite} />

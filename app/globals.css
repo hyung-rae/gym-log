@@ -1,52 +1,140 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
+/* shadcn/ui 기본 테마 (radix-vega, neutral). 다크 모드는 클래스가 아니라 OS 설정(prefers-color-scheme)을 따른다 → dark: 변형은 Tailwind 기본(media) 그대로 */
 @theme inline {
   --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-heading: var(--font-sans);
   --font-mono: var(--font-geist-mono);
-
-  /* 브랜드색은 하나. 서브 색은 투명도로 만든다: bg-brand/10(선택 바탕), bg-brand/90(누름·호버), ring-brand/30 … (ui-guidelines 4절) */
-  --color-brand: #3265e4;
-  /* 어두운 바탕 위 글자 전용: brand 그대로는 대비가 모자라(약 3.8:1) 흰색을 섞는다 */
-  --color-brand-light: color-mix(in oklab, #3265e4 65%, white);
-
+  /* 떠 있는 것(선택된 화면 탭, 카드 호버) */
   --shadow-card: 0 0 0 1px rgb(15 15 15 / 0.05), 0 2px 4px rgb(15 15 15 / 0.06);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@layer base {
-  :root { accent-color: var(--color-brand); }
-  /* 포커스 윤곽은 지우지 않고 색만 통일 (키보드 사용 시) */
-  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-  ::selection { background: color-mix(in oklab, var(--color-brand) 20%, transparent); }
-  @media (prefers-color-scheme: dark) {
-    :focus-visible { outline-color: var(--color-brand-light); }
-    ::selection { background: color-mix(in oklab, var(--color-brand) 45%, transparent); }
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.625rem;
+  /* 사이드바는 shadcn 기본(밝은 면)과 달리 짙은 회색 떠 있는 면 (사용자 지정) */
+  --sidebar: oklch(0.269 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.985 0 0);
+  --sidebar-primary-foreground: oklch(0.205 0 0);
+  --sidebar-accent: oklch(0.371 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.87 0 0);
+    --chart-2: oklch(0.556 0 0);
+    --chart-3: oklch(0.439 0 0);
+    --chart-4: oklch(0.371 0 0);
+    --chart-5: oklch(0.269 0 0);
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.985 0 0);
+    --sidebar-primary-foreground: oklch(0.205 0 0);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
   }
 }
 
-/* 컨트롤은 마우스에선 36px, 터치 기기(pointer-coarse)에선 44px 터치 영역 유지 */
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground; }
+  :root { accent-color: var(--primary); }
+  /* 포커스 윤곽은 지우지 않는다 (shadcn 컴포넌트는 자체 ring, 그 외 링크 등은 이 윤곽) */
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+
 @layer components {
-  /* 입력·선택·날짜 공통 상자 (Select·DatePicker 버튼도 이 클래스). 테두리는 흰 바탕 대비 3:1 이상 유지 */
-  .input { @apply min-h-10 w-full rounded-xl border border-neutral-500/80 bg-white px-3.5 py-2 text-sm text-neutral-900 transition-colors placeholder:text-neutral-400 pointer-coarse:min-h-11 hover:border-neutral-600 focus-visible:border-brand focus-visible:outline-offset-0 disabled:bg-neutral-50 data-[state=open]:border-brand dark:bg-neutral-900 dark:text-neutral-100 dark:hover:border-neutral-400 dark:focus-visible:border-brand-light dark:data-[state=open]:border-brand-light; }
-  .btn { @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-brand px-4 text-sm font-medium text-white pointer-coarse:min-h-11 hover:bg-brand/90; }
-  .btn-ghost { @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-neutral-300 bg-white px-4 text-sm pointer-coarse:min-h-11 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-transparent dark:hover:bg-neutral-800; }
-  .btn-danger { @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-red-300 bg-white px-4 text-sm text-red-600 pointer-coarse:min-h-11 hover:bg-red-50 dark:border-red-800 dark:bg-transparent dark:hover:bg-red-950; }
-  .btn-quiet { @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-2.5 text-sm text-neutral-600 pointer-coarse:min-h-11 hover:bg-neutral-200/60 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100; }
-  .card { @apply rounded-2xl bg-white p-5 dark:bg-neutral-900; }
-  /* 어두운 사이드바 항목(메뉴·접기·로그아웃). 흰 글자 호버, 현재 메뉴는 bg-brand 알약 */
-  .side-item { @apply flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm text-neutral-400 pointer-coarse:min-h-11 hover:bg-white/10 hover:text-white; }
-  .badge { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap; }
-  /* 목록 표: 흰 둥근 면 위에 가로선만 */
-  .data-table { @apply w-full border-separate border-spacing-0 overflow-hidden rounded-2xl bg-white text-left text-sm dark:bg-neutral-900; }
-  .data-table th { @apply h-10 border-b border-neutral-200 px-4 text-xs font-normal whitespace-nowrap text-neutral-500 dark:border-neutral-800; }
-  .data-table td { @apply border-b border-neutral-100 px-4 py-2.5 dark:border-neutral-800; }
-  .data-table tbody tr:last-child td { @apply border-b-0; }
-  .data-table tbody tr { @apply relative hover:bg-neutral-50 dark:hover:bg-neutral-800/50; }
   /* 행 전체 클릭: 첫 링크의 ::after가 tr을 덮는다 */
   .row-link { @apply font-medium after:absolute after:inset-0; }
   button:disabled { @apply cursor-not-allowed opacity-50; }
-  /* 로딩 자리표시. 움직임 줄이기 설정이면 깜빡이지 않는다 */
-  .skeleton { @apply rounded-md bg-neutral-200/70 motion-safe:animate-pulse dark:bg-neutral-800; }
-  .label { @apply flex flex-col gap-1.5 text-xs font-medium text-neutral-600 dark:text-neutral-400; }
+  /* <label>로 입력을 감싸는 세로형 라벨 (shadcn Label과 같은 글자, 입력 위에 쌓기) */
+  .label { @apply flex flex-col gap-2 text-sm leading-none font-medium; }
 }
 
 /* 선택 목록·달력 팝오버가 열릴 때 */
@@ -54,27 +142,31 @@
   from { opacity: 0; transform: translateY(-4px) scale(0.98); }
 }
 
-/* react-day-picker 달력: 브랜드색, 선택한 날은 채운 원 */
+/* react-day-picker 달력: primary, 선택한 날은 채운 원 */
 :root .rdp-root {
-  --rdp-accent-color: var(--color-brand);
-  --rdp-accent-background-color: color-mix(in oklab, var(--color-brand) 10%, transparent);
-  --rdp-today-color: var(--color-brand);
+  --rdp-accent-color: var(--primary);
+  --rdp-accent-background-color: var(--accent);
+  --rdp-today-color: var(--accent-foreground);
   --rdp-day-height: 2.5rem;
   --rdp-day-width: 2.5rem;
   --rdp-day_button-height: 2.25rem;
   --rdp-day_button-width: 2.25rem;
-  --rdp-day_button-border-radius: 9999px;
+  --rdp-day_button-border-radius: var(--radius-md);
   --rdp-selected-border: 0;
   --rdp-nav-height: 2.5rem;
   font-size: 0.875rem;
 }
-:root .rdp-day_button:hover:not(:disabled) { background: var(--color-neutral-100); }
+:root .rdp-day_button:hover:not(:disabled) { background: var(--accent); }
 :root .rdp-selected { font-weight: 600; font-size: inherit; }
 :root .rdp-selected .rdp-day_button,
-:root .rdp-selected .rdp-day_button:hover { background: var(--color-brand); color: white; }
-:root .rdp-caption_label { font-weight: 600; }
-:root .rdp-weekday { font-size: 0.75rem; color: var(--color-neutral-500); }
-@media (prefers-color-scheme: dark) {
-  :root .rdp-root { --rdp-today-color: var(--color-brand-light); }
-  :root .rdp-day_button:hover:not(:disabled) { background: var(--color-neutral-800); }
-}
+:root .rdp-selected .rdp-day_button:hover { background: var(--primary); color: var(--primary-foreground); }
+:root .rdp-caption_label { font-size: 0.875rem; font-weight: 500; }
+/* 이전·다음: shadcn ghost 아이콘 버튼처럼 */
+:root .rdp-button_previous,
+:root .rdp-button_next { width: 2rem; height: 2rem; border-radius: var(--radius-md); }
+:root .rdp-button_previous:hover:not(:disabled),
+:root .rdp-button_next:hover:not(:disabled) { background: var(--accent); }
+:root .rdp-chevron { fill: var(--foreground); width: 1rem; height: 1rem; }
+/* 오늘(선택 안 됨)은 shadcn 달력처럼 accent 바탕 */
+:root .rdp-today:not(.rdp-selected) .rdp-day_button { background: var(--accent); color: var(--accent-foreground); font-weight: 500; }
+:root .rdp-weekday { font-size: 0.75rem; color: var(--muted-foreground); }

@@ -66,9 +66,9 @@ export function Toaster() {
       {toast && (
         <div
           key={toast.id}
-          className="pointer-events-auto flex items-center gap-2 rounded-lg bg-neutral-900 py-1.5 pr-1.5 pl-3 text-sm text-white transition-[opacity,translate] duration-200 starting:translate-y-2 starting:opacity-0 dark:bg-neutral-100 dark:text-neutral-900"
+          className="pointer-events-auto flex items-center gap-2 rounded-md border bg-popover py-1.5 pr-1.5 pl-3 text-sm text-popover-foreground shadow-lg transition-[opacity,translate] duration-200 starting:translate-y-2 starting:opacity-0"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 text-emerald-400 dark:text-emerald-600" aria-hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden>
             <circle cx="12" cy="12" r="9" />
             <path d="m8 12 3 3 5-6" />
           </svg>
@@ -77,7 +77,7 @@ export function Toaster() {
             type="button"
             onClick={() => setToast(null)}
             aria-label="알림 닫기"
-            className="grid size-7 place-items-center rounded-md text-neutral-400 pointer-coarse:size-11 hover:bg-white/10 hover:text-white dark:text-neutral-500 dark:hover:bg-black/10 dark:hover:text-neutral-900"
+            className="grid size-7 place-items-center rounded-md text-muted-foreground pointer-coarse:size-11 hover:bg-accent hover:text-accent-foreground"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-3.5" aria-hidden>
               <path d="M6 6l12 12M18 6 6 18" />

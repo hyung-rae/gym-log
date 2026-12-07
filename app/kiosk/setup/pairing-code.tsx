@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type Pairing = { code: string; expires_at: string };
 type State = { kind: "confirm" } | { kind: "loading" } | { kind: "code"; pairing: Pairing };
@@ -68,25 +71,29 @@ export function PairingCode() {
 
   if (state.kind === "confirm")
     return (
-      <div className="card space-y-4">
-        <p className="text-base">지금 로그인된 계정이 있습니다. 이 기기를 키오스크로 연결하면 이 기기에서 로그아웃됩니다.</p>
-        <button type="button" className="btn h-14 w-full rounded-xl text-lg" onClick={() => setStarted(true)}>
-          로그아웃하고 연결 코드 받기
-        </button>
-      </div>
+      <Card>
+        <CardContent className="space-y-4">
+          <p className="text-base">지금 로그인된 계정이 있습니다. 이 기기를 키오스크로 연결하면 이 기기에서 로그아웃됩니다.</p>
+          <Button type="button" className="h-14 w-full rounded-xl text-lg" onClick={() => setStarted(true)}>
+            로그아웃하고 연결 코드 받기
+          </Button>
+        </CardContent>
+      </Card>
     );
 
   return (
-    <div className="card space-y-3 text-center" aria-live="polite">
-      <p className="text-base text-neutral-500">연결 코드</p>
-      {state.kind === "code" ? (
-        <p className="font-mono text-5xl font-semibold tracking-[0.2em] tabular-nums">
-          {state.pairing.code.slice(0, 4)} {state.pairing.code.slice(4)}
-        </p>
-      ) : (
-        <p className="skeleton mx-auto h-12 w-64" aria-label="코드를 받는 중" />
-      )}
-      <p className="text-sm text-neutral-500">10분 동안 쓸 수 있고, 지나면 새 코드로 바뀝니다. 연결되면 출석 화면으로 넘어갑니다.</p>
-    </div>
+    <Card aria-live="polite">
+      <CardContent className="space-y-3 text-center">
+        <p className="text-base text-muted-foreground">연결 코드</p>
+        {state.kind === "code" ? (
+          <p className="font-mono text-5xl font-semibold tracking-[0.2em] tabular-nums">
+            {state.pairing.code.slice(0, 4)} {state.pairing.code.slice(4)}
+          </p>
+        ) : (
+          <Skeleton className="mx-auto h-12 w-64" aria-label="코드를 받는 중" />
+        )}
+        <p className="text-sm text-muted-foreground">10분 동안 쓸 수 있고, 지나면 새 코드로 바뀝니다. 연결되면 출석 화면으로 넘어갑니다.</p>
+      </CardContent>
+    </Card>
   );
 }

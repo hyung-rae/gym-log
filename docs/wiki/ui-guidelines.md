@@ -1,13 +1,14 @@
 # UI/UX 규칙
 
-새 화면·컴포넌트를 만들 때 따르는 규칙. **새 스타일을 만들기 전에 아래 공통 클래스·컴포넌트로 되는지 먼저 본다.** 규칙에 없는 패턴이 필요하면 여기에 먼저 추가하고 같은 커밋에서 코드를 바꾼다.
+새 화면·컴포넌트를 만들 때 따르는 규칙. **새 스타일을 만들기 전에 `components/ui`의 shadcn 컴포넌트와 아래 공통 컴포넌트로 되는지 먼저 본다.** 규칙에 없는 패턴이 필요하면 여기에 먼저 추가하고 같은 커밋에서 코드를 바꾼다.
 
 **자동 검사**: `npm run lint`가 아래 규칙 중 일부를 에러로 잡는다 (`eslint.config.mjs`의 `uiRules`, `app/**/*.{ts,tsx}`의 클래스 문자열 대상).
 
 | 잡는 것 | 관련 절 |
 |---|---|
 | 임의 hex 색 (`bg-[#…]`) | 4 |
-| neutral·brand·emerald·amber·red 외 색상 팔레트 (`text-blue-500`, `border-gray-200` …) | 4 |
+| shadcn 토큰·neutral·emerald·amber·red 외 색상 팔레트 (`text-blue-500`, `border-gray-200` …), 없어진 `brand` 색 | 4 |
+| 없어진 옛 공통 클래스 (`btn` `card` `input` `badge` `data-table` `skeleton` …) | 5 |
 | 임의 글자 크기 (`text-[13px]`, 아바타 글자 `text-[11px]`만 예외) | 3 |
 | `outline-none` | 11 |
 | `className` 없는 `<button>` (`{...props}`로 받는 래퍼는 제외) | 5 |
@@ -16,7 +17,7 @@
 
 사용자는 체육관 프런트 직원. 데스크톱(마우스)과 태블릿·폰(터치)을 모두 쓴다. 기준은 **여유 있는 기본 밀도, 터치로도 누를 수 있게**.
 
-**디자인 기준: 회색 캔버스 위 둥근 면 + 노션식 화면 탭.** 본문 영역 맨 위 화면 탭 줄(항상 유지, 사이드바 위로 올리지 않는다), 연회색 캔버스, 둥근 어두운 사이드바(현재 메뉴는 브랜드색 알약), 둥근 흰 카드·표, 알약 모양 버튼·배지, 큰 페이지 제목. 색은 브랜드색 하나(`#3265e4`)와 그 투명도만 쓴다.
+**디자인 기준: shadcn/ui 기본 테마 + 짙은 회색 떠 있는 사이드바 + 노션식 화면 탭.** `components/ui/`의 shadcn 컴포넌트(style `radix-vega`, base color `neutral`, `components.json`)를 그대로 쓴다. 흰 바탕, 얇은 테두리와 은은한 그림자의 카드, `rounded-md` 버튼·입력, 검정(다크에서는 흰) 주요 버튼. 사이드바만 예외로 짙은 회색 둥근 면을 바탕에서 띄운다. 본문 영역 맨 위 화면 탭 줄은 항상 유지한다(사이드바 위로 올리지 않는다). 색은 shadcn 토큰과 의미색 3개만 쓴다.
 
 ## 1. 앱 셸 (손대지 말고 재사용)
 
@@ -24,17 +25,18 @@
 
 | 영역 | 데스크톱 (`lg` 1024px+) | 모바일 |
 |---|---|---|
-| 화면 탭 | 사이드바 오른쪽 본문 영역 맨 위 탭 줄: 뒤로·앞으로 + 탭. 모든 탭이 같은 둥근 모양이고 색으로만 구분한다: 선택 `white` + `shadow-card`, 비선택 `neutral-200/70` (`tabs.tsx` `TabBar`) | 없음 |
-| 내비게이션 | 왼쪽 전체 높이 둥근 어두운 사이드바(`neutral-900`, `rounded-2xl`) 240px, 접으면 64px 아이콘 레일 (`sidebar.tsx`) | 하단 탭 4개 (`nav.tsx` `variant="tab"`) |
+| 화면 탭 | 사이드바 오른쪽 본문 영역 맨 위 탭 줄: 뒤로·앞으로 + 탭. 모든 탭이 같은 모양이고 색으로만 구분한다: 선택 `bg-background border shadow-xs`, 비선택 `bg-muted text-muted-foreground` (`tabs.tsx` `TabBar`) | 없음 |
+| 내비게이션 | 왼쪽 **짙은 회색 떠 있는 사이드바**: 바탕에서 띄운(`my-2 ml-2`) `rounded-2xl bg-sidebar shadow-lg` 240px, 접으면 64px 아이콘 레일 (`sidebar.tsx`). 항목은 `nav.tsx` `SIDE_ITEM`(흐린 흰 글자, 호버·현재 메뉴 `bg-sidebar-accent`, 현재 메뉴는 `aria-current`로). 접기 버튼은 lucide `PanelLeftClose`/`PanelLeftOpen` | 하단 탭 4개 (`nav.tsx` `variant="tab"`) |
 | 서비스·체육관 | 사이드바 맨 위 `Gym Log` + 그 아래 로그인 계정의 체육관 | 상단 바 `Gym Log / 체육관` |
 | 경로 줄 | 본문 위 `메뉴 / 상세 제목` (`tabs.tsx` `Breadcrumbs`, 상세 제목은 `PageHeader`가 알린 탭 제목) | 없음 |
-| 본문 | 회색 캔버스(`neutral-100`) 위 흰 카드·표, `max-w-6xl`, 좌우 `px-12` | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
+| 본문 | `bg-background` 위 `Card`·`Table`, `max-w-6xl`, 좌우 `px-12` | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
 
 - **메뉴 추가**는 [`nav.tsx`](../../app/admin/nav.tsx)의 `NAV`에 `{ href, label, icon }` 한 줄. 사이드바·하단 탭·탭 기본 이름이 모두 여기서 나온다. 하단 탭은 4칸이라 5번째 메뉴부터는 모바일 구조를 먼저 정한다.
 - **owner 전용 설정 메뉴**는 `OWNER_NAV`(지금은 `직원·키오스크`). 사이드바 아래 "설정" 묶음으로 owner에게만 보이고(`layout.tsx` `OwnerNav`), 하단 탭에는 넣지 않는다. 모바일은 대시보드 버튼(`lg:hidden`)으로 들어간다.
 - 페이지 안에서 셸(사이드바·탭 바)을 다시 그리거나 `position: fixed` 요소를 새로 만들지 않는다.
 - **위계(위에 오는 순서)**: 등록 팝업(`FormDialog`, 화면 전체를 덮는 모달) > 토스트 > 탭 줄·사이드바·경로 줄·모바일 상하단 바 > 본문. 모달은 `FormDialog` 하나만 쓰고 새로 만들지 않는다.
-- **셸 밖 화면**(로그인·가입·온보딩)은 가운데 좁은 카드: `<main className="mx-auto mt-24 max-w-sm space-y-4 p-6">` + 제목 `text-xl font-bold` + `.card` 폼.
+- **셸 밖 화면**(로그인·가입·온보딩)은 가운데 좁은 카드: `<main className="mx-auto mt-24 max-w-sm space-y-4 p-6">` (로그인·가입은 맨 위 가운데에 홈(`/`)으로 가는 `Gym Log` 텍스트 버튼(`Button variant="ghost"` + `text-base font-bold`)을 두고 `mt-12`) + 제목 `text-xl font-bold` + `Card` 폼. 다른 화면으로 가는 길·보조 행동은 텍스트 링크가 아니라 `Button variant="secondary"`(위에 `text-xs` 한 줄 안내).
+- **가입(`/signup`)은 퍼널**: 한 화면에 질문 하나(이메일 → 인증 코드 → 체육관 이름 → 비밀번호). 맨 위 4칸 진행 바(`bg-primary` / `bg-muted`, `aria-current="step"`) + `체육관 시작하기 · n/4`, 제목은 질문형(“~을 알려 주세요”), 첫 입력 `autoFocus`. 같은 단계의 보조 행동(다시 받기·이전)은 같은 폼 안 `formAction` + `formNoValidate` `variant="secondary"` 버튼으로, 주요 버튼을 DOM 앞에 둬 Enter가 주요 행동이 되게 한다.
 
 ## 2. 화면 구조
 
@@ -47,13 +49,13 @@
   </PageHeader>
   <ErrorNote searchParams={searchParams} />
   {/* 도구 줄: 검색 */}
-  {/* 본문: card / data-table */}
+  {/* 본문: Card / Table */}
 </div>
 ```
 
 - **`PageHeader` 필수** ([`app/page-header.tsx`](../../app/page-header.tsx)). 화면 탭 이름도 여기서 정해진다. 제목이 문자열이 아니면(배지 포함 등) `tabTitle`을 넘긴다.
-- 헤더 오른쪽의 주요 행동은 **최대 2개**, 가장 중요한 하나만 `.btn`(브랜드 파랑).
-- 삭제처럼 되돌릴 수 없는 행동은 헤더에 둘 때도 `.btn-danger` + `confirm`.
+- 헤더 오른쪽의 주요 행동은 **최대 2개**, 가장 중요한 하나만 기본 `Button`(primary), 나머지는 `variant="outline"`.
+- 삭제처럼 되돌릴 수 없는 행동은 헤더에 둘 때도 `variant="destructive"` + `confirm`.
 
 ## 3. 밀도·타이포그래피
 
@@ -62,8 +64,8 @@
 | 용도 | 클래스 |
 |---|---|
 | 본문, 표, 버튼, 입력 | `text-sm` (14px) |
-| 보조 정보, 라벨, 표 헤더, 배지 | `text-xs` (12px) + `text-neutral-500` |
-| 페이지 제목 | `text-3xl font-bold` (노션식 큰 제목, `PageHeader`가 처리) |
+| 보조 정보, 라벨, 표 헤더, 배지 | `text-xs` (12px) + `text-muted-foreground` |
+| 페이지 제목 | `text-2xl font-semibold tracking-tight` (`PageHeader`가 처리) |
 | 대시보드 숫자 지표 | `text-2xl font-semibold tabular-nums` |
 | 섹션 제목 (`h2`) | `text-base font-semibold` |
 
@@ -74,73 +76,67 @@
 
 ## 4. 색
 
-중립색(neutral) + **브랜드색 1개** + **의미 있는 3색**만 쓴다. 그라데이션은 쓰지 않는다. 화면 대부분은 노션처럼 흰색·회색이고, 브랜드색은 꼭 필요한 곳에만.
+shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: dark)`) + **의미 있는 3색**만 쓴다. 다크 모드는 OS 설정을 따른다(`.dark` 클래스 아님). 토큰은 다크 값을 이미 갖고 있어 `dark:` 짝이 필요 없다. 그라데이션은 쓰지 않는다.
 
-- **글꼴**: Pretendard Variable (한글·영문 공통, `app/layout.tsx`에서 동적 서브셋으로 불러온다). 다른 글꼴을 추가하지 않는다.
-- **브랜드색 `brand` = `#3265e4`** (`globals.css`의 `@theme`에서만 바꾼다). **서브 색은 새로 만들지 않고 투명도로 만든다.** Tailwind 기본 팔레트(`blue-*`)로 흉내 내지 않는다.
+- **글꼴**: Pretendard Variable (`app/layout.tsx`에서 동적 서브셋). shadcn init이 넣는 Inter로 바꾸지 않는다.
+- **테마 값은 `globals.css`의 토큰에서만 바꾼다.** Tailwind 팔레트(`blue-*` …)나 hex로 흉내 내지 않는다.
 
-| 쓰임 | 클래스 |
+| 쓰임 | 토큰 |
 |---|---|
-| 주요 버튼 바탕 / 호버 | `bg-brand` / `hover:bg-brand/90` |
-| 현재 메뉴 (어두운 사이드바) | `bg-brand text-white`, 호버 `bg-brand/90` |
-| 선택 바탕·아이콘 칩 | `bg-brand/10` (다크 `bg-brand/20`), 호버 `bg-brand/15` |
-| 글자·아이콘 (링크, 현재 메뉴) | `text-brand` (다크는 `text-brand-light`: 어두운 바탕에선 brand 글자 대비가 3.8:1로 모자라 흰색을 섞은 값) |
-| 포커스 윤곽·체크박스·텍스트 선택 | `globals.css` 기본값 (손대지 않는다) |
+| 바탕 / 글자 | `bg-background` / `text-foreground` |
+| 카드·표 면 | `bg-card` (Card·Table이 처리) |
+| 주요 버튼·현재 위치 강조 | `bg-primary text-primary-foreground` |
+| 선택 바탕·아이콘 칩·호버 | `bg-accent text-accent-foreground` / `bg-muted`, 호버 `hover:bg-accent` 또는 `hover:bg-muted/50` |
+| 보조 글자 | `text-muted-foreground` |
+| 테두리·구분선 | `border` / `divide-y` (색 지정 없이 `border-border`) |
+| 사이드바 | `bg-sidebar`, `text-sidebar-foreground`, `bg-sidebar-accent` — shadcn 기본(밝은 면)과 달리 라이트·다크 모두 짙은 회색으로 토큰을 바꿨다 |
+| 위험 | `text-destructive`, `variant="destructive"` |
 
 | 의미 | 색 | 예 |
 |---|---|---|
 | 정상·활성·완료 | emerald | 활성 회원 |
 | 주의·일시중지 | amber | 정지 회원 |
-| 위험·실패·마감 | red | 삭제, 에러, 정원 마감 |
-| 주요 행동·현재 위치 | brand (+투명도) | 위 표 |
-| 그 외 모든 것 | neutral | 텍스트, 테두리, 배경, 호버(`neutral-200/60`) |
+| 위험·실패·마감 | red / `destructive` | 삭제, 에러, 정원 마감 |
 
-- 브랜드색은 **위 용도에만** 쓴다. 본문 제목·배지·장식에는 쓰지 않는다. 호버는 회색(사이드바 안은 `white/10`).
-- 모양: 버튼·배지 `rounded-full`(알약), 입력·행 안 버튼 `rounded-lg`, 아이콘 칩·사이드바 항목 `rounded-xl`, 카드·표·사이드바 `rounded-2xl`. 카드는 테두리·그림자 없이 회색 캔버스와 흰 면의 차이로 구분한다. 팝업·토스트처럼 떠 있는 것과 선택된 탭(`shadow-card`)만 그림자.
-
-면(surface) 단계:
-
-| 면 | 라이트 | 다크 |
-|---|---|---|
-| 캔버스(바탕) | `neutral-100` | `neutral-950` |
-| 탭 줄 | 캔버스와 같음 | 캔버스와 같음 |
-| 사이드바 | `neutral-900` + 흰 글자 | `neutral-800/60` |
-| 카드·표·선택된 탭 | `white` | `neutral-900` |
-| 구분선·표 선 | `neutral-200` | `neutral-800` |
-
-- **색에 `dark:` 짝이 없으면 미완성이다.** 배경·글자·테두리를 지정할 때마다 다크 값도 함께 쓴다.
+- 토큰으로 안 되는 특수한 곳만 `neutral-*`을 쓰고, 그때는 `dark:` 짝을 함께 쓴다. 의미색도 `dark:` 짝 필수.
+- 모양: shadcn 기본을 따른다. 버튼·입력 `rounded-md`, 카드 `rounded-xl`, 배지 둥근 알약(Badge 기본). 알약 버튼·`rounded-2xl` 면은 쓰지 않는다.
+- 그림자: Card의 `shadow-xs ring-1`, 팝업·토스트·선택된 탭(`shadow-card`)만. 새 그림자를 만들지 않는다.
 - 의미를 색으로만 전달하지 않는다. 배지·텍스트(“마감”, “정지”)를 같이 쓴다.
 - hex·rgb 임의 색(`bg-[#...]`) 금지.
 
-## 5. 공통 클래스 (globals.css)
+## 5. 컴포넌트 (components/ui, shadcn)
 
-새 버튼·입력은 반드시 이 클래스로 만든다. 높이를 직접 정하지 않는다 — 클래스가 **마우스 36px / 터치(`pointer-coarse`) 44px**를 처리한다.
+새 버튼·입력·카드는 반드시 `components/ui/`의 shadcn 컴포넌트로 만든다. 높이는 직접 정하지 않는다 — `Button`·`Input`이 **마우스 36px / 터치(`pointer-coarse`) 44px**를 처리한다(shadcn 원본에 `pointer-coarse:` 한 줄을 더했다). 컴포넌트 추가는 `npx shadcn@latest add <이름>`, 추가한 뒤 `cn` import가 `@/lib/utils`인지 확인한다.
 
-| 클래스 | 언제 |
+| 컴포넌트 | 언제 |
 |---|---|
-| `.btn` | 화면(또는 폼)의 주요 행동 하나. 저장, 등록, 출석 |
-| `.btn-ghost` | 보조 행동. 검색, 취소성 이동, 토글의 꺼진 상태 |
-| `.btn-quiet` | 덜 중요한 행동, 표·목록 행 안의 행동, 아이콘 버튼. 행 안에서 위험한 행동이면 `hover:text-red-600` 추가 |
-| `.btn-danger` | 삭제 등 되돌릴 수 없는 행동 (항상 `confirm`) |
-| `.input` | 텍스트 `input`, `textarea` (높이 40px, `rounded-xl`). 선택·날짜는 아래 컴포넌트를 쓴다 |
-| `.label` | `<label className="label">라벨 <input …/></label>` 형태로 감싼다 |
-| `.card` | 내용 묶음 (흰 둥근 면, 테두리 없음). 표는 자체가 흰 면이라 카드로 감싸지 않는다 (6절) |
-| `.badge` + 톤 | 상태 표시. 회원 상태는 `STATUS_TONE` ([`members/status.ts`](../../app/admin/members/status.ts)) |
-| `.data-table` / `.row-link` | 목록 표 (아래 6절) |
-| `.side-item` | 어두운 사이드바 안의 메뉴·버튼 (밝은 바탕에서는 쓰지 않는다) |
+| `Button` (기본) | 화면(또는 폼)의 주요 행동 하나. 저장, 등록, 출석 |
+| `Button variant="outline"` | 보조 행동. 검색, 취소성 이동, 토글의 꺼진 상태 |
+| `Button variant="secondary"` | 솔리드 보조 버튼. 셸 밖 화면의 다른 입구·이전 단계처럼 텍스트 링크로 두던 것 |
+| `Button variant="ghost"` (`size="icon"`) | 덜 중요한 행동, 표·목록 행 안의 행동, 아이콘 버튼. 행 안에서 위험한 행동이면 `hover:text-destructive` |
+| `Button variant="destructive"` | 삭제 등 되돌릴 수 없는 행동 (항상 `confirm`) |
+| `Button asChild` + `Link` | 버튼 모양 링크. 트리거처럼 `Button`을 못 쓰는 곳은 `buttonVariants({ variant })` |
+| `SubmitButton` | 폼 제출. `Button`을 감싸 같은 `variant`/`size`를 받는다 (7절) |
+| `Input` / `Textarea` | 텍스트 입력. 선택·날짜는 아래 컴포넌트를 쓴다 |
+| `.label` (CSS) | `<label className="label">라벨 <Input …/></label>` 처럼 입력을 감싸는 세로형 라벨. 힌트는 `font-normal text-muted-foreground` |
+| `Card` + `CardHeader`·`CardTitle`·`CardDescription`·`CardAction`·`CardContent` | 내용 묶음. 목록 카드는 `size="sm"` |
+| `Badge` + 톤 | 상태 표시. 회원 상태는 `STATUS_TONE` ([`members/status.ts`](../../app/admin/members/status.ts)) |
+| `Table` … `TableCell` / `.row-link` | 목록 표 (아래 6절) |
+| `Skeleton` | 로딩 자리표시 |
+| `Select`·`Popover` | `app/select.tsx`·`app/date-picker.tsx` 안에서만 쓴다 (7절) |
 
-새 공통 패턴이 3곳 이상에서 반복되면 그때 `globals.css`에 클래스로 올린다.
+새 공통 패턴이 3곳 이상에서 반복되면 그때 컴포넌트나 `globals.css` 클래스로 올린다.
 
 ## 6. 목록·표
 
 - **화면의 주 목록(회원, 수업 예정·지난, 직원·키오스크)은 카드 그리드(기본) ↔ 표 전환** — `ViewSwitch` ([`app/view-switch.tsx`](../../app/view-switch.tsx)):
   ```tsx
-  <ViewSwitch id="members" toolbar={/* 필터 탭 등, 왼쪽 */} cards={<ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">…</ul>} table={<div className="overflow-x-auto"><table className="data-table">…</table></div>} />
+  <ViewSwitch id="members" toolbar={/* 필터 탭 등, 왼쪽 */} cards={<ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">…</ul>} table={<Table>…</Table>} />
   ```
   - 전환 버튼은 toolbar 줄 오른쪽. 고른 보기는 `id`별로 이 브라우저에 기억한다(localStorage). 한 화면에 목록이 여럿이면 같은 `id`를 주어 함께 바뀌게 한다 (직원·키오스크: 각 목록 제목을 toolbar로, `id="staff"`).
   - 행마다 수정·삭제가 있는 목록(직원·키오스크)은 같은 액션 컴포넌트를 카드 아래(`mt-auto`)와 표 마지막 열(`<div className="min-w-60">`)에 둔다: 왼쪽 `<details>` 수정, 오른쪽 해제·삭제. 이 목록은 상세 화면이 없어 `.row-link`·hover 그림자를 쓰지 않는다.
   - 카드: `<li className="card relative flex flex-col gap-3 transition-shadow hover:shadow-card">` + 제목 링크에 `.row-link`(카드 전체 클릭). 표와 같은 정보를 보이고, 빈 목록·“N개까지만” 안내는 `ViewSwitch` 밖에 한 번만 둔다.
-- **표는 `<table className="data-table">`** — 흰 둥근 면 위에 가로선만 있다. `<div className="overflow-x-auto">`로만 감싸고 `.card`로 감싸지 않는다. 카드 안에 들어가는 짧은 목록(예약자, 오늘 출석)은 전환 없이 `ul.divide-y`.
+- **표는 `Table`** (`components/ui/table`, 가로 스크롤 래퍼 포함). 테두리 면이 필요하면 `<div className="rounded-xl border bg-card">`로 감싼다. 카드 안에 들어가는 짧은 목록(예약자, 오늘 출석)은 전환 없이 `ul.divide-y`.
 - 상세로 가는 목록은 첫 열 링크에 `.row-link` → 행 전체가 클릭된다. 행 안에 다른 버튼이 있으면 `row-link`를 쓰지 않는다(버튼이 가려짐).
 - 모바일에서 덜 중요한 열은 `hidden sm:table-cell`로 숨긴다. 이름·핵심 상태는 항상 보인다.
 - 긴 텍스트 열은 `min-w-0 truncate`, 숫자·날짜·전화번호 열은 `whitespace-nowrap`.
@@ -148,9 +144,9 @@
 
 ### 시간표 (수업 월·주·일, [`classes/calendar.tsx`](../../app/admin/classes/calendar.tsx))
 
-- 흰 `.card p-0` 한 장 위에 격자. 칸·시간 선은 `neutral-100`(다크 `neutral-800`), 요일 머리줄 아래만 `neutral-200`.
-- 오늘(현재 위치)은 날짜 숫자를 `bg-brand text-white` 원으로, 주간 열 바탕은 `bg-brand/5`. `aria-current="date"`.
-- 수업 블록: `bg-brand/10`(호버 `/15`, 다크 `/20`·`/30`) `rounded-lg`, 휴강은 회색 바탕 + 취소선 + `휴강` 배지. 블록 안 보조 글자는 대비 때문에 `neutral-600`.
+- `Card` 한 장 위에 격자. 칸·시간 선은 `border`.
+- 오늘(현재 위치)은 날짜 숫자를 `bg-primary text-primary-foreground` 원으로, 주간 열 바탕은 `bg-muted/50`. `aria-current="date"`.
+- 수업 블록: `bg-accent`(호버 진하게) `rounded-md`, 휴강은 `bg-muted` + 취소선 + `휴강` 배지. 블록 안 보조 글자는 `text-muted-foreground`.
 - 시각은 시간표 안에서 24시간 `19:00`.
 - 좁은 칸(월간)에는 배지 대신 빨간 점(`마감`)과 `title`·`sr-only`로 뜻을 함께 준다. 폰·터치에서 작은 링크를 누르게 하지 않고 칸 전체를 일간 링크로.
 
@@ -164,7 +160,7 @@
   </FormDialog>
   ```
   - 패널 안 필드는 한 줄에 하나(세로로 쌓기). 짧은 숫자 두 개 정도만 `grid grid-cols-2`.
-  - 네이티브 `<dialog>`(`showModal`)로 화면 가운데 열린다: 폭 448px(모바일은 좌우 16px 여백), `rounded-2xl` + 그림자, 화면 전체에 어두운 막(`backdrop:bg-neutral-900/40`). 내용이 길면 팝업 안에서 스크롤된다.
+  - 네이티브 `<dialog>`(`showModal`)로 화면 가운데 열린다: 폭 448px(모바일은 좌우 16px 여백), shadcn Dialog 모양(`bg-background rounded-lg border shadow-lg`), 화면 전체에 어두운 막. 내용이 길면 팝업 안에서 스크롤된다.
   - 취소·등록 버튼, Esc·배경 클릭 닫기, 포커스 가두기·닫은 뒤 버튼으로 복귀, 첫 입력 포커스, 성공 시 닫기, 실패 시 입력값 유지와 에러 표시는 컴포넌트가 처리한다.
   - 실패(`?error=`)로 돌아오면 페이지가 다시 마운트되어 팝업이 닫힌다. 그래서 제출할 때 입력값을 `sessionStorage`(`form-dialog:제목`, 30초)에 두었다가 다시 열고 되돌린다. 비밀번호 칸은 저장하지 않아 다시 입력해야 하고, `Select`·`DatePicker`(숨은 input)는 처음 값으로 돌아간다. 같은 화면에 `FormDialog`가 여럿이면 `title`을 서로 다르게 둔다.
   - 다른 화면에서 바로 등록 팝업을 열려면 링크에 `?new`(= `openParam`)를 붙인다. 예: 대시보드 `/admin/members?new`.
@@ -175,7 +171,7 @@
 - **날짜는 `<input type="date">` 대신 `DatePicker`**, 날짜+시각은 `DateTimePicker`(날짜 달력 + 시·분 `Select`, 5분 단위) ([`app/date-picker.tsx`](../../app/date-picker.tsx), react-day-picker 달력 팝오버): `<DatePicker name="starts_on" defaultValue={today} min=… max=… required />`. 값은 기존과 같은 `YYYY-MM-DD` / `YYYY-MM-DDTHH:mm` 문자열이라 서버 액션은 그대로 읽는다. 필수가 아니면 달력에 "지우기"가 생긴다.
   - 둘 다 `FormDialog` 안에서는 목록·달력을 팝업 안에 그려 가려지지 않고, 폼 `reset`(등록 성공 후)에 처음 값으로 돌아간다.
   - `DateTimePicker`는 들어간 자리 폭(컨테이너 쿼리 `@sm` = 384px)으로 배치를 바꾼다: 넓으면 날짜·시·분 한 줄, 좁은 옆 패널에서는 날짜 한 줄 + 시·분 한 줄.
-- 여러 개 고르는 짧은 선택(요일 등)은 체크박스를 숨긴 원형 칩: `has-checked:bg-brand` (`classes/class-fields.tsx` `RepeatFields`).
+- 여러 개 고르는 짧은 선택(요일 등)은 체크박스를 숨긴 원형 칩: `has-checked:bg-primary has-checked:text-primary-foreground` (`classes/class-fields.tsx` `RepeatFields`).
 - 필수 표시는 HTML `required`, 입력 형식은 `type="tel"`, `type="number"` 등 맞는 타입과 `autoComplete`를 쓴다.
 - 에러는 서버 액션 `failIf()` → `?error=코드` → `ErrorNote`. 문구는 `app/error-note.tsx`의 `MESSAGES`에만 둔다.
 
@@ -183,7 +179,7 @@
 
 | 상태 | 규칙 |
 |---|---|
-| 로딩 | URL 데이터를 읽는 페이지는 `<Suspense fallback={<Loading />}>`로 감싼다 (헤더+목록 모양 스켈레톤). 일부만 늦게 오는 곳은 `ListSkeleton` 또는 `.skeleton` 막대. 스피너로 화면을 막지 않는다 |
+| 로딩 | URL 데이터를 읽는 페이지는 `<Suspense fallback={<PageSkeleton />}>`로 감싼다 (`app/skeletons.tsx`, 헤더+목록 모양, `app/admin/loading.tsx`도 이것). 일부만 늦게 오는 곳은 `ListSkeleton` 또는 `Skeleton` 막대. 루트 `app/loading.tsx`는 셸 밖 화면(로그인·가입·키오스크)으로 갈 때도 보여서 작은 가운데 스피너만 둔다. 셸 안에서는 스피너로 화면을 막지 않는다 |
 | 전송 중 | `SubmitButton`이 자동으로 비활성 + 스피너. 직접 만들지 않는다 |
 | 성공 알림 | 서버 액션은 `done(경로, 코드)`로 끝내고 문구는 `app/toaster.tsx`의 `NOTICES`에 추가한다. 화면에서 바로 보이는 변화(참석 토글 등)는 알림 없이 `redirect` |
 | 빈 상태 | “없습니다” + **다음 행동**. 검색 결과 없음과 데이터 자체 없음을 구분한다 |
@@ -200,16 +196,16 @@
 
 ## 10. 아이콘
 
-- 라이브러리 없이 인라인 SVG: `viewBox="0 0 24 24"`, `fill="none" stroke="currentColor" strokeWidth={1.8}`, 둥근 선 끝.
+- 기존 아이콘은 인라인 SVG(`app/icons.tsx` 등: `viewBox="0 0 24 24"`, `fill="none" stroke="currentColor" strokeWidth={1.8}`, 둥근 선 끝). 새 아이콘은 shadcn과 같은 `lucide-react`를 써도 된다.
 - 크기: 사이드바·버튼 안 `size-4`, 모바일 하단 탭 `size-5`, 탭 닫기 등 아주 작은 곳 `size-3`.
 - 장식용 아이콘은 `aria-hidden`. **아이콘만 있는 버튼은 `aria-label` + `title` 필수.**
 
 ## 11. 접근성 최소 기준
 
-- 글자 대비 4.5:1, 입력창 테두리 등 비텍스트 3:1. 그래서 입력 테두리는 `neutral-500`, 보조 글자는 `neutral-500`보다 연하게 쓰지 않는다.
+- 글자 대비 4.5:1, 입력창 테두리 등 비텍스트 3:1. 보조 글자는 `text-muted-foreground`보다 연하게 쓰지 않는다.
 - 현재 메뉴·탭은 `aria-current="page"` / `aria-selected`.
 - 포커스 윤곽(`globals.css`가 브랜드색으로 통일)을 `outline-none`으로 지우지 않는다.
-- 터치 영역은 공통 클래스가 보장한다. 클래스 없이 만든 클릭 요소는 `pointer-coarse:min-h-11`을 직접 붙인다.
+- 터치 영역은 `Button`·`Input`이 보장한다. 그것 없이 만든 클릭 요소는 `pointer-coarse:min-h-11`을 직접 붙인다.
 
 ## 12. 반응형 확인
 
@@ -221,7 +217,7 @@
 입구 태블릿에서 회원이 서서 누르는 화면은 관리 화면 규칙의 예외다. 셸(사이드바·탭) 없이 단독으로 쓰고, 그 화면에서만 아래를 허용한다.
 
 - 글자: 안내 `text-2xl`, 결과 문구 `text-4xl`, 이름 `text-3xl`. 숫자 키는 `text-2xl tabular-nums`.
-- 숫자 키·선택 버튼: `.btn-ghost`/`.btn`에 `h-20 rounded-xl text-2xl`만 더한 큰 버튼 (`app/kiosk/kiosk.tsx`의 `KEY` / `KEY_PRIMARY`, 글자 키는 `KEY_TEXT`로 `text-lg`). 색은 공통 클래스를 그대로 쓴다.
+- 숫자 키·선택 버튼: `buttonVariants({ variant: "outline" })`/기본에 `h-20 rounded-xl text-2xl`만 더한 큰 버튼 (`app/kiosk/kiosk.tsx`의 `KEY` / `KEY_PRIMARY`, 글자 키는 `KEY_TEXT`로 `text-lg`). 색은 컴포넌트 그대로 쓴다.
 - 결과 화면은 3초, 고르는 중 자리를 뜨면 20초 뒤 처음 화면으로 돌아간다 (앞사람 이름이 남지 않게). 처음으로 돌아간 뒤 늦게 온 응답은 버린다.
 - 네트워크 오류도 화면이 멈추지 않게 결과 화면("잠시 후 다시 시도해 주세요")으로 처리하고, 그래도 깨지면 `app/kiosk/error.tsx`가 몇 초 뒤 스스로 다시 시도한다.
 - 회원 이름은 가운데를 가린 형태(`김*수`)만, 전화번호·회원 ID는 보이지 않는다.
@@ -229,25 +225,25 @@
 
 ## 14. 회원 화면 (`/m`)
 
-회원이 자기 휴대폰에서 보는 화면. 관리 화면 셸 없이 `MemberHeader`(로고 + 로그아웃)와 `max-w-sm` 한 열로 만든다. 나머지(공통 클래스, 색, 글자 크기)는 관리 화면 규칙과 같다.
+회원이 자기 휴대폰에서 보는 화면. 관리 화면 셸 없이 `MemberHeader`(로고 + 로그아웃)와 `max-w-sm` 한 열로 만든다. 나머지(컴포넌트, 색, 글자 크기)는 관리 화면 규칙과 같다.
 
 - **카카오 로그인 버튼만 예외**: 카카오 디자인 가이드 색(바탕 `#FEE500`, 글자 `rgba(0,0,0,.85)`, 말풍선 심벌)을 `style`로 지정한다 (`app/m/kakao-button.tsx`의 `KakaoButton`, 문구는 "카카오로 시작하기" 하나: 처음이면 가입). 다른 곳에서 hex 색을 쓰지 않는다.
 - 다른 회원의 이름·명단은 보이지 않는다. 회원에게는 숫자(남은 자리 등)만.
 
 ## 15. 랜딩 (`/`)
 
-공개 소개 화면 (`app/page.tsx`). 셸 없이 `max-w-5xl` 한 열: 상단 로고, 제목 `text-3xl font-bold` + 설명 `text-sm`, 그 아래 **두 입구 카드**(`.card`, `sm:grid-cols-2`), 기능 `.card` 그리드(아이콘 칩 `bg-brand/10`). 새 클래스·색·글자 크기를 더하지 않는다.
+공개 소개 화면 (`app/page.tsx`). 셸 없이 `max-w-5xl` 한 열: 상단 로고, 제목 `text-3xl font-bold` + 설명 `text-sm`, 그 아래 **두 입구 카드**(`Card`, `sm:grid-cols-2`), 기능 `Card` 그리드(아이콘 칩 `bg-muted`). 새 클래스·색·글자 크기를 더하지 않는다.
 
-- **체육관 관리자** 카드: `.btn` 체육관 시작하기(`/signup`) + `.btn-ghost` 관리자 로그인(`/login`). **회원** 카드: `KakaoButton`.
-- 로그인한 사람에게도 랜딩은 그대로 보이고, 자기 입구의 버튼만 바뀐다: 관리자 계정 "관리 화면으로"(`/admin`), 회원 계정 "내 체육관으로"(`/m`). 로그인 확인은 `Suspense` 안에서 하고 fallback은 비로그인 카드.
-- 두 로그인 화면은 서로를 한 줄 링크로만 가리킨다: `/login` 아래 "체육관 회원이신가요? 회원 로그인", `/m/login` 아래 "체육관 관리자이신가요? 관리자 로그인".
+- **체육관 관리자** 카드: `Button` 체육관 시작하기(`/signup`) + `variant="outline"` 관리자 로그인(`/login`). **회원** 카드: `KakaoButton`.
+- 로그인한 사람에게도 랜딩은 그대로 보이고, 자기 입구의 버튼만 바뀐다: 관리자 계정 "관리 화면으로"(`/admin`), 회원 계정 "내 체육관으로"(`/m`). 키오스크 기기(익명 계정)는 비로그인과 같은 버튼. 로그인 확인은 `Suspense` 안에서 하고 fallback은 비로그인 카드.
+- 두 로그인 화면은 서로를 `variant="secondary"` 버튼으로 가리킨다: `/login` 아래 "처음이거나 다른 입구로 오셨나요?" + 체육관 시작하기·회원 로그인·키오스크 기기 연결, `/m/login` 아래 "체육관 관리자이신가요?" + 관리자 로그인.
 
 ## 체크리스트 (PR 전에)
 
 - [ ] `npm run lint`가 통과한다 (UI 자동 검사 포함)
 - [ ] `PageHeader`를 썼고 탭 이름이 맞게 나온다
-- [ ] 버튼·입력은 공통 클래스만 썼다 (직접 높이·색 지정 없음)
-- [ ] 쓴 색마다 `dark:` 짝이 있다, 의미색은 emerald/amber/red만
+- [ ] 버튼·입력·카드는 `components/ui` 컴포넌트만 썼다 (직접 높이·색 지정 없음)
+- [ ] 색은 shadcn 토큰 위주, 토큰 아닌 색에는 `dark:` 짝이 있다, 의미색은 emerald/amber/red만
 - [ ] 빈 상태·에러·로딩이 있다, 위험 행동에 `confirm`이 있다
 - [ ] 아이콘 버튼에 `aria-label`이 있다
 - [ ] 375px / 1280px에서 깨지지 않는다

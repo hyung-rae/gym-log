@@ -1,9 +1,13 @@
 import { Fragment, Suspense } from "react";
-import Loading from "@/app/loading";
+import { PageSkeleton as Loading } from "@/app/skeletons";
 import Link from "next/link";
 import { ErrorNote } from "@/app/error-note";
 import { FormDialog } from "@/app/form-dialog";
 import { ViewSwitch } from "@/app/view-switch";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireGym } from "@/lib/gym";
 import { fmt, kstDay, parseDay, todayStartISO } from "@/lib/time";
 import type { Supabase } from "@/lib/supabase/server";
@@ -36,10 +40,12 @@ async function ClassList({ searchParams }: PageProps<"/admin/classes">) {
     <nav aria-label="수업 보기" className="flex flex-wrap items-center gap-1.5">
       {VIEWS.map((v) => (
         <Fragment key={v.key}>
-          {v.key === "upcoming" && <span aria-hidden className="mx-1 h-5 w-px bg-neutral-300 dark:bg-neutral-700" />}
-          <Link href={link(v.key)} aria-current={v === view ? "page" : undefined} className={v === view ? "btn-ghost" : "btn-quiet"}>
-            {v.label}
-          </Link>
+          {v.key === "upcoming" && <span aria-hidden className="mx-1 h-5 w-px bg-border" />}
+          <Button asChild variant={v === view ? "outline" : "ghost"}>
+            <Link href={link(v.key)} aria-current={v === view ? "page" : undefined}>
+              {v.label}
+            </Link>
+          </Button>
         </Fragment>
       ))}
     </nav>
@@ -97,77 +103,81 @@ async function ListView({ supabase, gymId, past, page, nav }: { supabase: Supaba
               const full = !c.canceled_at && !!c.capacity && booked >= c.capacity;
               const pct = c.capacity ? Math.min(100, ((past ? attended : booked) / c.capacity) * 100) : 0;
               return (
-                <li key={c.id} className="card relative flex flex-col gap-3 transition-shadow hover:shadow-card">
-                  <div className="flex items-center justify-between gap-2 text-xs text-neutral-500 tabular-nums">
+                <li key={c.id} className="relative">
+                  <Card size="sm" className="h-full transition-colors hover:bg-muted/50">
+                  <CardContent className="flex h-full flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
                     {fmt(c.starts_at, { dateStyle: "medium", timeStyle: "short" })}
-                    {c.canceled_at ? <CanceledBadge /> : full && <span className="badge bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">마감</span>}
+                    {c.canceled_at ? <CanceledBadge /> : full && <Badge variant="secondary" className="bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">마감</Badge>}
                   </div>
                   <div className="min-w-0">
-                    <Link href={`/admin/classes/${c.id}`} className={`row-link block truncate text-base ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>
+                    <Link href={`/admin/classes/${c.id}`} className={`row-link block truncate text-base ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>
                       {c.title}
                     </Link>
-                    <div className="truncate text-xs text-neutral-500">{c.instructor || "강사 미정"}</div>
+                    <div className="truncate text-xs text-muted-foreground">{c.instructor || "강사 미정"}</div>
                   </div>
                   <div className="mt-auto space-y-1.5">
-                    <div className="flex justify-between text-xs text-neutral-500">
+                    <div className="flex justify-between text-xs text-muted-foreground">
                       <span>{past ? "참석 / 예약" : "예약"}</span>
-                      <span className="font-medium text-neutral-900 tabular-nums dark:text-neutral-100">
+                      <span className="font-medium text-foreground tabular-nums">
                         {past ? `${attended} / ${booked}명` : `${booked}${c.capacity ? `/${c.capacity}` : ""}명`}
                       </span>
                     </div>
                     {!!c.capacity && (
-                      <div className="h-1.5 overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800" aria-hidden>
-                        <div className={`h-full rounded-full ${full ? "bg-red-500" : "bg-brand"}`} style={{ width: `${pct}%` }} />
+                      <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                        <div className={`h-full rounded-full ${full ? "bg-red-500" : "bg-primary"}`} style={{ width: `${pct}%` }} />
                       </div>
                     )}
                   </div>
+                  </CardContent>
+                  </Card>
                 </li>
               );
             })}
           </ul>
         }
         table={
-          <div className="overflow-x-auto">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>일시</th>
-                  <th>수업</th>
-                  <th className="hidden sm:table-cell">강사</th>
-                  <th className="text-right">{past ? "참석 / 예약" : "예약"}</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="rounded-xl border bg-card">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>일시</TableHead>
+                  <TableHead>수업</TableHead>
+                  <TableHead className="hidden sm:table-cell">강사</TableHead>
+                  <TableHead className="text-right">{past ? "참석 / 예약" : "예약"}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {classes.map((c) => {
                   const booked = c.class_bookings.length;
                   const attended = c.class_bookings.filter((b) => b.attended).length;
                   const full = !c.canceled_at && !!c.capacity && booked >= c.capacity;
                   return (
-                    <tr key={c.id}>
-                      <td className="whitespace-nowrap text-neutral-500 tabular-nums">{fmt(c.starts_at, { dateStyle: "short", timeStyle: "short" })}</td>
-                      <td>
+                    <TableRow key={c.id} className="relative">
+                      <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{fmt(c.starts_at, { dateStyle: "short", timeStyle: "short" })}</TableCell>
+                      <TableCell>
                         <span className="flex items-center gap-2">
-                          <Link href={`/admin/classes/${c.id}`} className={`row-link min-w-0 truncate ${c.canceled_at ? "text-neutral-500 line-through" : ""}`}>
+                          <Link href={`/admin/classes/${c.id}`} className={`row-link min-w-0 truncate ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>
                             {c.title}
                           </Link>
                           {c.canceled_at && <CanceledBadge />}
                         </span>
-                      </td>
-                      <td className="hidden text-neutral-500 sm:table-cell">{c.instructor}</td>
-                      <td className="whitespace-nowrap text-right tabular-nums">
-                        {full && <span className="badge mr-2 bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">마감</span>}
+                      </TableCell>
+                      <TableCell className="hidden text-muted-foreground sm:table-cell">{c.instructor}</TableCell>
+                      <TableCell className="whitespace-nowrap text-right tabular-nums">
+                        {full && <Badge variant="secondary" className="mr-2 bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">마감</Badge>}
                         {past ? `${attended} / ${booked}명` : `${booked}${c.capacity ? `/${c.capacity}` : ""}명`}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         }
       />
       {!classes.length && (
-        <p className="px-4 py-8 text-center text-sm text-neutral-500">
+        <p className="px-4 py-8 text-center text-sm text-muted-foreground">
           {page > 1
             ? "이 페이지에는 수업이 없습니다."
             : past
@@ -177,9 +187,9 @@ async function ListView({ supabase, gymId, past, page, nav }: { supabase: Supaba
       )}
       {(page > 1 || hasNext) && (
         <nav aria-label="페이지" className="flex items-center justify-end gap-1.5">
-          <span className="mr-auto text-xs text-neutral-500 tabular-nums">{page}페이지</span>
-          {page > 1 && <Link href={href(page - 1)} className="btn-ghost">이전</Link>}
-          {hasNext && <Link href={href(page + 1)} className="btn-ghost">다음</Link>}
+          <span className="mr-auto text-xs text-muted-foreground tabular-nums">{page}페이지</span>
+          {page > 1 && <Button asChild variant="outline"><Link href={href(page - 1)}>이전</Link></Button>}
+          {hasNext && <Button asChild variant="outline"><Link href={href(page + 1)}>다음</Link></Button>}
         </nav>
       )}
     </>

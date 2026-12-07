@@ -6,6 +6,7 @@ import { DayPicker } from "react-day-picker";
 import { ko } from "react-day-picker/locale";
 import "react-day-picker/style.css";
 import { Select } from "@/app/select";
+import { Button, buttonVariants } from "@/components/ui/button";
 
 // 값은 <input type="date">와 같은 "YYYY-MM-DD" 문자열 (서버 액션은 그대로)
 const toDate = (s: string) => {
@@ -16,7 +17,7 @@ const toStr = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSta
 const fmt = new Intl.DateTimeFormat("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "short" });
 
 const calendarIcon = (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 text-neutral-400" aria-hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="size-4 shrink-0 text-muted-foreground" aria-hidden>
     <rect x="3" y="5" width="18" height="16" rx="2" />
     <path d="M16 3v4M8 3v4M3 10h18" />
   </svg>
@@ -69,9 +70,9 @@ export function DatePicker({
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <div className="relative">
-        <Popover.Trigger ref={findDialog} className="input flex items-center gap-2 text-left">
+        <Popover.Trigger ref={findDialog} className={`${buttonVariants({ variant: "outline" })} w-full justify-start gap-2 text-left font-normal`}>
           {calendarIcon}
-          <span className={`truncate ${value ? "" : "text-neutral-400"}`}>{selected ? fmt.format(selected) : placeholder}</span>
+          <span className={`truncate ${value ? "" : "text-muted-foreground"}`}>{selected ? fmt.format(selected) : placeholder}</span>
         </Popover.Trigger>
         <input
           ref={input}
@@ -89,7 +90,7 @@ export function DatePicker({
           align="start"
           sideOffset={6}
           collisionPadding={8}
-          className="z-50 rounded-2xl bg-white p-3 text-neutral-900 shadow-xl ring-1 ring-neutral-900/5 data-[state=open]:animate-[pop_120ms_ease-out] dark:bg-neutral-900 dark:text-neutral-100 dark:ring-white/10"
+          className="z-50 rounded-md bg-popover p-3 text-popover-foreground shadow-md ring-1 ring-foreground/10 data-[state=open]:animate-[pop_120ms_ease-out]"
         >
           <DayPicker
             mode="single"
@@ -106,18 +107,18 @@ export function DatePicker({
               setOpen(false);
             }}
           />
-          <div className="mt-2 flex justify-between gap-2 border-t border-neutral-100 pt-2 dark:border-neutral-800">
+          <div className="mt-2 flex justify-between gap-2 border-t pt-2">
             {required ? (
               <span />
             ) : (
-              <button type="button" className="btn-quiet" onClick={() => (set(""), setOpen(false))}>
+              <Button type="button" variant="ghost" onClick={() => (set(""), setOpen(false))}>
                 지우기
-              </button>
+              </Button>
             )}
             {todayOk && (
-              <button type="button" className="btn-quiet text-brand dark:text-brand-light" onClick={() => (set(toStr(today)), setOpen(false))}>
+              <Button type="button" variant="ghost" className="text-primary" onClick={() => (set(toStr(today)), setOpen(false))}>
                 오늘
-              </button>
+              </Button>
             )}
           </div>
         </Popover.Content>

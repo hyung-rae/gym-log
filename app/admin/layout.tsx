@@ -2,23 +2,25 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { signOut } from "@/app/login/actions";
 import { requireGym } from "@/lib/gym";
-import { Nav, NavLinks, OWNER_NAV } from "./nav";
+import { Nav, NavLinks, OWNER_NAV, SIDE_ITEM } from "./nav";
 import { Sidebar } from "./sidebar";
 import { Breadcrumbs, TabBar } from "./tabs";
 import { Toaster } from "@/app/toaster";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
 // 로그인한 계정의 체육관 (서비스 이름 Gym Log 아래 표시)
 function GymChip({ name }: { name: string | null }) {
   if (name === null)
     return (
-      <div className="flex h-8 min-w-0 items-center gap-2 px-1.5" aria-hidden>
-        <span className="skeleton size-5 shrink-0" />
-        <span className="skeleton h-3 w-24 group-data-[collapsed]:hidden" />
+      <div className="flex h-8 min-w-0 items-center gap-2 px-2.5 group-data-[collapsed]:justify-center group-data-[collapsed]:px-0" aria-hidden>
+        <Skeleton className="size-5 shrink-0 bg-sidebar-accent" />
+        <Skeleton className="h-3 w-24 bg-sidebar-accent group-data-[collapsed]:hidden" />
       </div>
     );
   return (
-    <div className="flex h-8 min-w-0 items-center gap-2 px-1.5 text-sm font-medium" title={name ?? undefined}>
-      <span className="grid size-5 shrink-0 place-items-center rounded bg-brand text-[11px] font-bold text-white">
+    <div className="flex h-8 min-w-0 items-center gap-2 px-2.5 text-sm font-medium group-data-[collapsed]:justify-center group-data-[collapsed]:px-0" title={name ?? undefined}>
+      <span className="grid size-5 shrink-0 place-items-center rounded bg-sidebar-primary text-[11px] font-bold text-sidebar-primary-foreground">
         {name?.[0]}
       </span>
       <span className="truncate group-data-[collapsed]:hidden">{name}</span>
@@ -32,7 +34,7 @@ async function OwnerNav() {
   if (role !== "owner") return null;
   return (
     <div className="mt-4 space-y-1">
-      <p className="px-2 text-xs font-medium text-neutral-400 group-data-[collapsed]:hidden">설정</p>
+      <p className="px-2.5 text-xs font-medium text-sidebar-foreground/50 group-data-[collapsed]:hidden">설정</p>
       <Nav variant="side" items={OWNER_NAV} label="설정 메뉴" />
     </div>
   );
@@ -43,16 +45,16 @@ async function AccountNotice() {
   const { role, passwordChangedAt } = await requireGym();
   if (role !== "staff") return null;
   const link = (text: string) => (
-    <Link href="/admin/password" className="font-medium text-brand underline dark:text-brand-light">
+    <Link href="/admin/password" className="font-medium underline underline-offset-4">
       {text}
     </Link>
   );
   return passwordChangedAt ? (
-    <p className="mb-4 rounded-xl bg-neutral-100 px-4 py-2 text-sm text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+    <p className="mb-4 rounded-md bg-muted px-4 py-2 text-sm text-muted-foreground">
       직원 계정은 보기만 할 수 있습니다. 등록·수정은 대표에게 요청해 주세요. · {link("비밀번호 변경")}
     </p>
   ) : (
-    <p className="mb-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
+    <p className="mb-4 rounded-md bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">
       대표가 정한 초기 비밀번호를 쓰고 있습니다. {link("비밀번호를 바꿔 주세요")} · 직원 계정은 보기만 할 수 있습니다.
     </p>
   );
@@ -75,7 +77,7 @@ export default function AppLayout({ children }: LayoutProps<"/admin">) {
     <div className="lg:flex lg:h-dvh lg:flex-col">
       <div className="lg:flex lg:min-h-0 lg:flex-1">
         <Sidebar
-          brand={<span className="px-2 text-base font-bold tracking-tight text-white">Gym Log</span>}
+          brand={<span className="px-2.5 text-base font-bold tracking-tight">Gym Log</span>}
           gym={
             <Suspense fallback={<GymChip name={null} />}>
               <Gym />
@@ -83,7 +85,7 @@ export default function AppLayout({ children }: LayoutProps<"/admin">) {
           }
           footer={
             <form action={signOut}>
-              <button className="side-item w-full" title="로그아웃">
+              <button className={SIDE_ITEM} title="로그아웃">
                 {logoutIcon}
                 <span className="group-data-[collapsed]:hidden">로그아웃</span>
               </button>
@@ -101,21 +103,21 @@ export default function AppLayout({ children }: LayoutProps<"/admin">) {
         <div className="flex min-w-0 flex-1 flex-col">
           <Suspense
             fallback={
-              <div className="hidden h-11 shrink-0 bg-neutral-100 lg:block dark:bg-neutral-950" />
+              <div className="hidden h-11 shrink-0 bg-background lg:block" />
             }
           >
             <TabBar />
           </Suspense>
-          <header className="sticky top-0 z-20 flex h-12 items-center gap-1 border-b border-neutral-200 bg-white px-3 lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
+          <header className="sticky top-0 z-20 flex h-12 items-center gap-1 border-b bg-background px-3 lg:hidden">
             <span className="text-sm font-semibold tracking-tight">Gym Log</span>
-            <span className="text-neutral-300 dark:text-neutral-700">/</span>
+            <span className="text-muted-foreground">/</span>
             <Suspense fallback={<GymChip name={null} />}>
               <Gym />
             </Suspense>
             <form action={signOut} className="ml-auto">
-              <button className="btn-quiet" aria-label="로그아웃" title="로그아웃">
+              <Button variant="ghost" size="icon" aria-label="로그아웃" title="로그아웃">
                 {logoutIcon}
-              </button>
+              </Button>
             </form>
           </header>
 
@@ -123,7 +125,7 @@ export default function AppLayout({ children }: LayoutProps<"/admin">) {
             <Breadcrumbs />
           </Suspense>
 
-          <main className="flex-1 lg:overflow-y-auto">
+          <main className="flex-1 bg-background lg:overflow-y-auto">
             <div className="mx-auto max-w-6xl px-4 pt-4 pb-20 lg:px-12 lg:pt-6 lg:pb-16">
               <Suspense fallback={null}>
                 <AccountNotice />

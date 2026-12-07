@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { ErrorNote } from "@/app/error-note";
 import { createClient } from "@/lib/supabase/server";
 import { PairingCode } from "./pairing-code";
+import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "키오스크 기기 연결" };
 
@@ -25,7 +26,7 @@ export default function KioskSetupPage({ searchParams }: PageProps<"/kiosk/setup
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-6">
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold">키오스크 기기 연결</h1>
-        <p className="text-base text-neutral-500">체육관 대표가 관리 화면의 [직원·키오스크] → ‘기기 연결’에 아래 코드와 기기 이름을 입력하면 연결됩니다. 한 번 연결하면 이 기기는 출석 화면으로 바로 열립니다.</p>
+        <p className="text-base text-muted-foreground">체육관 대표가 관리 화면의 [직원·키오스크] → ‘기기 연결’에 아래 코드와 기기 이름을 입력하면 연결됩니다. 한 번 연결하면 이 기기는 출석 화면으로 바로 열립니다.</p>
         <Suspense fallback={null}>
           <Guard />
         </Suspense>
@@ -34,9 +35,9 @@ export default function KioskSetupPage({ searchParams }: PageProps<"/kiosk/setup
       <Suspense fallback={null}>
         <PairingCode />
       </Suspense>
-      <Link href="/login" className="btn-quiet self-center">
-        직원 로그인
-      </Link>
+      <Button asChild variant="ghost" className="self-center">
+        <Link href="/login">직원 로그인</Link>
+      </Button>
     </main>
   );
 }

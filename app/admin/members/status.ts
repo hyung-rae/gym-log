@@ -9,16 +9,16 @@ export const GENDER = { male: "남", female: "여" } as const;
 export const STATUS_TONE = {
   active: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
   paused: "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
-  inactive: "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400",
+  inactive: "bg-muted text-muted-foreground",
 } as const;
 
 // 이용권 상태 (회원 PRD M-6). 계산은 lib/membership.ts passState
 export const PASS_TONE: Record<PassState, string> = {
   valid: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
   soon: "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
-  upcoming: "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400",
+  upcoming: "bg-muted text-muted-foreground",
   expired: "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
-  none: "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-400",
+  none: "bg-muted text-muted-foreground",
 };
 
 export const fmtDay = (day: string) => fmt(dayStartISO(day), { dateStyle: "medium" });

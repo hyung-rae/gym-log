@@ -2,6 +2,10 @@ import { DatePicker } from "@/app/date-picker";
 import { Select } from "@/app/select";
 import { FormDialog } from "@/app/form-dialog";
 import { SubmitButton } from "@/app/submit-button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { passState, type Pass } from "@/lib/membership";
 import { createMembership, deleteMembership, endHold, startHold, updateMembership } from "../actions";
 import { fmtDay, PASS_TONE } from "../status";
@@ -19,10 +23,10 @@ const ROW_LABEL = { valid: "사용 중", soon: "만료 임박", upcoming: "시�
 const rowSummary = (p: PassRow, state: keyof typeof ROW_LABEL) => (
   <>
     <span className="min-w-0 truncate font-medium">{p.name}</span>
-    <span className="whitespace-nowrap text-neutral-500 tabular-nums">
+    <span className="whitespace-nowrap text-muted-foreground tabular-nums">
       {fmtDay(p.starts_on)} ~ {fmtDay(p.ends_on)}
     </span>
-    <span className={`badge ml-auto ${PASS_TONE[state]}`}>{ROW_LABEL[state]}</span>
+    <Badge variant="secondary" className={`ml-auto ${PASS_TONE[state]}`}>{ROW_LABEL[state]}</Badge>
   </>
 );
 
@@ -44,14 +48,15 @@ export function PassSection({
   error: React.ReactNode;
 }) {
   return (
-    <section className="card space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">이용권</h2>
+    <Card>
+      <CardHeader>
+        <CardTitle>이용권</CardTitle>
+        <CardAction>
         {canWrite && (
         <FormDialog label="이용권 추가" title="이용권 추가" action={createMembership.bind(null, memberId)} submitLabel="추가" error={error}>
           <label className="label">
             이름
-            <input className="input" name="name" placeholder="예: 3개월권" required />
+            <Input name="name" placeholder="예: 3개월권" required />
           </label>
           <label className="label">
             시작일
@@ -66,17 +71,18 @@ export function PassSection({
             />
           </label>
           <label className="label">
-            종료일 <span className="text-xs text-neutral-500">기간을 &lsquo;종료일 직접 입력&rsquo;으로 골랐을 때만 씁니다</span>
+            종료일 <span className="text-xs text-muted-foreground">기간을 &lsquo;종료일 직접 입력&rsquo;으로 골랐을 때만 씁니다</span>
             <DatePicker name="ends_on" />
           </label>
           <label className="label">
             메모
-            <textarea className="input" name="memo" rows={2} />
+            <Textarea name="memo" rows={2} />
           </label>
         </FormDialog>
         )}
-      </div>
-
+        </CardAction>
+      </CardHeader>
+      <CardContent>
       {hold && !canWrite ? (
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">{fmtDay(hold.starts_on)}부터 홀딩 중입니다.</p>
       ) : hold ? (
@@ -85,21 +91,21 @@ export function PassSection({
             {fmtDay(hold.starts_on)}부터 홀딩 중입니다. 해제하면 멈춘 일수만큼 종료일이 미뤄집니다.
           </p>
           <label className="label">
-            해제일 <span className="text-xs text-neutral-500">이날부터 다시 이용</span>
+            해제일 <span className="text-xs text-muted-foreground">이날부터 다시 이용</span>
             <DatePicker name="on" min={hold.starts_on} max={today} defaultValue={today} required />
           </label>
-          <SubmitButton className="btn">홀딩 해제</SubmitButton>
+          <SubmitButton>홀딩 해제</SubmitButton>
         </form>
       ) : (
         canWrite && canHold && (
           <details className="text-sm">
-            <summary className="cursor-pointer text-neutral-500">홀딩 시작</summary>
+            <summary className="cursor-pointer text-muted-foreground">홀딩 시작</summary>
             <form action={startHold.bind(null, memberId)} className="flex flex-wrap items-end gap-2 pt-2">
               <label className="label">
-                시작일 <span className="text-xs text-neutral-500">이날부터 이용 안 함</span>
+                시작일 <span className="text-xs text-muted-foreground">이날부터 이용 안 함</span>
                 <DatePicker name="on" max={today} defaultValue={today} required />
               </label>
-              <SubmitButton className="btn-ghost" confirm="홀딩하는 동안 회원 상태가 정지로 바뀌어 출석할 수 없습니다. 계속할까요?">
+              <SubmitButton variant="outline" confirm="홀딩하는 동안 회원 상태가 정지로 바뀌어 출석할 수 없습니다. 계속할까요?">
                 홀딩 시작
               </SubmitButton>
             </form>
@@ -107,7 +113,7 @@ export function PassSection({
         )
       )}
 
-      <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
+      <ul className="divide-y text-sm">
         {passes.map((p) => {
           const { state } = passState([p], today);
           return (
@@ -120,7 +126,7 @@ export function PassSection({
                 <form action={updateMembership.bind(null, memberId, p.id)} className="grid gap-3 pb-3 pt-1 sm:grid-cols-2">
                   <label className="label">
                     이름
-                    <input className="input" name="name" defaultValue={p.name} required />
+                    <Input name="name" defaultValue={p.name} required />
                   </label>
                   <div className="grid grid-cols-2 gap-3">
                     <label className="label">
@@ -134,12 +140,13 @@ export function PassSection({
                   </div>
                   <label className="label sm:col-span-2">
                     메모
-                    <textarea className="input" name="memo" rows={2} defaultValue={p.memo ?? ""} />
+                    <Textarea name="memo" rows={2} defaultValue={p.memo ?? ""} />
                   </label>
                   <div className="flex gap-2 sm:col-span-2">
-                    <SubmitButton className="btn">저장</SubmitButton>
+                    <SubmitButton>저장</SubmitButton>
                     <SubmitButton
-                      className="btn-danger ml-auto"
+                      variant="destructive"
+                      className="ml-auto"
                       formAction={deleteMembership.bind(null, memberId, p.id)}
                       formNoValidate
                       confirm={`'${p.name}' 이용권 기록이 삭제됩니다. 계속할까요?`}
@@ -150,17 +157,18 @@ export function PassSection({
                 </form>
               </details>
               )}
-              {p.memo && <p className="pb-1.5 text-xs text-neutral-500">{p.memo}</p>}
+              {p.memo && <p className="pb-1.5 text-xs text-muted-foreground">{p.memo}</p>}
               {p.membership_holds.map((h) => (
-                <p key={h.id} className="pb-1.5 text-xs text-neutral-500 tabular-nums">
+                <p key={h.id} className="pb-1.5 text-xs text-muted-foreground tabular-nums">
                   홀딩 {fmtDay(h.starts_on)} ~ {h.ends_on ? `${fmtDay(h.ends_on)} 해제 (${holdDays(h)}일 연장)` : "홀딩 중"}
                 </p>
               ))}
             </li>
           );
         })}
-        {!passes.length && <li className="py-2 text-neutral-500">이용권이 없습니다. &lsquo;이용권 추가&rsquo;로 등록해 주세요.</li>}
+        {!passes.length && <li className="py-2 text-muted-foreground">이용권이 없습니다. &lsquo;이용권 추가&rsquo;로 등록해 주세요.</li>}
       </ul>
-    </section>
+      </CardContent>
+    </Card>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { SubmitButton } from "@/app/submit-button";
+import { Button } from "@/components/ui/button";
 
 // 등록 폼을 화면 가운데 팝업으로 연다. 네이티브 <dialog>의 showModal()이 배경 막·Esc 닫기·포커스 가두기·닫은 뒤 포커스 복귀를 처리한다.
 // 배경 클릭·닫기/취소로도 닫힌다. 성공하면(액션 후 URL에 ?error 없음) 폼을 비우고 닫고, 실패하면 열린 채 입력값과 error 슬롯을 보여 준다.
@@ -78,12 +79,12 @@ export function FormDialog({
 
   return (
     <>
-      <button type="button" className="btn" onClick={open}>
+      <Button type="button" onClick={open}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-3.5" aria-hidden>
           <path d="M12 5v14M5 12h14" />
         </svg>
         {label}
-      </button>
+      </Button>
 
       <dialog
         ref={dialog}
@@ -91,7 +92,7 @@ export function FormDialog({
         onClose={() => setSubmitted(false)}
         // 배경(::backdrop) 클릭은 dialog 자신에 대한 클릭으로 들어온다
         onClick={(e) => e.target === e.currentTarget && close()}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-0 text-neutral-900 shadow-2xl transition-[opacity,scale] duration-150 backdrop:bg-neutral-900/40 starting:open:scale-95 starting:open:opacity-0 dark:bg-neutral-900 dark:text-neutral-100"
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md rounded-lg border bg-background p-0 text-foreground shadow-lg transition-[opacity,scale] duration-150 backdrop:bg-black/50 starting:open:scale-95 starting:open:opacity-0"
       >
         <form action={action} onSubmit={(e) => {
             setSubmitted(true);
@@ -101,11 +102,11 @@ export function FormDialog({
             <h2 id={titleId} className="text-lg font-semibold">
               {title}
             </h2>
-            <button type="button" onClick={close} aria-label="닫기" title="닫기 (Esc)" className="btn-quiet ml-auto size-9 rounded-full px-0">
+            <Button type="button" variant="ghost" size="icon" onClick={close} aria-label="닫기" title="닫기 (Esc)" className="ml-auto">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-4" aria-hidden>
                 <path d="M6 6l12 12M18 6 6 18" />
               </svg>
-            </button>
+            </Button>
           </div>
 
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-2">
@@ -114,10 +115,10 @@ export function FormDialog({
           </div>
 
           <div className="flex shrink-0 justify-end gap-2 px-6 pt-4 pb-6">
-            <button type="button" className="btn-ghost" onClick={close}>
+            <Button type="button" variant="outline" onClick={close}>
               취소
-            </button>
-            <SubmitButton className="btn">{submitLabel}</SubmitButton>
+            </Button>
+            <SubmitButton>{submitLabel}</SubmitButton>
           </div>
           <CloseOnSuccess onSuccess={close} />
         </form>

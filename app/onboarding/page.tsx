@@ -5,6 +5,8 @@ import { SubmitButton } from "@/app/submit-button";
 import { createClient } from "@/lib/supabase/server";
 import { failIf, text } from "@/lib/form";
 import { isAnonymousAccount, isMemberAccount } from "@/lib/gym";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 
 // 이미 체육관에 속한 계정(직원·키오스크 포함)은 여기서 아무것도 하지 않고 각자 화면으로. create_gym은 DB에서도 키오스크를 막는다
 async function leaveIfMember(supabase: Awaited<ReturnType<typeof createClient>>) {
@@ -36,18 +38,22 @@ export default function OnboardingPage({ searchParams }: PageProps<"/onboarding"
   return (
     <main className="mx-auto mt-24 max-w-sm space-y-4 p-6">
       <h1 className="text-xl font-bold">체육관 만들기</h1>
-      <p className="text-sm text-neutral-500">관리할 체육관 이름을 입력하세요. 직원 계정은 대표가 직원·키오스크 화면에서 만들어 줍니다.</p>
+      <p className="text-sm text-muted-foreground">관리할 체육관 이름을 입력하세요. 직원 계정은 대표가 직원·키오스크 화면에서 만들어 줍니다.</p>
       <Suspense fallback={null}>
         <Guard />
       </Suspense>
       <ErrorNote searchParams={searchParams} />
-      <form action={createGym} className="card space-y-3">
-        <label className="label">
-          체육관 이름
-          <input className="input" name="name" required />
-        </label>
-        <SubmitButton className="btn w-full">시작하기</SubmitButton>
-      </form>
+      <Card>
+        <CardContent>
+          <form action={createGym} className="space-y-3">
+            <label className="label">
+              체육관 이름
+              <Input name="name" required />
+            </label>
+            <SubmitButton className="w-full">시작하기</SubmitButton>
+          </form>
+        </CardContent>
+      </Card>
     </main>
   );
 }

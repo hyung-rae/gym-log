@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Spinner } from "@/app/submit-button";
 import { kioskCheckIn, kioskFind, type Candidate, type CheckInResult } from "./actions";
+import { buttonVariants, Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type Step =
   | { kind: "pad"; digits: string }
@@ -27,10 +29,10 @@ const DETAIL: Partial<Record<CheckInResult | "none", string>> = {
   error: "계속되면 데스크에 문의해 주세요.",
 };
 
-// 키오스크 전용 큰 버튼 (ui-guidelines 13절): 공통 버튼 클래스에 크기만 키운다
-const KEY = "btn-ghost h-20 rounded-xl text-2xl font-semibold tabular-nums";
-const KEY_PRIMARY = "btn h-20 rounded-xl text-2xl font-semibold";
-const KEY_TEXT = "btn-ghost h-20 rounded-xl text-lg font-semibold"; // 글자 키(지움)
+// 키오스크 전용 큰 버튼 (ui-guidelines 13절): shadcn 버튼 스타일에 크기만 키운다
+const KEY = cn(buttonVariants({ variant: "outline" }), "h-20 rounded-xl text-2xl font-semibold tabular-nums");
+const KEY_PRIMARY = cn(buttonVariants(), "h-20 rounded-xl text-2xl font-semibold");
+const KEY_TEXT = cn(buttonVariants({ variant: "outline" }), "h-20 rounded-xl text-lg font-semibold"); // 글자 키(지움)
 
 export function Kiosk() {
   const [step, setStep] = useState<Step>(PAD);
@@ -96,10 +98,10 @@ export function Kiosk() {
       <div role="status" className="space-y-2 text-center">
         {step.name && step.result !== "error" && <p className="text-2xl font-semibold">{step.name} 님</p>}
         <p className={`text-4xl font-semibold ${m.tone}`}>{m.title}</p>
-        {DETAIL[step.result] && <p className="text-lg text-neutral-500">{DETAIL[step.result]}</p>}
-        <button className="btn-ghost mt-6" onClick={() => reset()}>
+        {DETAIL[step.result] && <p className="text-lg text-muted-foreground">{DETAIL[step.result]}</p>}
+        <Button variant="outline" className="mt-6" onClick={() => reset()}>
           처음으로
-        </button>
+        </Button>
       </div>
     );
   }
@@ -134,9 +136,9 @@ export function Kiosk() {
             </li>
           ))}
         </ul>
-        <button className="btn-ghost" onClick={() => reset()}>
+        <Button variant="outline" onClick={() => reset()}>
           처음으로
-        </button>
+        </Button>
       </div>
     );
   }
@@ -147,12 +149,12 @@ export function Kiosk() {
         <p className="text-2xl font-semibold">전화번호 뒷자리 4자리</p>
         <div className="mt-4 flex justify-center gap-3" aria-live="polite" aria-label={`${step.digits.length}자리 입력됨`}>
           {[0, 1, 2, 3].map((i) => (
-            <span key={i} className="card grid size-14 place-items-center p-0 text-3xl font-semibold tabular-nums">
+            <span key={i} className="grid size-14 place-items-center rounded-xl bg-card text-3xl font-semibold tabular-nums shadow-xs ring-1 ring-foreground/10">
               {step.digits[i] ?? ""}
             </span>
           ))}
         </div>
-        <p className="mt-3 h-6 text-neutral-500">{pending && <Spinner className="mx-auto size-5" />}</p>
+        <p className="mt-3 h-6 text-muted-foreground">{pending && <Spinner className="mx-auto size-5" />}</p>
       </div>
       <div className="grid grid-cols-3 gap-3">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (

@@ -23,7 +23,7 @@ async function KioskScreen() {
 export default function KioskPage() {
   return (
     <div className="flex min-h-dvh flex-col select-none">
-      <Suspense fallback={<div className="grid flex-1 place-items-center text-neutral-500">불러오는 중…</div>}>
+      <Suspense fallback={<div className="grid flex-1 place-items-center text-muted-foreground">불러오는 중…</div>}>
         <KioskScreen />
       </Suspense>
     </div>

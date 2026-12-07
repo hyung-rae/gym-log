@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 // 접힘 상태는 이 브라우저에만 기억한다 (localStorage, 막혀 있으면 메모리)
 // shortcut: 서버는 접힘 상태를 몰라 새로고침 직후 한 번 펼친 상태로 그려진다. 깜빡임이 거슬리면 쿠키로 옮겨 서버에서 읽는다.
@@ -45,22 +46,20 @@ export function Sidebar({
     // 자식(서버 컴포넌트 포함)은 group-data-[collapsed]:hidden으로 라벨을 숨긴다
     <aside
       data-collapsed={collapsed ? "" : undefined}
-      className="group my-2 ml-2 hidden w-60 shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl bg-neutral-900 p-3 text-white transition-[width] duration-150 data-[collapsed]:w-16 lg:flex dark:bg-neutral-800/60"
+      className="group my-2 ml-2 hidden w-60 shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl bg-sidebar p-3 text-sidebar-foreground shadow-lg ring-1 ring-sidebar-border transition-[width] duration-150 data-[collapsed]:w-16 lg:flex"
     >
-      <div className="flex h-10 items-center gap-1">
+      <div className="flex h-9 items-center gap-1 group-data-[collapsed]:justify-center">
         <div className="min-w-0 flex-1 truncate group-data-[collapsed]:hidden">{brand}</div>
+        {/* shadcn ghost 버튼은 aria-expanded일 때 밝은 바탕이 되어 일반 버튼으로 */}
         <button
           type="button"
           onClick={toggle}
           aria-label={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
           aria-expanded={!collapsed}
           title={collapsed ? "사이드바 펼치기" : "사이드바 접기"}
-          className="side-item size-10 shrink-0 justify-center px-0"
+          className="grid size-9 shrink-0 place-items-center rounded-lg text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:size-11"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="size-4" aria-hidden>
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <path d="M9 4v16" />
-          </svg>
+          {collapsed ? <PanelLeftOpen className="size-4" aria-hidden /> : <PanelLeftClose className="size-4" aria-hidden />}
         </button>
       </div>
       {gym}
