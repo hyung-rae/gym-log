@@ -1,4 +1,5 @@
 import { DatePicker } from "@/app/date-picker";
+import { Hint } from "@/app/hint";
 import { Select } from "@/app/select";
 import { Suspense } from "react";
 import { PageSkeleton as Loading, ListSkeleton } from "@/app/skeletons";
@@ -170,18 +171,20 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
                     이름
                     <Input name="name" defaultValue={m.name} required />
                   </label>
-                  <label className="label">
-                    상태
-                    {/* 홀딩 중에는 상태를 이용권의 '홀딩 해제'로만 바꾼다: 여기서 활성으로 바꾸면 홀딩 기록이 열린 채 남는다 */}
-                    {hold ? (
-                      <>
-                        <input type="hidden" name="status" value={m.status} />
-                        <span className="flex h-9 items-center rounded-md border border-input px-2.5 text-sm text-muted-foreground pointer-coarse:h-11">{STATUS[m.status as keyof typeof STATUS]} (홀딩 중 · 이용권에서 해제)</span>
-                      </>
-                    ) : (
+                  {/* 홀딩 중에는 상태를 이용권의 '홀딩 해제'로만 바꾼다: 여기서 활성으로 바꾸면 홀딩 기록이 열린 채 남는다.
+                      잠긴 칸은 상태 글자만(좁은 칸에서 줄이 넘치지 않게), 이유는 (?) 툴팁 */}
+                  {hold ? (
+                    <div className="label">
+                      <span className="flex items-center gap-1">상태 <Hint label="상태">홀딩 중에는 여기서 바꿀 수 없습니다. 아래 이용권에서 홀딩을 해제하면 활성으로 돌아갑니다.</Hint></span>
+                      <input type="hidden" name="status" value={m.status} />
+                      <Input aria-label="상태" value={`${STATUS[m.status as keyof typeof STATUS]} · 홀딩 중`} readOnly disabled className="bg-muted" />
+                    </div>
+                  ) : (
+                    <label className="label">
+                      상태
                       <Select name="status" defaultValue={m.status} options={Object.entries(STATUS).map(([value, label]) => ({ value, label }))} />
-                    )}
-                  </label>
+                    </label>
+                  )}
                   </div>
                   <label className="label">
                     생년월일
