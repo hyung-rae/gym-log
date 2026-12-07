@@ -59,6 +59,15 @@ export async function deleteMember(id: string) {
   done("/admin/members", "member_deleted");
 }
 
+// 목록에서 고른 회원 일괄 삭제. 한 문장이라 기록 있는 회원이 하나라도 섞이면 DB가 전체를 거부(MEM02)해 아무것도 안 지운다
+// shortcut: id들이 URL 쿼리(in.())로 가서 수백 개면 길이 제한에 걸린다, 목록 LIMIT을 크게 늘리면 나눠 보낸다
+export async function deleteMembers(fd: FormData) {
+  const { supabase } = await requireGym();
+  const { error } = await supabase.from("members").delete().in("id", fd.getAll("id").map(String));
+  failIf(error, "/admin/members");
+  done("/admin/members", "members_deleted");
+}
+
 // 이용권 (PRD docs/wiki/prd-members.md M-1·M-4). 개월 수를 고르면 종료일을 계산하고, 아니면 입력한 종료일을 쓴다.
 // 날짜 자체의 검증(2/31 등)은 DB date 형변환이 한다(22008).
 const passFields = (fd: FormData) => {

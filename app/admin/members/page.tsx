@@ -6,7 +6,7 @@ import Link from "next/link";
 import { TabLink } from "@/app/admin/tabs";
 import { ErrorNote } from "@/app/error-note";
 import { FormDialog } from "@/app/form-dialog";
-import { ViewSwitch } from "@/app/view-switch";
+import { SelectAll, SelectCheck, ViewSwitch } from "@/app/view-switch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { fmtPhone, memberFilter, searchTerm } from "@/lib/form";
 import { requireGym } from "@/lib/gym";
-import { addMemberByCode } from "./actions";
+import { addMemberByCode, deleteMembers } from "./actions";
 import { MemberCodeCheck } from "./member-code-check";
 import { PageHeader } from "@/app/page-header";
 import { addDays, fmt, kstDay } from "@/lib/time";
@@ -65,6 +65,8 @@ async function MemberList({ searchParams }: PageProps<"/admin/members">) {
   if (sort === "visit") query = query.order("last_visit_at", { ascending: true, nullsFirst: true });
   const { data: members, error } = await query.order("name");
   if (error) throw error;
+  // 출석·이용권 기록이 있으면 삭제 불가(DB MEM02). 예약만 있는 회원은 여기서 모르니 DB가 거부한다
+  const locked = (m: (typeof members)[number]) => (!!(m.passes as Pass[]).length || !!m.last_visit_at) && "기록이 있어 삭제할 수 없습니다";
 
   // 필터 탭·정렬을 바꿔도 다른 조건은 유지
   const href = (next: { filter?: Filter; sort?: Sort }) => {
@@ -116,6 +118,7 @@ async function MemberList({ searchParams }: PageProps<"/admin/members">) {
 
       <ViewSwitch
         id="members"
+        select={canWrite ? { ids: members.filter((m) => !locked(m)).map((m) => m.id), action: deleteMembers, noun: "회원", unit: "명" } : undefined}
         toolbar={
           <nav aria-label="회원 필터" className="flex gap-1.5 overflow-x-auto">
             {(Object.keys(FILTERS) as Filter[]).map((f) => (
@@ -133,9 +136,10 @@ async function MemberList({ searchParams }: PageProps<"/admin/members">) {
               const pass = passState(m.passes as Pass[], today);
               return (
                 <li key={m.id}>
-                  <Card size="sm" className="relative transition-colors hover:bg-muted/50">
+                  <Card size="sm" className="relative transition-colors hover:bg-muted/50 has-checked:ring-2 has-checked:ring-primary">
                     <CardContent className="gap-4">
                   <div className="flex items-start gap-3">
+                    <SelectCheck id={m.id} label={m.name} locked={locked(m)} />
                     <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-accent-foreground">
                       {m.name[0]}
                     </span>
@@ -161,6 +165,7 @@ async function MemberList({ searchParams }: PageProps<"/admin/members">) {
             <Table>
               <TableHeader>
                 <TableRow>
+                  {canWrite && <TableHead className="w-0"><SelectAll /></TableHead>}
                   <TableHead>이름</TableHead>
                   <TableHead className="hidden sm:table-cell">전화번호</TableHead>
                   <TableHead>상태</TableHead>
@@ -172,7 +177,8 @@ async function MemberList({ searchParams }: PageProps<"/admin/members">) {
                 {members.map((m) => {
                   const pass = passState(m.passes as Pass[], today);
                   return (
-                    <TableRow key={m.id} className="relative">
+                    <TableRow key={m.id} className="relative has-checked:bg-muted">
+                      {canWrite && <TableCell><SelectCheck id={m.id} label={m.name} locked={locked(m)} /></TableCell>}
                       <TableCell>
                         <TabLink href={`/admin/members/${m.id}`} className="row-link">{m.name}</TabLink>
                       </TableCell>

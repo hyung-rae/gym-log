@@ -4,7 +4,7 @@ import Link from "next/link";
 import { TabLink } from "@/app/admin/tabs";
 import { ErrorNote } from "@/app/error-note";
 import { FormDialog } from "@/app/form-dialog";
-import { ViewSwitch } from "@/app/view-switch";
+import { SelectAll, SelectCheck, ViewSwitch } from "@/app/view-switch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { requireGym } from "@/lib/gym";
 import { fmt, kstDay, parseDay, todayStartISO } from "@/lib/time";
 import type { Supabase } from "@/lib/supabase/server";
-import { createClass } from "./actions";
+import { createClass, deleteClasses } from "./actions";
 import { CanceledBadge, ClassFields, RepeatFields } from "./class-fields";
 import { PageHeader } from "@/app/page-header";
 import { Calendar } from "./calendar";
@@ -65,7 +65,7 @@ async function ClassList({ searchParams }: PageProps<"/admin/classes">) {
       <ErrorNote searchParams={searchParams} />
 
       {view.key === "upcoming" || view.key === "past" ? (
-        <ListView supabase={supabase} gymId={gymId} past={view.key === "past"} page={page} nav={nav} />
+        <ListView supabase={supabase} gymId={gymId} past={view.key === "past"} page={page} nav={nav} canWrite={canWrite} />
       ) : (
         <Calendar supabase={supabase} gymId={gymId} view={view.key} date={date} nav={nav} />
       )}
@@ -74,7 +74,7 @@ async function ClassList({ searchParams }: PageProps<"/admin/classes">) {
 }
 
 // 예정 / 지난 수업 목록 (50개씩): 카드 그리드(기본) ↔ 표
-async function ListView({ supabase, gymId, past, page, nav }: { supabase: Supabase; gymId: string; past: boolean; page: number; nav: React.ReactNode }) {
+async function ListView({ supabase, gymId, past, page, nav, canWrite }: { supabase: Supabase; gymId: string; past: boolean; page: number; nav: React.ReactNode; canWrite: boolean }) {
   // 기준은 오늘 0시(KST): 오늘 이미 끝난 수업도 "예정"에 남는다
   const from = (page - 1) * PAGE;
   let query = supabase
@@ -90,12 +90,15 @@ async function ListView({ supabase, gymId, past, page, nav }: { supabase: Supaba
   const classes = data.slice(0, PAGE);
   const hasNext = data.length > PAGE;
   const href = (p: number) => `/admin/classes?${past ? "view=past&" : ""}page=${p}`;
+  // 예약이 있으면 DB가 삭제를 거부한다(CLS04)
+  const locked = (c: (typeof classes)[number]) => !!c.class_bookings.length && "예약이 있어 삭제할 수 없습니다";
 
   return (
     <>
       <ViewSwitch
         id="classes"
         toolbar={nav}
+        select={canWrite ? { ids: classes.filter((c) => !locked(c)).map((c) => c.id), action: deleteClasses.bind(null, past), noun: "수업", unit: "개" } : undefined}
         cards={
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {classes.map((c) => {
@@ -105,10 +108,11 @@ async function ListView({ supabase, gymId, past, page, nav }: { supabase: Supaba
               const pct = c.capacity ? Math.min(100, ((past ? attended : booked) / c.capacity) * 100) : 0;
               return (
                 <li key={c.id} className="relative">
-                  <Card size="sm" className="h-full transition-colors hover:bg-muted/50">
+                  <Card size="sm" className="h-full transition-colors hover:bg-muted/50 has-checked:ring-2 has-checked:ring-primary">
                   <CardContent className="flex h-full flex-col gap-3">
-                  <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
-                    {fmt(c.starts_at, { dateStyle: "medium", timeStyle: "short" })}
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                    <SelectCheck id={c.id} label={c.title} locked={locked(c)} />
+                    <span className="mr-auto">{fmt(c.starts_at, { dateStyle: "medium", timeStyle: "short" })}</span>
                     {c.canceled_at ? <CanceledBadge /> : full && <Badge variant="secondary" className="bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">마감</Badge>}
                   </div>
                   <div className="min-w-0">
@@ -142,6 +146,7 @@ async function ListView({ supabase, gymId, past, page, nav }: { supabase: Supaba
             <Table>
               <TableHeader>
                 <TableRow>
+                  {canWrite && <TableHead className="w-0"><SelectAll /></TableHead>}
                   <TableHead>일시</TableHead>
                   <TableHead>수업</TableHead>
                   <TableHead className="hidden sm:table-cell">강사</TableHead>
@@ -154,7 +159,8 @@ async function ListView({ supabase, gymId, past, page, nav }: { supabase: Supaba
                   const attended = c.class_bookings.filter((b) => b.attended).length;
                   const full = !c.canceled_at && !!c.capacity && booked >= c.capacity;
                   return (
-                    <TableRow key={c.id} className="relative">
+                    <TableRow key={c.id} className="relative has-checked:bg-muted">
+                      {canWrite && <TableCell><SelectCheck id={c.id} label={c.title} locked={locked(c)} /></TableCell>}
                       <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{fmt(c.starts_at, { dateStyle: "short", timeStyle: "short" })}</TableCell>
                       <TableCell>
                         <span className="flex items-center gap-2">

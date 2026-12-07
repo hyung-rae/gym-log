@@ -134,6 +134,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
   ```
   - 전환 버튼은 toolbar 줄 오른쪽. 고른 보기는 `id`별로 이 브라우저에 기억한다(localStorage). 한 화면에 목록이 여럿이면 같은 `id`를 주어 함께 바뀌게 한다 (직원·키오스크: 각 목록 제목을 toolbar로, `id="staff"`).
   - 행마다 수정·삭제가 있는 목록(직원·키오스크)은 같은 액션 컴포넌트를 카드 아래(`mt-auto`)와 표 마지막 열(`<div className="min-w-60">`)에 둔다: 왼쪽 `<details>` 수정, 오른쪽 해제·삭제. 이 목록은 상세 화면이 없어 `.row-link`·hover 그림자를 쓰지 않는다.
+  - **골라서 일괄 삭제**(회원, 수업 예정·지난, 쓰기 권한(`canWrite`)일 때만): `ViewSwitch`에 `select={{ ids, action, noun: "회원", unit: "명" }}`(`ids`는 지울 수 있는 행만, `action`은 FormData `id`들을 받아 `.delete().in("id", …)` 하는 서버 액션). 카드는 맨 앞에, 표는 첫 열에 `SelectCheck`, 전체 선택 `SelectAll`은 카드 보기에서 toolbar 왼쪽(자동), 표 보기에서 머리 행 첫 칸(`<TableHead className="w-0">`). 체크박스는 네이티브 `accent-primary`, 터치 44px 영역. 고른 카드는 `has-checked:ring-2 has-checked:ring-primary`, 행은 `has-checked:bg-muted`. 하나라도 고르면 toolbar 자리가 선택 바(`N명 선택` · ghost "선택 해제" · 오른쪽 destructive "삭제" + `confirm`)로 바뀐다. DB가 막는 행(기록 있는 회원, 예약 있는 수업)은 `locked="…삭제할 수 없습니다"`로 체크박스를 끄고 이유를 `title`·`aria-label`에 쓴다. 한 문장으로 지우므로 막힌 행이 섞이면 아무것도 지우지 않고 에러를 보인다.
   - 카드: `<li className="card relative flex flex-col gap-3 transition-shadow hover:shadow-card">` + 제목 링크에 `.row-link`(카드 전체 클릭). 표와 같은 정보를 보이고, 빈 목록·“N개까지만” 안내는 `ViewSwitch` 밖에 한 번만 둔다.
 - **표는 `Table`** (`components/ui/table`, 가로 스크롤 래퍼 포함). 테두리 면이 필요하면 `<div className="rounded-xl border bg-card">`로 감싼다. 카드 안에 들어가는 짧은 목록(예약자, 오늘 출석)은 전환 없이 `ul.divide-y`.
 - 상세로 가는 목록은 첫 열 링크에 `.row-link` → 행 전체가 클릭된다. 행 안에 다른 버튼이 있으면 `row-link`를 쓰지 않는다(버튼이 가려짐).

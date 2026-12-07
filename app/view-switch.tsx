@@ -1,7 +1,9 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { createContext, useContext, useState, useSyncExternalStore } from "react";
 import { icon } from "@/app/icons";
+import { SubmitButton } from "@/app/submit-button";
+import { Button } from "@/components/ui/button";
 
 // 목록 보기: 카드 그리드(기본) ↔ 표. 고른 보기는 목록별로 이 브라우저에 기억한다 (localStorage, 막혀 있으면 메모리)
 // shortcut: 서버는 고른 보기를 몰라 새로고침 직후 한 번 카드로 그려진다. 깜빡임이 거슬리면 쿠키로 옮겨 서버에서 읽는다.
@@ -45,24 +47,58 @@ const OPTIONS = [
   { view: "table", label: "표로 보기", d: <path d="M4 6h16M4 12h16M4 18h16" /> },
 ] as const;
 
-// toolbar(필터 탭 등)는 왼쪽, 보기 전환은 오른쪽 같은 줄. cards·table은 서버에서 그린 두 모양
+// 골라서 일괄 삭제: ids는 고를 수 있는(지울 수 있는) 행, action은 고른 id들을 FormData "id"로 받는 서버 액션
+type Select = { ids: string[]; action: (fd: FormData) => Promise<void>; noun: string; unit: string };
+const Selection = createContext<{ chosen: Set<string>; ids: string[]; set: (s: Set<string>) => void } | null>(null);
+
+// toolbar(필터 탭 등)는 왼쪽, 보기 전환은 오른쪽 같은 줄. cards·table은 서버에서 그린 두 모양.
+// select를 주면 카드·행의 SelectCheck로 고르고, 고르는 동안 toolbar 자리가 선택 바(개수·해제·삭제)로 바뀐다
 export function ViewSwitch({
   id,
   toolbar,
   cards,
   table,
+  select,
 }: {
   id: string;
   toolbar?: React.ReactNode;
   cards: React.ReactNode;
   table: React.ReactNode;
+  select?: Select;
 }) {
   const view = useSyncExternalStore(subscribe, () => read(id), () => "grid" as View);
+  const [picked, set] = useState<Set<string>>(new Set());
+  // 지금 목록에 있는 것만: 삭제·필터 변경 뒤 사라진 id는 저절로 빠진다
+  const chosen = new Set(select?.ids.filter((i) => picked.has(i)));
+  const n = chosen.size;
 
   return (
-    <>
+    <Selection.Provider value={select ? { chosen, ids: select.ids, set } : null}>
       <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">{toolbar}</div>
+        {select && view === "grid" && <SelectAll />}
+        <div className="min-w-0 flex-1">
+          {select && n ? (
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium tabular-nums">
+                {n}
+                {select.unit} 선택
+              </span>
+              <Button variant="ghost" onClick={() => set(new Set())}>
+                선택 해제
+              </Button>
+              <form action={select.action} className="ml-auto">
+                {[...chosen].map((i) => (
+                  <input key={i} type="hidden" name="id" value={i} />
+                ))}
+                <SubmitButton variant="destructive" confirm={`${n}${select.unit}의 ${select.noun}을 삭제합니다. 되돌릴 수 없습니다. 계속할까요?`}>
+                  삭제
+                </SubmitButton>
+              </form>
+            </div>
+          ) : (
+            toolbar
+          )}
+        </div>
         <div role="group" aria-label="목록 보기" className="flex shrink-0 rounded-md bg-muted p-0.5">
           {OPTIONS.map((o) => (
             <button
@@ -84,6 +120,52 @@ export function ViewSwitch({
         </div>
       </div>
       {view === "grid" ? cards : table}
-    </>
+    </Selection.Provider>
+  );
+}
+
+const BOX = "relative z-10 -m-2 grid size-8 shrink-0 cursor-pointer place-items-center has-disabled:cursor-not-allowed pointer-coarse:size-11";
+
+// 카드·행 하나 고르기. row-link(카드 전체 클릭) 위에 올라온다. locked면 고를 수 없고 이유를 title·aria-label로
+export function SelectCheck({ id, label, locked }: { id: string; label: string; locked?: string | false }) {
+  const s = useContext(Selection);
+  if (!s) return null;
+  return (
+    <label className={BOX} title={locked || undefined}>
+      <input
+        type="checkbox"
+        className="size-4 accent-primary"
+        aria-label={locked ? `${label}: ${locked}` : `${label} 선택`}
+        disabled={!!locked}
+        checked={s.chosen.has(id)}
+        onChange={() => {
+          const next = new Set(s.chosen);
+          if (!next.delete(id)) next.add(id);
+          s.set(next);
+        }}
+      />
+    </label>
+  );
+}
+
+// 전체 선택: 카드 보기는 toolbar 왼쪽, 표 보기는 머리 행 첫 칸
+export function SelectAll() {
+  const s = useContext(Selection);
+  if (!s) return null;
+  const all = s.ids.length > 0 && s.chosen.size === s.ids.length;
+  return (
+    <label className={BOX}>
+      <input
+        type="checkbox"
+        className="size-4 accent-primary"
+        aria-label="전체 선택"
+        disabled={!s.ids.length}
+        checked={all}
+        ref={(el) => {
+          if (el) el.indeterminate = !all && s.chosen.size > 0;
+        }}
+        onChange={() => s.set(new Set(all ? [] : s.ids))}
+      />
+    </label>
   );
 }

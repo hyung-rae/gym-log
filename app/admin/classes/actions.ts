@@ -99,6 +99,15 @@ export async function deleteClass(id: string) {
   done("/admin/classes", "class_deleted");
 }
 
+// 예정·지난 목록에서 고른 수업 일괄 삭제. 예약 있는 수업이 섞이면 DB가 전체를 거부(CLS04)
+export async function deleteClasses(past: boolean, fd: FormData) {
+  const { supabase } = await requireGym();
+  const back = past ? "/admin/classes?view=past" : "/admin/classes";
+  const { error } = await supabase.from("classes").delete().in("id", fd.getAll("id").map(String));
+  failIf(error, back);
+  done(back, "classes_deleted");
+}
+
 export async function addBooking(classId: string, fd: FormData) {
   const { supabase, gymId } = await requireGym();
   const { error } = await supabase
