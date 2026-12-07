@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
 // Postgres SQLSTATE / Supabase Auth 에러 코드 → 사용자 문구
-const MESSAGES: Record<string, string> = {
+export const MESSAGES: Record<string, string> = {
   "23502": "필수 항목을 입력해 주세요.",
   "23505": "이미 등록되어 있습니다.",
   "23514": "입력값이 올바르지 않습니다.",
@@ -37,10 +37,12 @@ const MESSAGES: Record<string, string> = {
   KSK05: "익명 로그인이 꺼져 있습니다. Supabase에서 Anonymous sign-ins를 켜 주세요.", // /kiosk/setup anonymous_provider_disabled
   KSK07: "연결 코드가 없거나 만료되었습니다. 태블릿 화면에 지금 보이는 코드를 입력해 주세요.", // approve_kiosk
   KSK08: "코드를 너무 많이 틀렸습니다. 1시간 뒤에 다시 시도해 주세요.", // approve_kiosk
-  LNK01: "연결 코드가 없거나 만료·사용되었습니다. 데스크에서 새 코드를 받아 주세요.", // redeem_link_code
-  LNK02: "이미 연결된 회원입니다.", // redeem_link_code, create_link_code
-  LNK03: "코드를 너무 많이 틀렸습니다. 1시간 뒤에 다시 시도해 주세요.", // redeem_link_code
-  LNK04: "회원 계정(카카오 로그인)으로만 연결할 수 있습니다. 직원 계정은 연결할 수 없습니다.", // redeem_link_code
+  MCD01: "회원 코드가 없거나 만료되었습니다. 회원 앱 ‘내 정보’에 지금 보이는 코드를 입력해 주세요.", // member_code_lookup, add_member_by_code
+  MCD02: "이미 이 체육관에 등록된 회원입니다.", // add_member_by_code
+  MCD03: "코드를 너무 많이 틀렸습니다. 1시간 뒤에 다시 시도해 주세요.", // member_code_owner
+  MCD04: "휴대폰 번호를 먼저 입력해 주세요.", // member_request_code
+  PHN01: "휴대폰 번호를 다시 확인해 주세요. 010으로 시작하는 번호만 받습니다.", // saveMemberPhone
+  PHN02: "이 번호로 저장하지 못했습니다. 이미 다른 계정에서 쓰는 번호인지 확인해 주세요.", // saveMemberPhone (Supabase 중복 거부)
   login_failed: "카카오 로그인에 실패했습니다. 다시 시도해 주세요.",
   invalid_credentials: "이메일(아이디) 또는 비밀번호가 올바르지 않습니다.",
   email_not_confirmed: "이메일 인증을 먼저 완료해 주세요.",

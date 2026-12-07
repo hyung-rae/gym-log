@@ -13,7 +13,7 @@ const db = new PGlite();
 await db.exec(`
   create role anon; create role authenticated; create role service_role;
   create schema auth;
-  create table auth.users (id uuid primary key, email text, encrypted_password text);
+  create table auth.users (id uuid primary key, email text, encrypted_password text, phone text unique, raw_user_meta_data jsonb);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create function auth.jwt() returns jsonb language sql stable as
@@ -24,6 +24,22 @@ await db.exec(`
   alter default privileges in schema public grant all on functions to anon, authenticated;
 `);
 for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(new URL(f, dir), "utf8"));
+// 테스트 전용: 관리자 권한(sys)으로 직접 넣는 회원 기록에 계정을 만들어 붙인다.
+// 실제로는 회원 기록이 add_member_by_code로만 생기고 계정이 반드시 있다 (20261207100000)
+await db.exec(`
+  create function test_member_user() returns trigger language plpgsql as $$
+  begin
+    if new.user_id is null and current_user not in ('authenticated', 'anon') then
+      new.user_id := gen_random_uuid();
+      insert into auth.users (id) values (new.user_id);
+    end if;
+    return new;
+  end $$;
+  create trigger a_test_member_user before insert on public.members for each row execute function test_member_user();
+`);
+// 관리자 권한(RLS 없이)으로 실행: 테스트 데이터 준비용
+const sys = async (sql, params) => (await db.query(sql, params)).rows;
+const sysOne = async (...a) => (await sys(...a))[0];
 
 const A = "00000000-0000-0000-0000-00000000000a";
 const B = "00000000-0000-0000-0000-00000000000b";
@@ -55,8 +71,8 @@ const one = async (...a) => (await as(...a))[0];
 
 const gymA = (await one(A, "select public.create_gym('A짐') as id")).id;
 const gymB = (await one(B, "select public.create_gym('B짐') as id")).id;
-const memberA = (await one(A, "insert into members (gym_id, name) values ($1, '김철수') returning id", [gymA])).id;
-const memberB = (await one(B, "insert into members (gym_id, name) values ($1, '이영희') returning id", [gymB])).id;
+const memberA = (await sysOne("insert into members (gym_id, name) values ($1, '김철수') returning id", [gymA])).id;
+const memberB = (await sysOne("insert into members (gym_id, name) values ($1, '이영희') returning id", [gymB])).id;
 
 test("다른 체육관 회원은 보이지 않는다", async () => {
   assert.deepEqual((await as(A, "select name from members")).map((r) => r.name), ["김철수"]);
@@ -64,7 +80,7 @@ test("다른 체육관 회원은 보이지 않는다", async () => {
 });
 
 test("다른 체육관에 회원을 넣을 수 없다", async () => {
-  await assert.rejects(as(A, "insert into members (gym_id, name) values ($1, 'x')", [gymB]), /row-level security/);
+  await assert.rejects(as(A, "insert into members (gym_id, name) values ($1, 'x')", [gymB]), { code: "42501" });
 });
 
 test("다른 체육관 회원을 수정·삭제할 수 없다", async () => {
@@ -85,7 +101,7 @@ test("익명 사용자는 아무것도 읽을 수 없다", async () => {
 
 test("수업 정원을 넘겨 예약할 수 없다", async () => {
   const cls = (await one(A, "insert into classes (gym_id, title, starts_at, capacity) values ($1, '스피닝', now(), 1) returning id", [gymA])).id;
-  const m2 = (await one(A, "insert into members (gym_id, name) values ($1, '박민수') returning id", [gymA])).id;
+  const m2 = (await sysOne("insert into members (gym_id, name) values ($1, '박민수') returning id", [gymA])).id;
   await as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, memberA]);
   await assert.rejects(as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, m2]), { code: "CLS01" });
 
@@ -98,7 +114,7 @@ test("수업 정원을 넘겨 예약할 수 없다", async () => {
 
 test("수업 정원을 현재 예약 인원보다 줄일 수 없다", async () => {
   const cls = (await one(A, "insert into classes (gym_id, title, starts_at, capacity) values ($1, '필라테스', now(), 3) returning id", [gymA])).id;
-  const m3 = (await one(A, "insert into members (gym_id, name) values ($1, '최지우') returning id", [gymA])).id;
+  const m3 = (await sysOne("insert into members (gym_id, name) values ($1, '최지우') returning id", [gymA])).id;
   for (const m of [memberA, m3]) await as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, m]);
 
   await assert.rejects(as(A, "update classes set capacity = 1 where id = $1", [cls]), { code: "CLS02" });
@@ -109,7 +125,7 @@ test("수업 정원을 현재 예약 인원보다 줄일 수 없다", async () =
 
 test("휴강 수업은 예약·참석 체크가 막히고, 되돌리면 다시 된다", async () => {
   const cls = (await one(A, "insert into classes (gym_id, title, starts_at) values ($1, '줌바', now()) returning id", [gymA])).id;
-  const m = (await one(A, "insert into members (gym_id, name) values ($1, '휴강테스트') returning id", [gymA])).id;
+  const m = (await sysOne("insert into members (gym_id, name) values ($1, '휴강테스트') returning id", [gymA])).id;
   const book = (member) => as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, member]);
   await book(memberA);
   await as(A, "update class_bookings set attended = true where class_id = $1", [cls]);
@@ -143,7 +159,7 @@ test("예약이 있는 수업은 삭제할 수 없고, 체육관 삭제는 막�
   const C = "00000000-0000-0000-0000-00000000000c";
   await db.query("insert into auth.users values ($1)", [C]);
   const gymC = (await one(C, "select public.create_gym('C짐') as id")).id;
-  const mC = (await one(C, "insert into members (gym_id, name) values ($1, '정우성') returning id", [gymC])).id;
+  const mC = (await sysOne("insert into members (gym_id, name) values ($1, '정우성') returning id", [gymC])).id;
   const cC = (await one(C, "insert into classes (gym_id, title, starts_at) values ($1, '요가', now()) returning id", [gymC])).id;
   await as(C, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymC, cC, mC]);
   await db.query("delete from public.gyms where id = $1", [gymC]); // 예약 기록 있는 회원도 함께 지워진다 (MEM02는 직접 삭제만)
@@ -214,7 +230,7 @@ test("반복 수업: 이후 모두 수정은 날짜를 유지하고 시각·내�
   await assert.rejects(edit(r2.id, { p_starts_at: "2026-12-16T20:30:00+09:00" }), { code: "CLS07" }); // 날짜 변경 불가
 
   // 4회차에 2명 예약 → 정원 1로 줄이면 전체 취소
-  const m = (await one(A, "insert into members (gym_id, name) values ($1, '시리즈') returning id", [gymA])).id;
+  const m = (await sysOne("insert into members (gym_id, name) values ($1, '시리즈') returning id", [gymA])).id;
   for (const mm of [memberA, m]) await as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, r4.id, mm]);
   await assert.rejects(edit(r2.id, { p_title: "바뀌면 안 됨", p_capacity: 1 }), { code: "CLS02" });
   assert.equal((await seriesRows(sid)).filter((r) => r.title === "바뀌면 안 됨").length, 0);
@@ -237,7 +253,7 @@ test("반복 수업: 이후 모두 휴강·되돌리기는 기준 회차부터�
 });
 
 test("수업 참석 체크는 그날 출석이 없을 때만 수업 시각으로 출석을 남긴다", async () => {
-  const newMember = async (name) => (await one(A, "insert into members (gym_id, name) values ($1, $2) returning id", [gymA, name])).id;
+  const newMember = async (name) => (await sysOne("insert into members (gym_id, name) values ($1, $2) returning id", [gymA, name])).id;
   const newClass = async (startsAt) =>
     (await one(A, "insert into classes (gym_id, title, starts_at) values ($1, '참석연동', $2) returning id", [gymA, startsAt])).id;
   const book = (cls, m) => as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, m]);
@@ -294,16 +310,16 @@ test("나중에 추가되는 테이블도 익명에게 열리지 않는다", asy
 });
 
 test("정지·만료 회원은 출석할 수 없다", async () => {
-  const m = (await one(A, "insert into members (gym_id, name, status) values ($1, '정지회원', 'paused') returning id", [gymA])).id;
+  const m = (await sysOne("insert into members (gym_id, name, status) values ($1, '정지회원', 'paused') returning id", [gymA])).id;
   await assert.rejects(as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, m]), /활성 회원만/);
 });
 
 test("전화번호는 숫자만 저장되고 체육관 안에서 중복될 수 없다", async () => {
-  const m = await one(A, "insert into members (gym_id, name, phone) values ($1, '최지우', '010-1111-2222') returning phone", [gymA]);
+  const m = await sysOne("insert into members (gym_id, name, phone) values ($1, '최지우', '010-1111-2222') returning phone", [gymA]);
   assert.equal(m.phone, "01011112222");
-  assert.equal((await one(A, "insert into members (gym_id, name, phone) values ($1, '번호없음', ' - ') returning phone", [gymA])).phone, null);
-  await assert.rejects(as(A, "insert into members (gym_id, name, phone) values ($1, '중복', '01011112222')", [gymA]), /duplicate key/);
-  await as(B, "insert into members (gym_id, name, phone) values ($1, '다른짐', '01011112222')", [gymB]); // 다른 체육관은 허용
+  assert.equal((await sysOne("insert into members (gym_id, name, phone) values ($1, '번호없음', ' - ') returning phone", [gymA])).phone, null);
+  await assert.rejects(sys("insert into members (gym_id, name, phone) values ($1, '중복', '01011112222')", [gymA]), /duplicate key/);
+  await sys("insert into members (gym_id, name, phone) values ($1, '다른짐', '01011112222')", [gymB]); // 다른 체육관은 허용
 });
 
 test("이용권: 다른 체육관 회원에게 만들 수 없고, 다른 체육관 이용권은 보이지 않는다", async () => {
@@ -320,7 +336,7 @@ test("이용권: 종료일이 시작일보다 빠를 수 없고, 다른 회원�
   const ins = "insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '1개월권', $3, $4) returning id";
   await assert.rejects(as(A, ins, [gymA, memberA, "2026-12-10", "2026-12-09"]), { code: "23514" });
   const id = (await one(A, ins, [gymA, memberA, "2026-12-10", "2026-12-10"])).id; // 하루짜리는 허용
-  const other = (await one(A, "insert into members (gym_id, name) values ($1, '이동대상') returning id", [gymA])).id;
+  const other = (await sysOne("insert into members (gym_id, name) values ($1, '이동대상') returning id", [gymA])).id;
   await assert.rejects(as(A, "update memberships set member_id = $1 where id = $2", [other, id]), /permission denied/);
   await as(A, "update memberships set ends_on = '2027-01-09', memo = '연장' where id = $1", [id]);
 });
@@ -339,10 +355,10 @@ test("이용권 판단: SQL(has_valid_pass·pass_ends_on)과 화면용 passState
     공백있는재등록: [[-25, 5], [20, 50]],
   };
   for (const [name, ranges] of Object.entries(cases)) {
-    const m = (await one(A, "insert into members (gym_id, name) values ($1, $2) returning id", [gymA, "판단" + name])).id;
+    const m = (await sysOne("insert into members (gym_id, name) values ($1, $2) returning id", [gymA, "판단" + name])).id;
     const passes = ranges.map(([a, b]) => ({ starts_on: day(a), ends_on: day(b) }));
     for (const p of passes)
-      await as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '권', $3, $4)", [gymA, m, p.starts_on, p.ends_on]);
+      await sys("insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '권', $3, $4)", [gymA, m, p.starts_on, p.ends_on]);
     const sql = (await db.query("select public.has_valid_pass($1) as valid, public.pass_ends_on($1)::text as ends", [m])).rows[0];
     const ts = passState(passes, today);
     assert.equal(sql.valid, ts.state === "valid" || ts.state === "soon", name);
@@ -366,7 +382,7 @@ test("회원 목록 뷰: 이용권·마지막 방문·30일 미방문을 계산�
     assert.equal(r.no_visit_30d, true, r.name); // 방문 기록 없음 = 미방문
   }
 
-  const m = (await one(A, "insert into members (gym_id, name) values ($1, '방문회원') returning id", [gymA])).id;
+  const m = (await sysOne("insert into members (gym_id, name) values ($1, '방문회원') returning id", [gymA])).id;
   await as(A, "insert into attendances (gym_id, member_id, checked_in_at) values ($1, $2, now() - interval '40 days')", [gymA, m]);
   assert.equal((await one(A, "select no_visit_30d from member_overview where id = $1", [m])).no_visit_30d, true);
   await as(A, "insert into attendances (gym_id, member_id, checked_in_at) values ($1, $2, now() - interval '2 days')", [gymA, m]);
@@ -380,22 +396,22 @@ test("회원 목록 뷰: 이용권·마지막 방문·30일 미방문을 계산�
 
 test("회원 생년월일·성별: 선택 입력, 정해진 값만 저장", async () => {
   const ins = "insert into members (gym_id, name, birth_date, gender) values ($1, $2, $3, $4) returning birth_date::text as b, gender";
-  assert.deepEqual(await one(A, ins, [gymA, "정보있음", "1990-05-17", "female"]), { b: "1990-05-17", gender: "female" });
-  assert.deepEqual(await one(A, ins, [gymA, "정보없음", null, null]), { b: null, gender: null });
-  await assert.rejects(as(A, ins, [gymA, "성별오류", null, "x"]), { code: "23514" });
-  await assert.rejects(as(A, ins, [gymA, "생일오류", "1899-12-31", null]), { code: "23514" });
+  assert.deepEqual(await sysOne(ins, [gymA, "정보있음", "1990-05-17", "female"]), { b: "1990-05-17", gender: "female" });
+  assert.deepEqual(await sysOne(ins, [gymA, "정보없음", null, null]), { b: null, gender: null });
+  await assert.rejects(sys(ins, [gymA, "성별오류", null, "x"]), { code: "23514" });
+  await assert.rejects(sys(ins, [gymA, "생일오류", "1899-12-31", null]), { code: "23514" });
 });
 
 test("홀딩: 시작하면 정지, 해제하면 멈춘 일수만큼 이용권과 이어지는 재등록 이용권이 밀린다", async () => {
   const today = (await db.query("select public.kst_today()::text as d")).rows[0].d;
   const day = (n) => new Date(Date.parse(today) + n * 86_400_000).toISOString().slice(0, 10);
-  const m = (await one(A, "insert into members (gym_id, name) values ($1, '홀딩회원') returning id", [gymA])).id;
+  const m = (await sysOne("insert into members (gym_id, name) values ($1, '홀딩회원') returning id", [gymA])).id;
   const start = (user, d = null) => one(user, "select public.start_hold($1, $2) as id", [m, d]);
   const end = (user, d = null) => one(user, "select public.end_hold($1, $2) as days", [m, d]);
 
   await assert.rejects(start(A), { code: "HLD01" }); // 이용권 없음
   const addPass = async (a, b) =>
-    (await one(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '권', $3, $4) returning id", [gymA, m, day(a), day(b)])).id;
+    (await sysOne("insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '권', $3, $4) returning id", [gymA, m, day(a), day(b)])).id;
   const cur = await addPass(-10, 20);
   const next = await addPass(21, 50); // 미리 재등록
   const passes = async () => (await as(A, "select id, starts_on::text s, ends_on::text e from memberships where member_id = $1", [m])).reduce((o, r) => ({ ...o, [r.id]: [r.s, r.e] }), {});
@@ -435,19 +451,19 @@ test("홀딩: 시작하면 정지, 해제하면 멈춘 일수만큼 이용권과
 });
 
 test("이용권이 없어도 직원 화면에서는 활성 회원 출석이 된다 (PRD D-2 개정: 직원은 경고만)", async () => {
-  const m = (await one(A, "insert into members (gym_id, name) values ($1, '이용권없음') returning id", [gymA])).id;
+  const m = (await sysOne("insert into members (gym_id, name) values ($1, '이용권없음') returning id", [gymA])).id;
   await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, m]);
 });
 
 test("기록 있는 회원은 삭제할 수 없고(MEM02, 탈퇴로 유도), 기록 없는 회원은 삭제된다 (회원 PRD X-1·X-2)", async () => {
-  const add = async (name) => (await one(A, "insert into members (gym_id, name) values ($1, $2) returning id", [gymA, name])).id;
+  const add = async (name) => (await sysOne("insert into members (gym_id, name) values ($1, $2) returning id", [gymA, name])).id;
   const del = (id) => as(A, "delete from members where id = $1", [id]);
   const exists = async (id) => (await as(A, "select 1 from members where id = $1", [id])).length === 1;
 
   const visited = await add("출석만");
   await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, visited]);
   const passed = await add("이용권만");
-  await as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '권', '2026-01-01', '2026-01-31')", [gymA, passed]);
+  await sys("insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '권', '2026-01-01', '2026-01-31')", [gymA, passed]);
   const booked = await add("예약만");
   const cls = (await one(A, "insert into classes (gym_id, title, starts_at) values ($1, '삭제보호', now() + interval '1 day') returning id", [gymA])).id;
   await as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, booked]);
@@ -457,9 +473,8 @@ test("기록 있는 회원은 삭제할 수 없고(MEM02, 탈퇴로 유도), 기
   }
   await as(A, "update members set status = 'inactive' where id = $1", [visited]); // 대신 탈퇴
 
-  // 잘못 등록한 회원: 기록이 없으면 연결 코드가 있어도 삭제된다
+  // 잘못 추가한 회원: 기록이 없으면 삭제된다
   const wrong = await add("잘못등록");
-  await one(A, "select public.create_link_code($1) as c", [wrong]);
   await del(wrong);
   assert.equal(await exists(wrong), false);
 
@@ -489,7 +504,7 @@ test("직원·키오스크 목록은 owner만 보고, 초대 코드는 없앴다
 test("키오스크는 업무 테이블을 읽거나 쓸 수 없고, 직원은 읽기만 한다", async () => {
   for (const t of ["members", "attendances", "classes", "class_bookings", "memberships", "member_overview"])
     assert.equal((await as(K, `select * from ${t}`)).length, 0, t);
-  await assert.rejects(as(K, "insert into members (gym_id, name) values ($1, '몰래')", [gymA]), /row-level security/);
+  await assert.rejects(as(K, "insert into members (gym_id, name) values ($1, '몰래')", [gymA]), { code: "42501" });
   await assert.rejects(as(K, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, memberA]), /row-level security/);
   assert.equal((await one(K, "select name from gyms")).name, "A짐"); // 화면 표시용 체육관 이름만
   // invoker RPC도 RLS에 막힌다, 체육관 생성도 불가
@@ -501,7 +516,7 @@ test("키오스크는 업무 테이블을 읽거나 쓸 수 없고, 직원은 �
   // 직원(staff)은 읽기 전용: 읽기는 되고, 쓰기는 테이블 · 쓰기 RPC 모두 막힌다 (can_write = 대표만)
   for (const t of ["members", "attendances", "classes", "memberships", "member_overview"])
     assert.ok((await as(S, `select * from ${t}`)).length > 0, t);
-  await assert.rejects(as(S, "insert into members (gym_id, name) values ($1, '직원등록')", [gymA]), /row-level security/);
+  await assert.rejects(as(S, "insert into members (gym_id, name) values ($1, '직원등록')", [gymA]), { code: "42501" });
   await assert.rejects(as(S, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, memberA]), /row-level security/);
   await as(S, "update members set name = 'hacked' where id = $1", [memberA]);
   await as(S, "delete from attendances where gym_id = $1", [gymA]);
@@ -513,23 +528,23 @@ test("키오스크는 업무 테이블을 읽거나 쓸 수 없고, 직원은 �
   );
   await assert.rejects(as(S, "select public.start_hold($1, null)", [memberA]), { code: "42501" });
   await assert.rejects(as(S, "select public.end_hold($1, null)", [memberA]), { code: "42501" });
-  await assert.rejects(as(S, "select public.create_link_code($1)", [memberA]), { code: "42501" });
-  await assert.rejects(as(S, "select public.unlink_member($1)", [memberA]), { code: "42501" });
+  await assert.rejects(as(S, "select * from public.add_member_by_code('ABCD2345', '직원추가', null, null, null)"), { code: "42501" });
+  await assert.rejects(as(S, "select * from public.member_code_lookup('ABCD2345')"), { code: "42501" });
   assert.equal(await one(A, "select public.can_write($1) as w", [gymA]).then((r) => r.w), true);
   assert.equal(await one(S, "select public.can_write($1) as w", [gymA]).then((r) => r.w), false);
   assert.equal(await one(A, "select public.can_write($1) as w", [gymB]).then((r) => r.w), false);
 });
 
 test("키오스크 출석: 뒷자리로 가린 이름을 찾고, 하루 1건, 정지 회원·이용권 없음·다른 체육관은 거부", async () => {
-  const add = async (name, phone, gym = gymA, user = A) =>
-    (await one(user, "insert into members (gym_id, name, phone) values ($1, $2, $3) returning id", [gym, name, phone])).id;
+  const add = async (name, phone, gym = gymA) =>
+    (await sysOne("insert into members (gym_id, name, phone) values ($1, $2, $3) returning id", [gym, name, phone])).id;
   const m1 = await add("김민수", "010-1111-7777");
   const m2 = await add("남궁민수", "01022227777");
   const paused = await add("박정지", "01033337777");
   await as(A, "update members set status = 'paused' where id = $1", [paused]);
-  await add("이다른", "01044447777", gymB, B);
+  await add("이다른", "01044447777", gymB);
   const pass = (m) => // 어제~30일 뒤: 오늘 유효
-    as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) select $1, $2, '권', d - 1, d + 30 from (select (now() at time zone 'Asia/Seoul')::date d) t", [gymA, m]);
+    sys("insert into memberships (gym_id, member_id, name, starts_on, ends_on) select $1, $2, '권', d - 1, d + 30 from (select (now() at time zone 'Asia/Seoul')::date d) t", [gymA, m]);
   await pass(m1);
 
   const found = await as(K, "select * from public.kiosk_find('7777')");
@@ -553,7 +568,7 @@ test("키오스크 출석: 뒷자리로 가린 이름을 찾고, 하루 1건, �
   // 유효 이용권이 없으면 MEM03 (PRD D-2 개정). 만료·예정만 있어도 거부, 직원은 같은 회원을 출석시킬 수 있다
   const noPass = await add("최없음", "01055557777");
   await assert.rejects(as(K, "select public.kiosk_check_in($1)", [noPass]), { code: "MEM03" });
-  await as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '예정', (now() at time zone 'Asia/Seoul')::date + 1, (now() at time zone 'Asia/Seoul')::date + 30)", [gymA, noPass]);
+  await sys("insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '예정', (now() at time zone 'Asia/Seoul')::date + 1, (now() at time zone 'Asia/Seoul')::date + 30)", [gymA, noPass]);
   await assert.rejects(as(K, "select public.kiosk_check_in($1)", [noPass]), { code: "MEM03" });
   await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, noPass]);
   await assert.rejects(as(K, "select public.kiosk_check_in($1)", [memberB]), { code: "KSK02" });
@@ -572,72 +587,80 @@ const M1 = "00000000-0000-0000-0000-0000000000b1"; // 카카오 회원 계정
 const M2 = "00000000-0000-0000-0000-0000000000b2";
 KAKAO.add(M1).add(M2);
 
-test("회원 연결: 대표가 코드 발급, 회원이 1회 사용, 본인 정보만 보이고 업무 테이블은 못 읽는다", async () => {
+test("회원 코드: 휴대폰 번호가 있는 회원만 코드를 받고, 대표가 확인 후 추가하면 번호가 복사되고 코드는 1회용", async () => {
   // 테스트 안에서 넣는다: 최상위 await는 앞 테스트(역할 전환 중)와 겹칠 수 있다
-  await db.query("insert into auth.users values ($1, null), ($2, null)", [M1, M2]); // 이메일 없는 카카오 계정
-  const m = (await one(A, "insert into members (gym_id, name, phone) values ($1, '연결회원', '01055550001') returning id", [gymA])).id;
-  const code = async (user, member) => (await one(user, "select public.create_link_code($1) as c", [member])).c;
-  const redeem = async (user, c) => (await one(user, "select public.redeem_link_code($1) as r", [c])).r;
+  await sys("insert into auth.users (id, raw_user_meta_data) values ($1, '{\"name\": \"카톡닉\"}'), ($2, null)", [M1, M2]); // 이메일 없는 카카오 계정
+  const request = async (user) => (await one(user, "select * from public.member_request_code()")).code;
+  const lookup = (user, c) => one(user, "select * from public.member_code_lookup($1)", [c]);
+  const addBy = async (user, c, name = "연결회원") => one(user, "select * from public.add_member_by_code($1, $2, '1990-01-02', 'female', ' 메모 ')", [c, name]);
 
-  await assert.rejects(as(B, "select public.create_link_code($1)", [m]), { code: "42501" }); // 다른 체육관 직원
-  await assert.rejects(as(S, "select public.create_link_code($1)", [m]), { code: "42501" }); // 직원은 읽기 전용
-  const first = await code(A, m);
-  const c = await code(A, m); // 다시 발급하면 이전 코드는 무효
+  // 번호가 없으면 코드를 받을 수 없다 (POC: 번호는 서버가 관리자 키로 auth.users.phone에 넣는다)
+  await assert.rejects(as(M1, "select * from public.member_request_code()"), { code: "MCD04" });
+  await sys("update auth.users set phone = '821055550001' where id = $1", [M1]);
+  // 회원(카카오) 계정만: 직원 · 소속 없는 이메일 계정은 불가
+  await assert.rejects(as(S, "select * from public.member_request_code()"), { code: "42501" });
+  await assert.rejects(as(X, "select * from public.member_request_code()"), { code: "42501" });
+
+  const first = await request(M1);
+  const c = await request(M1); // 다시 받으면 이전 코드는 무효
   assert.match(c, /^[A-HJ-NP-Z2-9]{8}$/);
-  assert.equal(await redeem(M1, first), "LNK01");
-  assert.equal((await as(A, "select code from member_link_codes where member_id = $1", [m])).length, 1);
-  assert.equal((await as(B, "select code from member_link_codes")).length, 0);
+  assert.equal((await lookup(A, first)).result, "MCD01");
+  // 회원 · 직원 · 다른 체육관 직원은 확인 · 추가 불가 (대표만)
+  await assert.rejects(as(M1, "select * from public.member_code_lookup($1)", [c]), { code: "42501" });
+  await assert.rejects(as(S, "select * from public.add_member_by_code($1, 'x', null, null, null)", [c]), { code: "42501" });
+  // 코드 표는 직접 읽을 수 없다
+  await assert.rejects(as(A, "select * from member_codes"), /permission denied/);
 
-  assert.equal(await redeem(S, c), "LNK04"); // 직원 계정은 회원 연결 불가
-  assert.equal(await redeem(X, c), "LNK04"); // 소속 없는 이메일 계정도 불가 (회원 = 카카오 계정)
-  assert.equal(await redeem(M1, c.toLowerCase()), "ok");
-  assert.equal(await redeem(M2, c), "LNK01"); // 1회용
+  // 확인: 닉네임 · 번호 뒷자리, 코드는 쓰지 않는다
+  assert.deepEqual({ ...(await lookup(A, c.toLowerCase())) }, { result: "ok", nickname: "카톡닉", phone_tail: "0001" });
+  const added = await addBy(A, c);
+  assert.equal(added.result, "ok");
+  const row = await one(A, "select name, phone, birth_date::text as b, gender, memo, user_id from members where id = $1", [added.member_id]);
+  assert.deepEqual({ ...row }, { name: "연결회원", phone: "01055550001", b: "1990-01-02", gender: "female", memo: "메모", user_id: M1 });
+  assert.equal((await lookup(A, c)).result, "MCD01"); // 1회용
+
   assert.deepEqual(
     (await as(M1, "select gym_name, name, status from public.my_member_links()")).map((r) => [r.gym_name, r.name, r.status]),
     [["A짐", "연결회원", "active"]],
   );
   assert.equal((await as(M2, "select * from public.my_member_links()")).length, 0);
-  for (const t of ["members", "attendances", "classes", "class_bookings", "memberships", "member_link_codes"])
+  for (const t of ["members", "attendances", "classes", "class_bookings", "memberships"])
     assert.equal((await as(M1, `select * from ${t}`)).length, 0, t);
 
-  // 같은 체육관 다른 회원에 같은 계정 → LNK02 (이미 연결된 회원에는 코드 발급 자체가 안 됨: 아래)
-  const other = (await one(A, "insert into members (gym_id, name) values ($1, '다른회원') returning id", [gymA])).id;
-  assert.equal(await redeem(M1, await code(A, other)), "LNK02");
+  // 같은 체육관에 두 번은 안 된다, 다른 체육관은 된다
+  assert.equal((await addBy(A, await request(M1), "두번째")).result, "MCD02");
+  assert.equal((await addBy(B, await request(M1), "B회원")).result, "ok");
+  assert.equal((await as(M1, "select * from public.my_member_links()")).length, 2);
 
-  // 직원이 user_id를 직접 바꿀 수 없다 (연결은 코드로만)
-  await assert.rejects(as(A, "update members set user_id = $2 where id = $1", [other, M2]), { code: "42501" });
+  // 대표도 회원 기록을 직접 만들거나 계정 · 번호를 바꿀 수 없다 (회원 코드로만, 번호는 계정 것)
   await assert.rejects(as(A, "insert into members (gym_id, name, user_id) values ($1, '직접', $2)", [gymA, M2]), { code: "42501" });
-  await as(A, "update members set memo = '메모' where id = $1", [m]); // 다른 컬럼 수정은 그대로
-
-  await assert.rejects(as(A, "select public.create_link_code($1)", [m]), { code: "LNK02" }); // 연결된 회원엔 발급 안 함
+  await assert.rejects(as(A, "update members set user_id = $2 where id = $1", [added.member_id, M2]), { code: "42501" });
+  await assert.rejects(as(A, "update members set phone = '01099990000' where id = $1", [added.member_id]), { code: "42501" });
+  await as(A, "update members set memo = '새 메모', name = '실명' where id = $1", [added.member_id]); // 다른 컬럼은 그대로
   await assert.rejects(as(A, "select public.random_code()"), /permission denied/);
-
-  // 해제: 대표만 (다른 체육관 대표 · 같은 체육관 직원은 불가)
-  await assert.rejects(as(B, "select public.unlink_member($1)", [m]), { code: "42501" });
-  await assert.rejects(as(S, "select public.unlink_member($1)", [m]), { code: "42501" }); // 직원은 읽기 전용
-  await as(A, "select public.unlink_member($1)", [m]);
-  assert.equal((await as(M1, "select * from public.my_member_links()")).length, 0);
+  await assert.rejects(as(A, "select public.local_phone('821012345678')"), /permission denied/);
 });
 
-test("회원 연결: 만료·시도 초과·키오스크, 카카오 계정은 체육관 생성 불가", async () => {
-  const m = (await one(A, "insert into members (gym_id, name) values ($1, '만료테스트') returning id", [gymA])).id;
-  const redeem = async (user, c) => (await one(user, "select public.redeem_link_code($1) as r", [c])).r;
-  const c = (await one(A, "select public.create_link_code($1) as c", [m])).c;
-  await db.query("update member_link_codes set expires_at = now() - interval '1 second' where code = $1", [c]);
-  assert.equal(await redeem(M2, c), "LNK01"); // 만료
+test("회원 코드: 만료·시도 초과·키오스크, 카카오 계정은 체육관 생성 불가", async () => {
+  await sys("update auth.users set phone = '821055550002' where id = $1", [M2]);
+  const c = (await one(M2, "select * from public.member_request_code()")).code;
+  await sys("update member_codes set expires_at = now() - interval '1 second' where code = $1", [c]);
+  assert.equal((await one(A, "select * from public.member_code_lookup($1)", [c])).result, "MCD01"); // 만료
 
-  // 해제되지 않은 키오스크도 코드 발급 불가
+  // 키오스크는 회원을 추가할 수 없다
   const K2 = "00000000-0000-0000-0000-0000000000a4";
-  await db.query("insert into auth.users values ($1, 'kiosk2@a.test')", [K2]);
-  await db.query("insert into gym_staff (gym_id, user_id, role) values ($1, $2, 'kiosk')", [gymA, K2]);
-  await assert.rejects(as(K2, "select public.create_link_code($1)", [m]), { code: "42501" });
+  await sys("insert into auth.users values ($1, 'kiosk2@a.test')", [K2]);
+  await sys("insert into gym_staff (gym_id, user_id, role) values ($1, $2, 'kiosk')", [gymA, K2]);
+  await assert.rejects(as(K2, "select * from public.member_code_lookup($1)", [c]), { code: "42501" });
 
   // 카카오 계정은 체육관을 만들 수 없다
   await assert.rejects(as(M2, "select public.create_gym('회원짐')"), { code: "42501" });
 
-  // 틀린 코드는 1시간 10회 (invite_attempts, 키오스크 승인과 함께 센다): M2는 앞에서 2번 틀렸다
-  for (let i = 0; i < 8; i++) assert.equal(await redeem(M2, "WRONG" + i), "LNK01");
-  assert.equal(await redeem(M2, (await one(A, "select public.create_link_code($1) as c", [m])).c), "LNK03");
+  // 틀린 코드는 1시간 10회 (invite_attempts, 키오스크 승인과 함께 센다): A는 앞에서 3번 틀렸다
+  for (let i = 0; i < 7; i++) assert.equal((await one(A, "select * from public.member_code_lookup($1)", ["WRONG" + i])).result, "MCD01");
+  const fresh = (await one(M2, "select * from public.member_request_code()")).code;
+  assert.equal((await one(A, "select * from public.add_member_by_code($1, '초과', null, null, null)", [fresh])).result, "MCD03");
+  await sys("delete from invite_attempts where user_id = $1", [A]); // 뒤의 키오스크 승인 테스트가 시도 횟수를 새로 센다
 });
 
 // 회원 시간표·예약 (PRD 회원용 화면 M3) ---------------------------------
@@ -645,9 +668,8 @@ test("회원 예약: 남은 자리만 보이고, 시작 전·2주 안·유효 �
   const M3 = "00000000-0000-0000-0000-0000000000b3";
   KAKAO.add(M3);
   await db.query("insert into auth.users values ($1, null)", [M3]);
-  const me = (await one(A, "insert into members (gym_id, name) values ($1, '예약회원') returning id", [gymA])).id;
-  const other = (await one(A, "insert into members (gym_id, name) values ($1, '다른예약자') returning id", [gymA])).id;
-  assert.equal((await one(M3, "select public.redeem_link_code($1) as r", [(await one(A, "select public.create_link_code($1) as c", [me])).c])).r, "ok");
+  const me = (await sysOne("insert into members (gym_id, name, user_id) values ($1, '예약회원', $2) returning id", [gymA, M3])).id;
+  const other = (await sysOne("insert into members (gym_id, name) values ($1, '다른예약자') returning id", [gymA])).id;
 
   const at = (h) => new Date(Date.now() + h * 3_600_000).toISOString();
   const cls = async (h, cap = null) =>
@@ -665,7 +687,7 @@ test("회원 예약: 남은 자리만 보이고, 시작 전·2주 안·유효 �
 
   // 이용권이 없으면 MEM03 (직원은 같은 회원을 예약할 수 있다)
   await assert.rejects(book(soon), { code: "MEM03" });
-  await as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) select $1, $2, '권', d - 1, d + 30 from (select (now() at time zone 'Asia/Seoul')::date d) t", [gymA, me]);
+  await sys("insert into memberships (gym_id, member_id, name, starts_on, ends_on) select $1, $2, '권', d - 1, d + 30 from (select (now() at time zone 'Asia/Seoul')::date d) t", [gymA, me]);
 
   await book(soon);
   await book(soon); // 두 번 눌러도 1건
@@ -714,16 +736,15 @@ test("회원 내 기록: 본인의 이용권·최근 출석·지난 수업만, �
   const M4 = "00000000-0000-0000-0000-0000000000b4";
   KAKAO.add(M4);
   await db.query("insert into auth.users values ($1, null)", [M4]);
-  const me = (await one(A, "insert into members (gym_id, name) values ($1, '기록회원') returning id", [gymA])).id;
-  const other = (await one(A, "insert into members (gym_id, name) values ($1, '기록남') returning id", [gymA])).id;
-  assert.equal((await one(M4, "select public.redeem_link_code($1) as r", [(await one(A, "select public.create_link_code($1) as c", [me])).c])).r, "ok");
+  const me = (await sysOne("insert into members (gym_id, name, user_id) values ($1, '기록회원', $2) returning id", [gymA, M4])).id;
+  const other = (await sysOne("insert into members (gym_id, name) values ($1, '기록남') returning id", [gymA])).id;
   const record = async () => (await one(M4, "select public.member_record($1) as r", [gymA])).r;
 
   // 연결 직후: 빈 기록
   assert.deepEqual(await record(), { passes: [], checkins: [], month_checkins: 0, classes: [], month_classes: 0, month_attended: 0 });
 
   const kst = "(now() at time zone 'Asia/Seoul')::date";
-  await as(A, `insert into memberships (gym_id, member_id, name, starts_on, ends_on, memo) values ($1, $2, '지난권', ${kst} - 60, ${kst} - 31, '직원메모'), ($1, $2, '지금권', ${kst} - 1, ${kst} + 30, null)`, [gymA, me]);
+  await sys(`insert into memberships (gym_id, member_id, name, starts_on, ends_on, memo) values ($1, $2, '지난권', ${kst} - 60, ${kst} - 31, '직원메모'), ($1, $2, '지금권', ${kst} - 1, ${kst} + 30, null)`, [gymA, me]);
   await as(A, "insert into attendances (gym_id, member_id, checked_in_at) values ($1, $2, now() - interval '40 days')", [gymA, me]);
   await as(A, "insert into attendances (gym_id, member_id, checked_in_at) values ($1, $2, now() - interval '1 day')", [gymA, other]);
 
@@ -767,9 +788,8 @@ test("회원 앱 홀딩: 연결 목록에 홀딩 시작일이 나오고, 홀딩 
   const M5 = "00000000-0000-0000-0000-0000000000b5";
   KAKAO.add(M5);
   await db.query("insert into auth.users values ($1, null)", [M5]);
-  const me = (await one(A, "insert into members (gym_id, name) values ($1, '홀딩회원') returning id", [gymA])).id;
-  assert.equal((await one(M5, "select public.redeem_link_code($1) as r", [(await one(A, "select public.create_link_code($1) as c", [me])).c])).r, "ok");
-  await as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) select $1, $2, '권', d - 5, d + 30 from (select public.kst_today() d) t", [gymA, me]);
+  const me = (await sysOne("insert into members (gym_id, name, user_id) values ($1, '홀딩회원', $2) returning id", [gymA, M5])).id;
+  await sys("insert into memberships (gym_id, member_id, name, starts_on, ends_on) select $1, $2, '권', d - 5, d + 30 from (select public.kst_today() d) t", [gymA, me]);
   const link = () => one(M5, "select status, hold_since::text as hold from public.my_member_links()");
   const c = (await one(A, "insert into classes (gym_id, title, starts_at) values ($1, '홀딩수업', now() + interval '1 day') returning id", [gymA])).id;
 
@@ -797,7 +817,7 @@ test("키오스크 기기: 익명 계정은 체육관을 만들거나 회원 연
   await db.query("insert into auth.users values ($1, null), ($2, null)", [D1, D2]);
 
   await assert.rejects(as(D2, "select public.create_gym('몰래짐')"), { code: "42501" });
-  assert.equal((await one(D2, "select public.redeem_link_code('ABCD2345') as r")).r, "LNK04"); // 회원 연결도 안 된다
+  await assert.rejects(as(D2, "select * from public.member_request_code()"), { code: "42501" }); // 회원 코드도 안 된다
 
   // 연결된 키오스크(승인 흐름은 아래 B안 테스트) → 키오스크 RPC 사용 가능, 업무 테이블은 못 읽음
   await db.query("insert into gym_staff (gym_id, user_id, role, name) values ($1, $2, 'kiosk', '입구')", [gymA, D1]);
@@ -860,8 +880,8 @@ test("키오스크 연결(B안): 익명 기기가 코드를 띄우고 대표가 
   );
 
   // 출석하면 그 기기의 마지막 출석 시각이 남는다
-  const m = (await one(A, "insert into members (gym_id, name, phone) values ($1, '출석기기', '01099998888') returning id", [gymA])).id;
-  await as(A, "insert into memberships (gym_id, member_id, name, starts_on, ends_on) select $1, $2, '권', d - 1, d + 30 from (select (now() at time zone 'Asia/Seoul')::date d) t", [gymA, m]);
+  const m = (await sysOne("insert into members (gym_id, name, phone) values ($1, '출석기기', '01099998888') returning id", [gymA])).id;
+  await sys("insert into memberships (gym_id, member_id, name, starts_on, ends_on) select $1, $2, '권', d - 1, d + 30 from (select (now() at time zone 'Asia/Seoul')::date d) t", [gymA, m]);
   assert.equal((await one(D3, "select public.kiosk_check_in($1) as r", [m])).r, "checked_in");
   const seen = await as(A, "select user_id, last_seen_at from public.gym_staff_list()");
   assert.ok(seen.find((r) => r.user_id === D3).last_seen_at);
@@ -913,6 +933,7 @@ test("앱이 부르는 RPC는 마지막으로 만든 뒤 authenticated에 grant�
     assert.ok(granted.some((i) => i > Math.max(dropped, sql.indexOf(`function public.${n}(`))), `${n}: authenticated grant 없음`);
   }
 });
+
 
 test("출석하면 [시작 30분 전, 끝) 안의 예약 수업이 참석으로 바뀐다 (휴강 제외, 키오스크 재출석 포함)", async () => {
   const q = async (sql, params) => (await db.query(sql, params)).rows; // 관리자 권한 (RLS 없이)

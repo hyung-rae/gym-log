@@ -18,7 +18,6 @@ import { deleteMember, updateMember } from "../actions";
 import { PageHeader } from "@/app/page-header";
 import { fmtDay, GENDER, PASS_TONE, passLabel, STATUS, STATUS_TONE } from "../status";
 import { ClassHistory } from "./class-history";
-import { MemberLink } from "./member-link";
 import { PassSection, type Hold } from "./pass-section";
 
 async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/[id]">) {
@@ -101,9 +100,10 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
           이름
           <Input name="name" defaultValue={m.name} required />
         </label>
+        {/* 번호는 회원 계정 것 (회원이 앱에 입력). 직원은 보기만 한다 */}
         <label className="label">
           전화번호
-          <Input name="phone" type="tel" defaultValue={fmtPhone(m.phone)} />
+          <span className="flex h-9 items-center rounded-md border border-input px-2.5 text-sm tabular-nums text-muted-foreground pointer-coarse:h-11">{fmtPhone(m.phone) || "—"} (회원 앱 번호)</span>
         </label>
         <label className="label">
           상태
@@ -175,10 +175,6 @@ async function MemberDetail({ params, searchParams }: PageProps<"/admin/members/
           </ul>
         </CardContent>
       </Card>
-
-      <Suspense fallback={<ListSkeleton rows={2} />}>
-        <MemberLink supabase={supabase} memberId={id} linked={!!m.user_id} canWrite={canWrite} />
-      </Suspense>
 
       <Suspense fallback={<ListSkeleton rows={3} />}>
         <ClassHistory supabase={supabase} gymId={gymId} memberId={id} canWrite={canWrite} />

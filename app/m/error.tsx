@@ -1,6 +1,5 @@
 "use client";
 
-import { MemberHeader } from "./header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -8,7 +7,6 @@ import { Card, CardContent } from "@/components/ui/card";
 export default function MemberError({ retry }: { error: unknown; retry: () => void }) {
   return (
     <div className="min-h-dvh">
-      <MemberHeader />
       <main role="alert" className="mx-auto max-w-sm space-y-3 p-4">
         <Card>
           <CardContent className="space-y-2">

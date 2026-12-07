@@ -10,7 +10,7 @@
 | `SUPABASE_SECRET_KEY` | `sb_secret_...` | 같은 곳 (Secret key). **`NEXT_PUBLIC_` 접두사를 붙이지 않는다** |
 
 앞의 두 값은 브라우저에 노출돼도 되는 값이다(권한은 RLS가 지킨다).
-**secret 키는 RLS를 우회한다.** 서버 전용 `lib/supabase/admin.ts`(`import "server-only"`)에서만 읽고, 직원 계정 관리(`app/admin/staff/actions.ts`)에서 대표인지 먼저 확인한 뒤에만 쓴다. 로컬은 `.env.local`, 배포는 Vercel 환경 변수에 넣는다. 없으면 직원 추가가 실패한다.
+**secret 키는 RLS를 우회한다.** 서버 전용 `lib/supabase/admin.ts`(`import "server-only"`)에서만 읽고, 직원 계정 관리(`app/admin/staff/actions.ts`)에서 대표인지 먼저 확인한 뒤에만 쓴다. 로컬은 `.env.local`, 배포는 Vercel 환경 변수에 넣는다. 없으면 직원 추가와 회원 휴대폰 번호 저장(`app/m/actions.ts` `saveMemberPhone`, 본인 계정에만)이 실패한다.
 
 ## Supabase 설정
 
@@ -36,14 +36,16 @@
 5-1. (선택) 이메일 가입을 막으려면 Authentication > Sign In / Providers > Email에서 가입을 끈다. 이때 **카카오 가입은 켜 둔다**(회원 로그인). 직원 계정은 대표가 `/admin/staff`에서 만든다(가입 불필요). 단, 그러면 새 대표의 `/signup`도 막힌다.
 6. **카카오 로그인 (회원 화면 `/m`)** — 메뉴 이름은 2026-12 Kakao·Supabase 문서 기준
    - **Kakao Developers** (developers.kakao.com)
-     1. 앱 생성. [앱] > [일반] > [앱 기본 정보]의 "앱 대표 도메인"에 서비스 주소.
+     1. 앱 생성. [앱] > [일반] > [앱 기본 정보]의 "앱 대표 도메인"에 서비스 주소, 앱 아이콘(`app/apple-icon.png` 등 덤벨 아이콘).
+        [앱] > [일반] > [비즈니스 정보]에서 **개인 개발자 비즈 앱 전환** (사업자번호 불필요, 본인인증·약관 동의). "비즈 앱 전환"(사업자 정보 등록) 버튼이 아니다. 아래 6의 이메일 때문에 필수.
      2. [앱] > [플랫폼 키] > [REST API 키] 값 복사 (= Supabase Client ID).
      3. 같은 [REST API 키] 편집 화면의 **[리다이렉트 URI]**에 `https://<project-ref>.supabase.co/auth/v1/callback` 등록 (현재 `gqkczupdinnlwwvhipiu`). [카카오 로그인] 메뉴가 아니다. 우리 앱 `/auth/callback`이 아니라 Supabase 주소.
      4. 같은 화면 [클라이언트 시크릿]: 코드 생성, **[활성화] ON**, 코드 복사 (= Supabase Client Secret).
      5. [카카오 로그인] > [사용 설정] > [상태] **ON** (OFF면 `KOE004`). OpenID Connect는 필요 없다.
-     6. [카카오 로그인] > [동의항목]: `profile_nickname`(닉네임), `profile_image`(프로필 사진) 설정. **`account_email`은 비즈 앱만 설정할 수 있으므로 넣지 않는다.** Web 플랫폼 "사이트 도메인"은 필요 없다.
-   - **Supabase** > Authentication > Sign In / Providers > Kakao: Enabled, Client ID·Secret 입력, **Allow users without an email ON**. Redirect URLs는 위 3번(`/auth/callback**`).
-   - ⚠️ 첫 배포 전 실제 카카오 로그인 1회로 확인: `/m/login` → 카카오 동의 → `/m/link` → 직원이 회원 상세에서 발급한 연결 코드 입력 → `/m` 시간표.
+     6. [카카오 로그인] > [동의항목]: `profile_nickname`(닉네임, 필수), `profile_image`(프로필 사진, 선택), **`account_email`(이메일, 선택)** 설정. Supabase Kakao provider는 scope에 `account_email`을 **항상** 넣으므로(코드로 뺄 수 없음, 2026-12-07 확인) 이메일 항목이 없으면 `KOE205`. 선택 동의라 회원이 체크를 풀어도 로그인된다(아래 Allow users without an email). Web 플랫폼 "사이트 도메인"은 필요 없다.
+   - **Supabase** > Authentication > Sign In / Providers > Kakao: Enabled, Client ID·Secret 입력, **Allow users without an email ON** (이메일을 선택 동의에서 해제한 회원용. scope는 바꾸지 않는다). Redirect URLs는 위 3번(`/auth/callback**`).
+   - 현재 설정: 개인 개발자 비즈 앱 전환, 이메일 선택 동의, 로컬에서 카카오 로그인 → 연결 코드 화면 확인 완료 (2026-12-07).
+   - ⚠️ 첫 배포 전 실제 카카오 로그인 1회로 확인: `/m/login` → 카카오 동의 → `/m/me` → 직원이 회원 상세에서 발급한 연결 코드 입력 → `/m` 시간표.
    - 오류 코드
 
      | 코드 | 원인 | 해결 |
@@ -51,8 +53,9 @@
      | `KOE004` | 카카오 로그인 상태 OFF | 위 5 |
      | `KOE006` | 리다이렉트 URI 미등록·오타 | 위 3 (끝에 `/` 없이 정확히) |
      | `KOE010` | 클라이언트 시크릿 불일치 | 위 4 코드를 다시 복사해 Supabase에 입력 |
-     | `KOE205` | 앱에 설정하지 않은 동의항목 요청 (메시지에 항목 표시) | 해당 항목 설정. `account_email`이면 [앱] > [일반] > [비즈니스 정보]에서 **개인 개발자 비즈 앱** 전환(사업자번호 없이 본인인증·약관 동의) 후 이메일을 선택 동의로 |
+     | `KOE205` | 앱에 설정하지 않은 동의항목 요청 (메시지에 항목 표시). 보통 `account_email` | 위 1(개인 개발자 비즈 앱) + 6(이메일 선택 동의) |
      | `/m/login?error=login_failed` | 카카오에서 돌아왔지만 세션 발급 실패 | 위 3번 Redirect URLs, 시작한 브라우저에서 끝까지 진행했는지 |
+   - **회원 휴대폰 번호 (POC, 2026-12-07)**: 카카오 로그인 뒤 `/m/phone`에서 번호를 입력하면 서버가 관리자 키로 계정 번호(`auth.users.phone`)에 인증된 번호로 넣는다. 문자를 보내지 않으므로 Supabase Phone provider · 문자 업체 설정은 아직 필요 없다. ⚠️ **실제 회원을 받기 전에** 문자 인증을 붙인다(국내 업체 + Send SMS 훅, `saveMemberPhone`만 교체).
    - 카카오로 로그인한 계정은 회원 계정으로만 쓰인다 (`lib/gym.ts`의 `isMemberAccount`): 체육관을 만들거나 관리 화면에 들어가지 않는다.
 
 ## Vercel

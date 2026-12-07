@@ -1,27 +1,47 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { requireGym } from "@/lib/gym";
+import { MESSAGES } from "@/app/error-note";
 import { done, failIf, text } from "@/lib/form";
 import { passEnd } from "@/lib/membership";
 
+// 번호는 회원 계정 것이라 직원이 고치지 않는다 (DB guard_member_user_id가 거부)
 const fields = (fd: FormData) => ({
   name: text(fd, "name"),
-  phone: text(fd, "phone"),
   status: text(fd, "status") ?? "active",
   memo: text(fd, "memo"),
   birth_date: text(fd, "birth_date"),
   gender: text(fd, "gender"), // "" = 선택 안 함 → null
 });
 
-export async function createMember(fd: FormData) {
-  const { supabase, gymId } = await requireGym();
+// 회원 추가: 회원이 앱에서 띄운 회원 코드로만 (계정 구조 #member-v2). 번호는 회원 계정 번호가 복사된다.
+// 실패는 예외가 아니라 결과 코드로 온다 (틀린 시도 기록이 롤백되지 않게): MCD01~03
+export async function addMemberByCode(fd: FormData) {
+  const { supabase } = await requireGym();
   const { data, error } = await supabase
-    .from("members")
-    .insert({ gym_id: gymId, ...fields(fd) })
-    .select("id")
-    .single();
+    .rpc("add_member_by_code", {
+      p_code: text(fd, "code") ?? "",
+      p_name: text(fd, "name") ?? "",
+      p_birth_date: text(fd, "birth_date"),
+      p_gender: text(fd, "gender"),
+      p_memo: text(fd, "memo"),
+    })
+    .single<{ result: string; member_id: string | null }>();
   failIf(error, "/admin/members");
-  done(`/admin/members/${data!.id}`, "member_created");
+  if (data!.result !== "ok") redirect(`/admin/members?error=${data!.result}`);
+  done(`/admin/members/${data!.member_id}`, "member_created");
+}
+
+// 추가 전 확인 (회원 추가 팝업의 [확인]): 카카오 닉네임 · 번호 뒷자리. 코드는 쓰지 않는다
+export async function lookupMemberCode(code: string) {
+  const { supabase } = await requireGym();
+  const { data, error } = await supabase
+    .rpc("member_code_lookup", { p_code: code })
+    .single<{ result: string; nickname: string | null; phone_tail: string | null }>();
+  if (error) return { ok: false as const, text: MESSAGES[error.code] ?? "처리 중 오류가 발생했습니다." };
+  if (data.result !== "ok") return { ok: false as const, text: MESSAGES[data.result] };
+  return { ok: true as const, text: `${data.nickname ?? "이름 없음"} · 010-****-${data.phone_tail}` };
 }
 
 // 성공 시에도 done()으로 이동: 이전 ?error= 를 URL에서 지운다

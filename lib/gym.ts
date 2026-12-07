@@ -9,6 +9,16 @@ export const isMemberAccount = (claims: JwtPayload) => claims.app_metadata?.prov
 // 키오스크 기기 = 익명 로그인 계정 (기기 연결 코드, /kiosk/setup). 키오스크 외에는 아무 데도 합류하지 못한다 (DB create_gym·redeem_link_code)
 export const isAnonymousAccount = (claims: JwtPayload) => claims.is_anonymous === true;
 
+// 카카오 프로필(닉네임 · 사진). 사진 주소가 http로 오기도 해서 https로 (https 페이지에서 막히지 않게)
+export function kakaoProfile(claims: JwtPayload) {
+  const meta = (claims.user_metadata ?? {}) as Record<string, unknown>;
+  const pick = (...keys: string[]) => keys.map((k) => meta[k]).find((v): v is string => typeof v === "string" && v.length > 0);
+  return {
+    nickname: pick("name", "full_name", "user_name", "preferred_username"),
+    avatar: pick("avatar_url", "picture")?.replace(/^http:\/\//, "https://"),
+  };
+}
+
 // 직원 아이디는 내부 주소로 저장한다 (가입·메일 없음. .invalid는 실제로 없는 도메인이라 메일이 갈 수 없다)
 const STAFF_DOMAIN = "staff.gymlog.invalid";
 export const STAFF_ID = /^[a-z0-9_]{4,20}$/;
@@ -66,16 +76,19 @@ export async function requireKiosk() {
 }
 
 // 회원 화면(/m) 진입점: 카카오 회원 계정만. 직원·키오스크 계정은 각자 화면으로.
+// 휴대폰 번호(계정의 phone, JWT phone 클레임)가 없으면 번호 입력(/m/phone)부터. 그 화면만 needPhone = false.
 // 연결 목록은 RPC로만 (회원은 members 테이블을 읽을 수 없다)
-export async function requireMember() {
+export async function requireMember(needPhone = true) {
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
   if (!auth?.claims) redirect("/m/login");
   if (!isMemberAccount(auth.claims)) redirect("/admin");
+  if (needPhone && !auth.claims.phone) redirect("/m/phone");
   const { data, error } = await supabase.rpc("my_member_links");
   if (error) throw error;
   return {
     supabase,
+    claims: auth.claims, // 내 정보(/m/me)의 카카오 닉네임·사진: user_metadata
     memberships: data as { gym_id: string; gym_name: string; member_id: string; name: string; status: "active" | "paused" | "inactive"; hold_since: string | null }[], // hold_since: 열린 홀딩 시작일(KST 날짜)
   };
 }

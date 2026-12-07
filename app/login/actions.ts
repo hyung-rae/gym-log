@@ -27,3 +27,10 @@ export async function signOut() {
   await supabase.auth.signOut();
   redirect("/login");
 }
+
+// 첫 화면(/)의 계정 카드: 어느 계정이든 로그아웃하고 그 자리(두 갈래)로
+export async function signOutHome() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/");
+}

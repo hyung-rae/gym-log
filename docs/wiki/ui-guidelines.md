@@ -154,7 +154,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 
 - **새 항목 추가(등록)는 가운데 팝업 `FormDialog`** ([`app/form-dialog.tsx`](../../app/form-dialog.tsx)). 버튼은 `PageHeader` 오른쪽, 폼 필드만 children으로 넘긴다:
   ```tsx
-  <FormDialog label="회원 등록" title="회원 등록" action={createMember} openParam="new"
+  <FormDialog label="회원 추가" title="회원 추가" action={addMemberByCode} submitLabel="추가" openParam="new"
               error={<ErrorNote searchParams={searchParams} />}>
     <label className="label">이름<input className="input" name="name" required /></label>
   </FormDialog>
@@ -225,10 +225,13 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 
 ## 14. 회원 화면 (`/m`)
 
-회원이 자기 휴대폰에서 보는 화면. 관리 화면 셸 없이 `MemberHeader`(로고 + 로그아웃)와 `max-w-sm` 한 열로 만든다. 나머지(컴포넌트, 색, 글자 크기)는 관리 화면 규칙과 같다.
+회원이 자기 휴대폰에서 보는 화면. 관리 화면 셸도 상단 바도 없이 `max-w-sm` 한 열로 만든다 (2026-12-07 머리 제거). 시간표(`/m`) 맨 위 줄은 체육관(하나면 `h1` 이름, 여럿이면 전환 버튼) + 오른쪽 `outline` "내 정보", 로그아웃은 내 정보(`/m/me`) 맨 아래 `outline` 전체 폭 버튼. `/m/login`은 관리자 로그인과 같은 셸 밖 패턴(맨 위 `Gym Log` 홈 버튼). 나머지(컴포넌트, 색, 글자 크기)는 관리 화면 규칙과 같다.
 
 - **카카오 로그인 버튼만 예외**: 카카오 디자인 가이드 색(바탕 `#FEE500`, 글자 `rgba(0,0,0,.85)`, 말풍선 심벌)을 `style`로 지정한다 (`app/m/kakao-button.tsx`의 `KakaoButton`, 문구는 "카카오로 시작하기" 하나: 처음이면 가입). 다른 곳에서 hex 색을 쓰지 않는다.
 - 다른 회원의 이름·명단은 보이지 않는다. 회원에게는 숫자(남은 자리 등)만.
+- 내 정보(`/m/me`): 맨 위 카카오 프로필(사진 `size-12 rounded-full`, 없으면 첫 글자 `bg-accent` 원, 아래 `카카오 계정 · 번호`), 그 아래 `h2` 섹션 두 개(내 체육관 `ul.divide-y` 행 링크 · 내 회원 코드 `font-mono text-2xl` 4자씩 띄움, `app/m/me/member-code.tsx`)를 `Card size="sm"`에.
+- 휴대폰 번호(`/m/phone`): 셸 밖 패턴(제목 `text-xl font-bold` 질문형 + `Card` 폼), `type="tel"` `inputMode="numeric"`. 지금은 문구에 "인증"을 쓰지 않는다(POC).
+- 관리 화면 "회원 추가" 팝업의 회원 코드 칸은 `app/admin/members/member-code-check.tsx`: 입력 + `outline` [확인] 한 줄, 결과는 아래 한 줄(맞으면 emerald, 틀리면 `text-destructive`). 카카오 사진은 `<img>` 한 장(원격 이미지 설정을 두지 않는다).
 
 ## 15. 랜딩 (`/`)
 

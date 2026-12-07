@@ -13,7 +13,6 @@ import { addDays, dayStartISO, fmt, kstDay, mondayOf, parseDay } from "@/lib/tim
 import { STATUS, STATUS_TONE, fmtDay } from "@/app/admin/members/status";
 import { CanceledBadge } from "@/app/admin/classes/class-fields";
 import { bookClass, cancelClass } from "./actions";
-import { MemberHeader } from "./header";
 import { memberHref, type MemberView } from "./path";
 import { MyRecord } from "./record";
 
@@ -82,7 +81,7 @@ function ClassItem({ c, view, canBook, nowMs }: { c: Row; view: MemberView; canB
 async function Home({ searchParams }: PageProps<"/m">) {
   const sp = await searchParams;
   const { supabase, memberships } = await requireMember();
-  if (!memberships.length) redirect("/m/link");
+  if (!memberships.length) redirect("/m/me");
 
   const me = memberships.find((m) => m.gym_id === sp.gym) ?? memberships[0];
   const tab = sp.tab === "mine" ? "mine" : sp.tab === "record" ? "record" : "week";
@@ -108,21 +107,28 @@ async function Home({ searchParams }: PageProps<"/m">) {
 
   return (
     <main className="mx-auto max-w-sm space-y-3 p-4">
-      {memberships.length > 1 && (
-        <nav aria-label="체육관" className="flex flex-wrap gap-1.5">
-          {memberships.map((m) => (
-            <Button key={m.gym_id} asChild variant={tabVariant(m.gym_id === me.gym_id)}>
-              <Link href={memberHref({ gym: m.gym_id, tab, week: null })} aria-current={m.gym_id === me.gym_id ? "true" : undefined}>
-                {m.gym_name}
-              </Link>
-            </Button>
-          ))}
-        </nav>
-      )}
+      {/* 맨 위 줄: 체육관(하나면 이름, 여럿이면 전환) + 내 정보 (로그아웃은 내 정보 아래) */}
+      <div className="flex items-start justify-between gap-2">
+        {memberships.length > 1 ? (
+          <nav aria-label="체육관" className="flex flex-wrap gap-1.5">
+            {memberships.map((m) => (
+              <Button key={m.gym_id} asChild variant={tabVariant(m.gym_id === me.gym_id)}>
+                <Link href={memberHref({ gym: m.gym_id, tab, week: null })} aria-current={m.gym_id === me.gym_id ? "true" : undefined}>
+                  {m.gym_name}
+                </Link>
+              </Button>
+            ))}
+          </nav>
+        ) : (
+          <h1 className="truncate pt-1.5 text-base font-semibold">{me.gym_name}</h1>
+        )}
+        <Button asChild variant="outline" className="shrink-0">
+          <Link href="/m/me">내 정보</Link>
+        </Button>
+      </div>
 
       <Card size="sm">
         <CardContent className="space-y-1">
-        <p className="text-xs text-muted-foreground">{me.gym_name}</p>
         <p className="flex items-center gap-2 font-semibold">
           {me.name} 님<Badge variant="secondary" className={STATUS_TONE[holdSince ? "paused" : me.status]}>{holdSince ? "홀딩 중" : STATUS[me.status]}</Badge>
         </p>
@@ -202,7 +208,7 @@ async function Home({ searchParams }: PageProps<"/m">) {
 
       {tab !== "record" && <p className="text-xs text-muted-foreground">예약은 2주 앞까지, 취소는 수업 시작 전까지 할 수 있습니다.</p>}
       <Button asChild variant="ghost" className="w-full">
-        <Link href="/m/link">다른 체육관 연결</Link>
+        <Link href="/m/me">다른 체육관 등록 (내 회원 코드)</Link>
       </Button>
     </main>
   );
@@ -211,7 +217,6 @@ async function Home({ searchParams }: PageProps<"/m">) {
 export default function MemberHomePage(props: PageProps<"/m">) {
   return (
     <div className="min-h-dvh">
-      <MemberHeader />
       <Suspense fallback={<Loading />}>
         <Home {...props} />
       </Suspense>

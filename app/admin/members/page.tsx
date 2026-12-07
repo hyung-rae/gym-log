@@ -15,7 +15,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { fmtPhone, memberFilter, searchTerm } from "@/lib/form";
 import { requireGym } from "@/lib/gym";
-import { createMember } from "./actions";
+import { addMemberByCode } from "./actions";
+import { MemberCodeCheck } from "./member-code-check";
 import { PageHeader } from "@/app/page-header";
 import { addDays, fmt, kstDay } from "@/lib/time";
 import { passState, SOON_DAYS, type Pass } from "@/lib/membership";
@@ -80,14 +81,12 @@ async function MemberList({ searchParams }: PageProps<"/admin/members">) {
     <div className="space-y-4">
       <PageHeader title="회원" description={term || filter !== "all" ? `${term ? `‘${term}’ ` : ""}${FILTERS[filter]} ${members.length}명` : undefined}>
         {canWrite && (
-        <FormDialog label="회원 등록" title="회원 등록" action={createMember} openParam="new" error={<ErrorNote searchParams={searchParams} />}>
+        <FormDialog label="회원 추가" title="회원 추가" action={addMemberByCode} submitLabel="추가" openParam="new" error={<ErrorNote searchParams={searchParams} />}>
+          <MemberCodeCheck />
           <label className="label">
             이름
+            <span className="font-normal text-muted-foreground">실명. 휴대폰 번호는 회원이 앱에 입력한 번호가 들어갑니다.</span>
             <Input name="name" required />
-          </label>
-          <label className="label">
-            전화번호
-            <Input name="phone" type="tel" autoComplete="off" />
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="label">
@@ -203,7 +202,7 @@ async function MemberList({ searchParams }: PageProps<"/admin/members">) {
               <Link href="/admin/members" className="font-medium underline underline-offset-4">전체 보기</Link>
             </>
           ) : (
-            "아직 등록된 회원이 없습니다. 오른쪽 위 ‘회원 등록’으로 추가하세요."
+            "아직 회원이 없습니다. 회원 앱 ‘내 정보’의 회원 코드를 받아 오른쪽 위 ‘회원 추가’로 추가하세요."
           )}
         </p>
       )}

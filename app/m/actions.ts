@@ -4,10 +4,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireMember } from "@/lib/gym";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { done, failIf, text } from "@/lib/form";
 import { memberHref, type MemberView } from "./path";
 
-// 카카오 로그인 시작. 이메일 동의는 받지 않는다 (카카오 동의 항목에서 account_email 제외 + Supabase "Allow users without an email").
+// 카카오 로그인 시작. Supabase가 account_email을 항상 요청하므로 카카오 앱은 이메일을 선택 동의로 둔다 (+ Supabase "Allow users without an email"). docs/wiki/deployment.md 6
 // PKCE 검증값이 쿠키로 저장되므로 서버 액션에서 시작해야 콜백(/auth/callback)이 교환할 수 있다
 export async function signInWithKakao() {
   const supabase = await createClient();
@@ -28,13 +29,21 @@ export async function memberSignOut() {
   redirect("/m/login");
 }
 
-// 실패는 예외가 아니라 코드로 온다 (틀린 시도 기록이 롤백되지 않게): LNK01~04
-export async function redeemLinkCode(fd: FormData) {
-  const { supabase } = await requireMember();
-  const { data, error } = await supabase.rpc("redeem_link_code", { p_code: text(fd, "code") ?? "" });
-  failIf(error, "/m/link");
-  if (data !== "ok") redirect(`/m/link?error=${encodeURIComponent(String(data))}`);
-  done("/m", "linked");
+// 휴대폰 번호 저장 (계정 구조 #member-poc). 번호는 계정의 인증된 번호 자리(auth.users.phone)에 둔다:
+// 회원 코드 · 회원 추가 · 키오스크가 모두 그 번호만 읽으므로, 문자 인증을 붙일 때 이 함수만 바꾼다.
+// shortcut: 인증 없이 저장(phone_confirm) — 남의 번호도 넣을 수 있다. 실제 회원을 받기 전에 updateUser({ phone }) → 문자 → verifyOtp로 교체
+export async function saveMemberPhone(fd: FormData) {
+  const { supabase, claims } = await requireMember(false);
+  const digits = (text(fd, "phone") ?? "").replace(/\D/g, "");
+  if (!/^01[016789]\d{7,8}$/.test(digits)) redirect("/m/phone?error=PHN01");
+  const { error } = await createAdminClient().auth.admin.updateUserById(claims.sub, { phone: `+82${digits.slice(1)}`, phone_confirm: true });
+  // 같은 번호가 다른 계정에 있으면 Supabase가 코드 없이 500으로 거부한다 (2026-12-07 확인)
+  if (error) {
+    console.error("saveMemberPhone", error);
+    redirect("/m/phone?error=PHN02");
+  }
+  await supabase.auth.refreshSession(); // 새 phone 클레임이 담긴 토큰으로 (requireMember가 JWT를 본다)
+  done("/m/me", "phone_saved");
 }
 
 // 예약·취소. 회원·체육관은 RPC가 auth.uid()로 정한다 (classId만 받는다). 규칙 위반은 에러 코드로: MEM01·MEM03·CLS01·CLS03·CLS09·CLS10

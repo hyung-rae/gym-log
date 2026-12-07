@@ -16,9 +16,9 @@ gyms ─┬─< gym_staff >── auth.users
 | `gyms` | 체육관(테넌트) | `name` 비어 있으면 안 됨 |
 | `gym_staff` | 대표·직원·키오스크 소속 | PK `(gym_id, user_id)`, `role in ('owner','staff','kiosk')`, `name`(직원·기기 이름 1~40자), `last_seen_at`(키오스크 마지막 출석), `password_changed_at`(직원이 직접 바꾼 시각, null = 대표가 정한 초기 비밀번호). 키오스크는 업무 테이블 RLS를 통과하지 못하고 키오스크 RPC만 쓴다 |
 | `kiosk_pairings` | 키오스크 기기 연결 코드 | PK `code`(8자리, 0/O/1/I 제외), `user_id`(익명 기기, unique), 10분. 기기가 만들고 대표가 승인하면 지워진다. RPC로만 |
-| `invite_attempts` | 틀린 코드 시도 기록 | 회원 연결 코드·키오스크 승인을 합쳐 계정당 1시간 10회. 정책 없음, RPC 안에서만 |
-| `members` | 회원 | `name` 필수, `status in ('active','paused','inactive')`, `unique (gym_id, id)`, `unique (gym_id, phone)` (phone은 숫자만), `user_id`(카카오 회원 계정, `unique (gym_id, user_id)`, 연결 코드 RPC로만 변경), `birth_date`(1900-01-01 이후, 선택)·`gender`(`male`/`female`/null) |
-| `member_link_codes` | 회원 앱 연결 코드 | PK `code`(8자리), FK `(gym_id, member_id) → members` cascade, 24시간·1회용, 회원마다 사용 가능한 코드 1개. 직원만 읽기, 발급·사용은 RPC |
+| `invite_attempts` | 틀린 코드 시도 기록 | 대표의 회원 코드 확인·추가와 키오스크 승인을 합쳐 계정당 1시간 10회. 정책 없음, RPC 안에서만 |
+| `members` | 회원 | `name` 필수, `status in ('active','paused','inactive')`, `unique (gym_id, id)`, `unique (gym_id, phone)` (phone은 숫자만), `user_id`(카카오 회원 계정, **not null**, `unique (gym_id, user_id)`, 계정 삭제는 restrict. 회원 기록은 `add_member_by_code`로만 생기고 직원은 `user_id`·`gym_id`·`phone`을 바꾸지 못한다), `phone`(추가할 때 계정 번호 `auth.users.phone`을 `010…`으로 복사), `birth_date`(1900-01-01 이후, 선택)·`gender`(`male`/`female`/null) |
+| `member_codes` | 회원 코드 (2026-12-07, `20261207100000`) | PK `code`(8자리, 0/O/1/I 제외), `user_id`(카카오 회원, unique), 10분·1회용. 회원이 만들고 대표가 회원 추가에 쓰면 지워진다. RPC로만. (이전 `member_link_codes`는 없앰) |
 | `memberships` | 이용권(기간권) | `starts_on ≤ ends_on`, FK `(gym_id, member_id) → members` cascade, 내용 컬럼(`name`, 날짜, `memo`)만 수정 가능. 상태는 저장하지 않고 `lib/membership.ts`에서 계산 |
 | `membership_holds` | 홀딩 기록 | FK `(gym_id, membership_id) → memberships` cascade, `ends_on`(해제일) null = 홀딩 중, 이용권마다 열린 홀딩 1개. 직원만 읽기, 쓰기는 `start_hold`·`end_hold` RPC로만 |
 | `member_overview` (뷰) | 회원 목록·대시보드 | `security_invoker`(RLS 그대로). 회원 + `last_visit_at`, `no_visit_30d`, `has_valid_pass`, `pass_ends_on`, `passes`(JSON, 화면 배지용). 읽기만 |
@@ -50,16 +50,18 @@ gyms ─┬─< gym_staff >── auth.users
 | `approve_kiosk(code, name)` | security definer RPC | owner만. 코드의 기기를 이름과 함께 키오스크로 연결. 결과 코드를 **반환**(틀린 시도 기록이 롤백되지 않게): `ok`, 없음·만료 `KSK07`, 1시간 10회 초과 `KSK08`. 빈 이름은 `23514` |
 | `rename_gym_staff(user_id, name)` | security definer RPC | owner만. 직원·키오스크 이름 변경 |
 | `mark_password_changed()` | security definer RPC | 본인 `gym_staff.password_changed_at = now()` (직원이 비밀번호를 바꾼 뒤) |
-| `is_anonymous_account()` | 내부 함수 | JWT `is_anonymous`. 키오스크 기기 계정 판별 (`create_gym`·`redeem_link_code` 거부, `kiosk_request_pairing`은 이것만 허용) |
+| `is_anonymous_account()` | 내부 함수 | JWT `is_anonymous`. 키오스크 기기 계정 판별 (`create_gym` 거부, `kiosk_request_pairing`은 이것만 허용) |
 | `gym_staff_list()` / `remove_gym_staff(user_id)` | security definer RPC | owner만. 대표·직원·키오스크 목록(이메일·이름·마지막 출석·비밀번호 변경 시각) / 해제(owner는 해제 안 됨). 직원 계정 삭제는 서버 액션이 관리자 API로 auth 사용자를 지운다(cascade) |
-| `create_link_code(member_id)` / `unlink_member(member_id)` | security definer RPC | 그 회원 체육관의 owner만 (`42501`). 연결 코드 발급(이전 코드 삭제) / 연결 해제 |
-| `redeem_link_code(code)` | security definer RPC | 회원이 코드 입력. 결과 코드를 **반환**: `ok`, 없음·만료·사용됨 `LNK01`, 이미 연결 `LNK02`, 시도 초과 `LNK03`(키오스크 승인과 합산), 카카오 계정이 아니거나 직원·키오스크 `LNK04` |
-| `is_kakao_account()` | 내부 함수 | JWT `app_metadata.provider = 'kakao'`. 회원 계정 판별 (`create_gym`은 거부, `redeem_link_code`는 이것만 허용) |
+| `member_request_code()` | security definer RPC | 카카오 회원 계정만(`42501`), 휴대폰 번호가 없으면 `MCD04`. 10분짜리 회원 코드 `(code, expires_at)` 발급(이전 코드 교체) |
+| `member_code_lookup(code)` | security definer RPC | owner만. 추가 전 확인 `(result, nickname, phone_tail)`: 카카오 닉네임 · 번호 뒷자리. 코드는 쓰지 않는다 |
+| `add_member_by_code(code, name, birth_date, gender, memo)` | security definer RPC | owner만. 회원 기록 생성(번호는 계정 번호 복사) 후 코드 삭제. `(result, member_id)`, 결과 코드: `ok`, 없음·만료 `MCD01`, 이미 이 체육관 회원 `MCD02`, 시도 초과 `MCD03`(키오스크 승인과 합산) |
+| `member_code_owner(code)` · `local_phone(p)` | 내부 함수 | 두 RPC의 공통 검사(대표 · 시도 횟수 · 코드) / `8210…` → `010…` |
+| `is_kakao_account()` | 내부 함수 | JWT `app_metadata.provider = 'kakao'`. 회원 계정 판별 (`create_gym`은 거부, `member_request_code`는 이것만 허용) |
 | `member_classes(gym_id, from, to)` | security definer RPC | 연결된 회원만. 기간(8일 전부터, 한 번에 31일까지) 수업과 인원 수·내 예약 여부·휴강. 명단은 없음 |
 | `member_book(class_id)` / `member_cancel(class_id)` | security definer RPC | 회원 본인 예약·취소. `MEM01` 상태, `MEM03` 이용권(`has_valid_pass`), `CLS09` 이미 시작, `CLS10` 2주 넘음, 정원·휴강은 기존 트리거 |
 | `member_record(gym_id)` | security definer RPC | 연결된 회원 본인 기록(JSON): `passes`(최근 10개, 메모 제외), `checkins`(최근 30회), `classes`(시작한 수업 최근 20개, 참석·휴강), `month_checkins`(오늘 포함 30일)·`month_classes`·`month_attended`(`[오늘-30일, 오늘)` KST, 휴강 제외) |
 | `my_member_links()` | security definer RPC | 회원 본인의 연결 목록(체육관 이름, 회원 이름, 상태, 열린 홀딩 시작일 `hold_since`) |
-| `guard_member_user_id()` | 트리거 | `members.user_id`를 직접 insert/update로 바꾸거나 연결된 회원의 `gym_id`를 바꾸는 것 차단 (`42501`) |
+| `guard_member_user_id()` | 트리거 | 직원·대표의 `members` 직접 insert, `user_id`·`gym_id`·`phone` 변경 차단 (`42501`). 회원 기록은 `add_member_by_code`로만 |
 | `kiosk_find(last4)` / `kiosk_check_in(member_id)` | security definer RPC | 키오스크 계정만. 4자리 숫자가 아니면 `KSK01`, 다른 체육관 회원 `KSK02` |
 | `attend_to_checkin()` | 트리거 | 참석 체크 시 그날 출석이 없으면 수업 시각으로 출석 생성 |
 | `checkin_to_attend()` · `attend_booked_classes(gym, member, at)` | 트리거 · 내부 함수 | 출석 시각이 `[시작 30분 전, 끝)`인 휴강 아닌 예약 수업을 참석으로. `kiosk_check_in`의 `already`도 같은 함수를 부른다 |

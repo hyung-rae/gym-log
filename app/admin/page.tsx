@@ -50,7 +50,7 @@ export default async function Dashboard() {
       >
         {/* 데스크톱은 사이드바 "설정" 메뉴로 들어간다. 모바일 하단 탭은 4칸이라 여기 버튼으로 */}
         {role === "owner" && <Button asChild variant="outline" className="lg:hidden"><Link href="/admin/staff">직원·키오스크</Link></Button>}
-        {canWrite && <Button asChild variant="outline"><Link href="/admin/members?new">회원 등록</Link></Button>}
+        {canWrite && <Button asChild variant="outline"><Link href="/admin/members?new">회원 추가</Link></Button>}
         <Button asChild><Link href="/admin/attendance">{canWrite ? "출석 체크" : "출석 기록"}</Link></Button>
       </PageHeader>
 
