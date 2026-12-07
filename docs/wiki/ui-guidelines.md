@@ -28,13 +28,12 @@
 | 화면 탭 | 사이드바 오른쪽 본문 영역 맨 위 탭 줄: 뒤로·앞으로 + 탭. 모든 탭이 같은 모양이고 색으로만 구분한다: 선택 `bg-background border shadow-xs`, 비선택 `bg-muted text-muted-foreground` (`tabs.tsx` `TabBar`) | 없음 |
 | 내비게이션 | 왼쪽 **짙은 회색 떠 있는 사이드바**: 바탕에서 띄운(`my-2 ml-2`) `rounded-2xl bg-sidebar shadow-lg` 240px, 접으면 64px 아이콘 레일 (`sidebar.tsx`). 항목은 `nav.tsx` `SIDE_ITEM`(흐린 흰 글자, 호버·현재 메뉴 `bg-sidebar-accent`, 현재 메뉴는 `aria-current`로). 접기 버튼은 lucide `PanelLeftClose`/`PanelLeftOpen` | 하단 탭 4개 (`nav.tsx` `variant="tab"`) |
 | 서비스·체육관 | 사이드바 맨 위 `Gym Log` + 그 아래 로그인 계정의 체육관 | 상단 바 `Gym Log / 체육관` |
-| 경로 줄 | 본문 위 `메뉴 / 상세 제목` (`tabs.tsx` `Breadcrumbs`, 상세 제목은 `PageHeader`가 알린 탭 제목) | 없음 |
 | 본문 | `bg-background` 위 `Card`·`Table`, `max-w-6xl`, 좌우 `px-12` | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
 
 - **메뉴 추가**는 [`nav.tsx`](../../app/admin/nav.tsx)의 `NAV`에 `{ href, label, icon }` 한 줄. 사이드바·하단 탭·탭 기본 이름이 모두 여기서 나온다. 하단 탭은 4칸이라 5번째 메뉴부터는 모바일 구조를 먼저 정한다.
 - **owner 전용 설정 메뉴**는 `OWNER_NAV`(지금은 `직원·키오스크`). 사이드바 아래 "설정" 묶음으로 owner에게만 보이고(`layout.tsx` `OwnerNav`), 하단 탭에는 넣지 않는다. 모바일은 대시보드 버튼(`lg:hidden`)으로 들어간다.
 - 페이지 안에서 셸(사이드바·탭 바)을 다시 그리거나 `position: fixed` 요소를 새로 만들지 않는다.
-- **위계(위에 오는 순서)**: 등록 팝업(`FormDialog`, 화면 전체를 덮는 모달) > 토스트 > 탭 줄·사이드바·경로 줄·모바일 상하단 바 > 본문. 모달은 `FormDialog` 하나만 쓰고 새로 만들지 않는다.
+- **위계(위에 오는 순서)**: 등록 팝업(`FormDialog`, 화면 전체를 덮는 모달) > 토스트 > 탭 줄·사이드바·모바일 상하단 바 > 본문. 모달은 `FormDialog` 하나만 쓰고 새로 만들지 않는다.
 - **셸 밖 화면**(로그인·가입·온보딩)은 가운데 좁은 카드: `<main className="mx-auto mt-24 max-w-sm space-y-4 p-6">` (로그인·가입은 맨 위 가운데에 홈(`/`)으로 가는 `Gym Log` 텍스트 버튼(`Button variant="ghost"` + `text-base font-bold`)을 두고 `mt-12`) + 제목 `text-xl font-bold` + `Card` 폼. 다른 화면으로 가는 길·보조 행동은 텍스트 링크가 아니라 `Button variant="secondary"`(위에 `text-xs` 한 줄 안내).
 - **가입(`/signup`)은 퍼널**: 한 화면에 질문 하나(이메일 → 인증 코드 → 체육관 이름 → 비밀번호). 맨 위 4칸 진행 바(`bg-primary` / `bg-muted`, `aria-current="step"`) + `체육관 시작하기 · n/4`, 제목은 질문형(“~을 알려 주세요”), 첫 입력 `autoFocus`. 같은 단계의 보조 행동(다시 받기·이전)은 같은 폼 안 `formAction` + `formNoValidate` `variant="secondary"` 버튼으로, 주요 버튼을 DOM 앞에 둬 Enter가 주요 행동이 되게 한다.
 
@@ -138,6 +137,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
   - 카드: `<li className="card relative flex flex-col gap-3 transition-shadow hover:shadow-card">` + 제목 링크에 `.row-link`(카드 전체 클릭). 표와 같은 정보를 보이고, 빈 목록·“N개까지만” 안내는 `ViewSwitch` 밖에 한 번만 둔다.
 - **표는 `Table`** (`components/ui/table`, 가로 스크롤 래퍼 포함). 테두리 면이 필요하면 `<div className="rounded-xl border bg-card">`로 감싼다. 카드 안에 들어가는 짧은 목록(예약자, 오늘 출석)은 전환 없이 `ul.divide-y`.
 - 상세로 가는 목록은 첫 열 링크에 `.row-link` → 행 전체가 클릭된다. 행 안에 다른 버튼이 있으면 `row-link`를 쓰지 않는다(버튼이 가려짐).
+- **목록(또는 다른 상세)에서 상세로 가는 링크는 `TabLink`** (`app/admin/tabs.tsx`): 데스크톱은 새 화면 탭을 현재 탭 오른쪽에 열고, 같은 경로 탭이 이미 있으면 그 탭으로 간다. 모바일·Cmd/Ctrl·가운데 클릭은 보통 링크. 같은 화면 안의 이동(이전·다음 회차, 시간표 날짜, 필터)과 사이드바는 `Link`(현재 탭 안). 경로 줄(브레드크럼)은 두지 않는다: 목록으로 돌아가는 건 목록 탭이 한다. 상세 탭이 삭제 등으로 자기 목록으로 돌아오면 이미 열린 목록 탭으로 합쳐진다 (`tab-state.ts` `syncTab`).
 - 모바일에서 덜 중요한 열은 `hidden sm:table-cell`로 숨긴다. 이름·핵심 상태는 항상 보인다.
 - 긴 텍스트 열은 `min-w-0 truncate`, 숫자·날짜·전화번호 열은 `whitespace-nowrap`.
 - 한 번에 많이 불러오는 목록은 `limit`을 두고, 잘렸으면 “N개까지만 표시합니다. 검색으로 좁혀 주세요.”를 표 아래에 쓴다.

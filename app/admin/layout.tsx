@@ -4,7 +4,7 @@ import { signOut } from "@/app/login/actions";
 import { requireGym } from "@/lib/gym";
 import { Nav, NavLinks, OWNER_NAV, SIDE_ITEM } from "./nav";
 import { Sidebar } from "./sidebar";
-import { Breadcrumbs, TabBar } from "./tabs";
+import { TabBar } from "./tabs";
 import { Toaster } from "@/app/toaster";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -71,7 +71,7 @@ const logoutIcon = (
   </svg>
 );
 
-// 데스크톱(lg+): 왼쪽 사이드바(전체 높이) + 오른쪽(화면 탭 줄 → 경로 줄 → 본문). 모바일: 상단 바 + 하단 탭.
+// 데스크톱(lg+): 왼쪽 사이드바(전체 높이) + 오른쪽(화면 탭 줄 → 본문). 경로 줄은 없다: 목록→상세는 새 탭(TabLink). 모바일: 상단 바 + 하단 탭.
 export default function AppLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div className="lg:flex lg:h-dvh lg:flex-col">
@@ -121,12 +121,8 @@ export default function AppLayout({ children }: LayoutProps<"/admin">) {
             </form>
           </header>
 
-          <Suspense fallback={<div className="hidden h-11 shrink-0 lg:block" />}>
-            <Breadcrumbs />
-          </Suspense>
-
           <main className="flex-1 bg-background lg:overflow-y-auto">
-            <div className="mx-auto max-w-6xl px-4 pt-4 pb-20 lg:px-12 lg:pt-6 lg:pb-16">
+            <div className="mx-auto max-w-6xl px-4 pt-4 pb-20 lg:px-12 lg:pt-8 lg:pb-16">
               <Suspense fallback={null}>
                 <AccountNotice />
               </Suspense>

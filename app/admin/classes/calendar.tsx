@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TabLink } from "@/app/admin/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -128,7 +129,7 @@ function MonthGrid({ days, byDay, today, month }: GridProps & { month: string })
               <ul className="hidden min-w-0 space-y-px sm:block">
                 {list.slice(0, 3).map((c) => (
                   <li key={c.id}>
-                    <Link
+                    <TabLink
                       href={`/admin/classes/${c.id}`}
                       title={summary(c)}
                       className="flex min-w-0 items-center gap-1 rounded-md px-1 py-0.5 text-xs hover:bg-accent"
@@ -137,7 +138,7 @@ function MonthGrid({ days, byDay, today, month }: GridProps & { month: string })
                       <span className={`truncate ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>{c.title}</span>
                       {c.canceled_at && <span className="sr-only">휴강</span>}
                       {c.full && <span className="ml-auto size-1.5 shrink-0 rounded-full bg-red-500" title="마감" />}
-                    </Link>
+                    </TabLink>
                   </li>
                 ))}
                 {list.length > 3 && (
@@ -202,7 +203,7 @@ function TimeGrid({ days, byDay, today }: GridProps) {
                 return { ...c, s, e: Math.min(1440, s + c.duration_min) };
               }),
             ).map((c) => (
-              <Link
+              <TabLink
                 key={c.id}
                 href={`/admin/classes/${c.id}`}
                 title={`${hm(c.s)}–${hm(c.e % 1440)} ${summary(c)}`}
@@ -227,7 +228,7 @@ function TimeGrid({ days, byDay, today }: GridProps) {
                   {c.booked}
                   {c.capacity ? `/${c.capacity}` : ""}명{c.instructor && ` · ${c.instructor}`}
                 </span>
-              </Link>
+              </TabLink>
             ))}
           </div>
         ))}
@@ -253,7 +254,7 @@ function WeekList({ days, byDay, today }: GridProps) {
               <ul className="space-y-0.5">
                 {list.map((c) => (
                   <li key={c.id}>
-                    <Link href={`/admin/classes/${c.id}`} className="block rounded-md px-1.5 py-1 hover:bg-accent pointer-coarse:min-h-11">
+                    <TabLink href={`/admin/classes/${c.id}`} className="block rounded-md px-1.5 py-1 hover:bg-accent pointer-coarse:min-h-11">
                       <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
                         {hm(kstMinutes(c.starts_at))}
                         {c.canceled_at ? <CanceledBadge /> : c.full && <Full />}
@@ -263,7 +264,7 @@ function WeekList({ days, byDay, today }: GridProps) {
                         {c.booked}
                         {c.capacity ? `/${c.capacity}` : ""}명{c.instructor && ` · ${c.instructor}`}
                       </span>
-                    </Link>
+                    </TabLink>
                   </li>
                 ))}
               </ul>

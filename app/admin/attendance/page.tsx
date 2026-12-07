@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { PageSkeleton as Loading } from "@/app/skeletons";
-import Link from "next/link";
+import { TabLink } from "@/app/admin/tabs";
 import { ErrorNote } from "@/app/error-note";
 import { MemberSearch } from "@/app/member-search";
 import { PageHeader } from "@/app/page-header";
@@ -60,7 +60,7 @@ async function Attendance({ searchParams }: PageProps<"/admin/attendance">) {
             return (
               <li key={a.id} className="flex items-center gap-3 py-1">
                 <span className="text-muted-foreground tabular-nums">{fmt(a.checked_in_at, { timeStyle: "short" })}</span>
-                {m && <Link href={`/admin/members/${m.id}`} className="font-medium hover:underline">{m.name}</Link>}
+                {m && <TabLink href={`/admin/members/${m.id}`} className="font-medium hover:underline">{m.name}</TabLink>}
                 {canWrite && (
                 <form action={cancelCheckIn.bind(null, a.id)} className="ml-auto">
                   <SubmitButton variant="ghost" className="hover:text-destructive" confirm="이 출석 기록을 취소할까요?">

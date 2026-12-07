@@ -15,11 +15,24 @@ export function parseTabs(raw: unknown): TabState {
 }
 
 // 현재 탭이 지금 경로를 가리키게 맞춘다 (링크 이동은 현재 탭 안에서). 현재 탭이 없으면 새로 연다.
+// 상세 탭이 자기 목록으로 돌아왔는데(삭제 후, 사이드바) 그 목록 탭이 이미 있으면 상세 탭을 닫고 목록 탭으로 합친다
 export function syncTab(s: TabState, path: string, newId: string): TabState {
   const cur = s.tabs.find((t) => t.id === s.active);
   if (!cur) return { ...s, tabs: [...s.tabs, { id: newId, href: path }], active: newId };
   if (cur.href === path) return s;
+  const list = s.tabs.find((t) => t.id !== cur.id && t.href === path);
+  if (list && cur.href.startsWith(`${path}/`)) return { ...s, tabs: s.tabs.filter((t) => t.id !== cur.id), active: list.id };
   return { ...s, tabs: s.tabs.map((t) => (t.id === cur.id ? { ...t, href: path } : t)) };
+}
+
+// 목록→상세 링크: 새 탭을 현재 탭 바로 오른쪽에 연다. 같은 경로 탭이 이미 있으면 그 탭으로 (탭이 쌓이지 않게)
+export function openTab(s: TabState, path: string, newId: string): TabState {
+  const open = s.tabs.find((t) => t.href === path);
+  if (open) return { ...s, active: open.id };
+  const i = s.tabs.findIndex((t) => t.id === s.active);
+  const tabs = [...s.tabs];
+  tabs.splice(i < 0 ? tabs.length : i + 1, 0, { id: newId, href: path });
+  return { ...s, tabs, active: newId };
 }
 
 // 탭 닫기. 현재 탭이면 오른쪽(없으면 왼쪽) 탭으로, 마지막 탭이면 대시보드 새 탭으로. go = 이동할 경로

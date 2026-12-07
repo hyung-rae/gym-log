@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TabLink } from "@/app/admin/tabs";
 import { SubmitButton } from "@/app/submit-button";
 import { Card, CardContent, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
 import type { Supabase } from "@/lib/supabase/server";
@@ -53,9 +54,9 @@ export async function ClassHistory({ supabase, gymId, memberId, canWrite }: { su
             {upcoming.data!.map((c) => (
               <li key={c.id} className="flex items-center gap-2 py-1">
                 <span className="w-32 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{when(c.starts_at)}</span>
-                <Link href={`/admin/classes/${c.id}`} className={`min-w-0 truncate font-medium hover:underline ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>
+                <TabLink href={`/admin/classes/${c.id}`} className={`min-w-0 truncate font-medium hover:underline ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>
                   {c.title}
-                </Link>
+                </TabLink>
                 {c.canceled_at && <CanceledBadge />}
                 {/* 오늘 이미 참석한 예약은 지우면 참석 기록이 사라지므로 취소 대신 표시만. 휴강 수업은 DB가 거부(CLS03) */}
                 {attendedOf(c) ? (
@@ -89,9 +90,9 @@ export async function ClassHistory({ supabase, gymId, memberId, canWrite }: { su
             {recent.data!.map((c) => (
               <li key={c.id} className="flex items-center gap-2 py-1">
                 <span className="w-32 shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{when(c.starts_at)}</span>
-                <Link href={`/admin/classes/${c.id}`} className={`min-w-0 truncate hover:underline ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>
+                <TabLink href={`/admin/classes/${c.id}`} className={`min-w-0 truncate hover:underline ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>
                   {c.title}
-                </Link>
+                </TabLink>
                 <span className="ml-auto shrink-0 text-xs">
                   {c.canceled_at ? <CanceledBadge /> : attendedOf(c) ? <span className="text-emerald-700 dark:text-emerald-400">참석 ✓</span> : <span className="text-muted-foreground">불참</span>}
                 </span>

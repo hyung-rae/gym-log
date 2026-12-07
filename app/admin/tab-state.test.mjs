@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { closeTab, parseTabs, syncTab, EMPTY } from "./tab-state.ts";
+import { closeTab, openTab, parseTabs, syncTab, EMPTY } from "./tab-state.ts";
 
 const s = (hrefs, active = "a") => ({ tabs: hrefs.map((href, i) => ({ id: "abc"[i], href })), active, titles: {} });
 
@@ -44,4 +44,22 @@ test("저장값 검증: 내부 경로만 남긴다", () => {
   });
   assert.deepEqual(r, { tabs: [{ id: "a", href: "/ok" }], active: "", titles: {} });
   assert.deepEqual(parseTabs(null), EMPTY);
+});
+
+test("상세 탭이 자기 목록으로 돌아오면 이미 열린 목록 탭으로 합친다", () => {
+  const r = syncTab(s(["/admin/members", "/admin/members/7"], "b"), "/admin/members", "n");
+  assert.deepEqual(r.tabs.map((t) => t.href), ["/admin/members"]);
+  assert.equal(r.active, "a");
+  // 상세가 아닌 탭(대시보드)에서 목록으로 가면 합치지 않는다
+  const r2 = syncTab(s(["/admin/members", "/admin"], "b"), "/admin/members", "n");
+  assert.deepEqual(r2.tabs.map((t) => t.href), ["/admin/members", "/admin/members"]);
+});
+
+test("새 탭은 현재 탭 오른쪽에, 같은 경로 탭이 있으면 그 탭으로", () => {
+  const r = openTab(s(["/admin", "/admin/members", "/admin/classes"], "b"), "/admin/members/7", "n");
+  assert.deepEqual(r.tabs.map((t) => t.href), ["/admin", "/admin/members", "/admin/members/7", "/admin/classes"]);
+  assert.equal(r.active, "n");
+  const again = openTab(r, "/admin/members/7", "m");
+  assert.equal(again.tabs.length, 4);
+  assert.equal(again.active, "n");
 });

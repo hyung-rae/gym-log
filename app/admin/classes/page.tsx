@@ -1,6 +1,7 @@
 import { Fragment, Suspense } from "react";
 import { PageSkeleton as Loading } from "@/app/skeletons";
 import Link from "next/link";
+import { TabLink } from "@/app/admin/tabs";
 import { ErrorNote } from "@/app/error-note";
 import { FormDialog } from "@/app/form-dialog";
 import { ViewSwitch } from "@/app/view-switch";
@@ -111,9 +112,9 @@ async function ListView({ supabase, gymId, past, page, nav }: { supabase: Supaba
                     {c.canceled_at ? <CanceledBadge /> : full && <Badge variant="secondary" className="bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300">마감</Badge>}
                   </div>
                   <div className="min-w-0">
-                    <Link href={`/admin/classes/${c.id}`} className={`row-link block truncate text-base ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>
+                    <TabLink href={`/admin/classes/${c.id}`} className={`row-link block truncate text-base ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>
                       {c.title}
-                    </Link>
+                    </TabLink>
                     <div className="truncate text-xs text-muted-foreground">{c.instructor || "강사 미정"}</div>
                   </div>
                   <div className="mt-auto space-y-1.5">
@@ -157,9 +158,9 @@ async function ListView({ supabase, gymId, past, page, nav }: { supabase: Supaba
                       <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{fmt(c.starts_at, { dateStyle: "short", timeStyle: "short" })}</TableCell>
                       <TableCell>
                         <span className="flex items-center gap-2">
-                          <Link href={`/admin/classes/${c.id}`} className={`row-link min-w-0 truncate ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>
+                          <TabLink href={`/admin/classes/${c.id}`} className={`row-link min-w-0 truncate ${c.canceled_at ? "text-muted-foreground line-through" : ""}`}>
                             {c.title}
-                          </Link>
+                          </TabLink>
                           {c.canceled_at && <CanceledBadge />}
                         </span>
                       </TableCell>

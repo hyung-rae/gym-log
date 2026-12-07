@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore, type ComponentProps } from "react";
 import { ALL_NAV, isActive } from "./nav";
 import { buttonVariants } from "@/components/ui/button";
 import { icon } from "@/app/icons";
-import { EMPTY, closeTab, parseTabs, syncTab, type Tab, type TabState } from "./tab-state";
+import { EMPTY, closeTab, openTab, parseTabs, syncTab, type Tab, type TabState } from "./tab-state";
 
-// 노션식 화면 탭. 탭 = 경로 하나. 사이드바·본문 링크는 현재 탭 안에서 이동하고, 탭 전환은 router.push.
+// 노션식 화면 탭. 탭 = 경로 하나. 사이드바·본문 링크는 현재 탭 안에서 이동하고, 목록→상세 링크(TabLink)는 새 탭으로. 탭 전환은 router.push.
 // 탭 목록은 이 브라우저의 localStorage에 기억한다.
 // shortcut: 경로만 기억해 ?q= 검색어는 탭 전환 시 사라진다. 필요해지면 useSearchParams까지 저장.
 const KEY = "gym-log:admin-tabs"; // /admin 이동 전 탭(/, /members…)은 버린다
@@ -147,26 +147,22 @@ export function TabBar() {
   );
 }
 
-// 본문 위 경로 줄 (노션의 페이지 상단 바): 메뉴 › 상세 제목. 상세 제목은 페이지가 TabTitle로 알린 값
-export function Breadcrumbs() {
-  const pathname = usePathname();
-  const { titles } = useSyncExternalStore(subscribe, load, () => EMPTY);
-  const section = ALL_NAV.find((n) => isActive(pathname, n.href));
-  const detail = section && pathname !== section.href ? titles[pathname] : undefined;
+// 목록→상세 링크: 데스크톱(탭 줄이 보일 때)은 새 탭으로 연다 (같은 경로 탭이 있으면 그 탭으로).
+// 모바일(탭 줄 없음)·Cmd/Ctrl/Shift·가운데 클릭은 보통 링크
+export function TabLink({ href, onClick, ...props }: ComponentProps<typeof Link> & { href: string }) {
+  const router = useRouter();
   return (
-    <nav aria-label="현재 위치" className="hidden h-11 shrink-0 items-center gap-0.5 px-3 text-sm text-muted-foreground lg:flex">
-      {section && (
-        <Link href={section.href} className={buttonVariants({ variant: "ghost", size: "sm" }) + " gap-1.5 px-1.5"} aria-current={detail ? undefined : "page"}>
-          {icon(section.icon)}
-          {section.label}
-        </Link>
-      )}
-      {detail && (
-        <>
-          <span aria-hidden>/</span>
-          <span className="truncate px-1.5 text-foreground" aria-current="page">{detail}</span>
-        </>
-      )}
-    </nav>
+    <Link
+      href={href}
+      {...props}
+      onClick={(e) => {
+        onClick?.(e);
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        if (!window.matchMedia("(min-width: 64rem)").matches) return; // TabBar는 lg(64rem)부터 보인다
+        e.preventDefault();
+        save(openTab(load(), href.split("?")[0], newId()));
+        router.push(href);
+      }}
+    />
   );
 }
