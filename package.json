@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test lib/*.test.mjs supabase/tests/*.test.mjs",
+    "test": "node --test lib/*.test.mjs app/admin/*.test.mjs supabase/tests/*.test.mjs",
     "test:db": "node --test supabase/tests/*.test.mjs",
     "test:lib": "node --test lib/*.test.mjs",
     "test:unit": "node --test \"app/**/*.test.mjs\""

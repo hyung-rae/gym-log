@@ -53,7 +53,7 @@ async function profile(): Promise<Profile> {
   return { href: ME_HREF, name: name || staffId(email) || email.split("@")[0] };
 }
 
-// 공통 틀(app/shell.tsx) + 대표·직원 메뉴 + 화면 탭 줄. 목록→상세는 새 탭(TabLink)
+// 공통 틀(app/shell.tsx) + 대표·직원 메뉴 + 화면 탭 줄. 탭 여는 규칙은 tabs.tsx TabBar
 export default function AppLayout({ children }: LayoutProps<"/admin">) {
   const gym = (
     <Suspense fallback={<GymChip name={null} />}>

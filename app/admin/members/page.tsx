@@ -3,7 +3,6 @@ import { Select } from "@/app/select";
 import { Suspense } from "react";
 import { PageSkeleton as Loading } from "@/app/skeletons";
 import Link from "next/link";
-import { TabLink } from "@/app/admin/tabs";
 import { ErrorNote } from "@/app/error-note";
 import { FormDialog } from "@/app/form-dialog";
 import { SelectAll, SelectCheck, ViewSwitch } from "@/app/view-switch";
@@ -144,7 +143,7 @@ async function MemberList({ searchParams }: PageProps<"/admin/members">) {
                       {m.name[0]}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <TabLink href={`/admin/members/${m.id}`} className="row-link block truncate">{m.name}</TabLink>
+                      <Link href={`/admin/members/${m.id}`} className="row-link block truncate">{m.name}</Link>
                       <div className="truncate text-xs text-muted-foreground tabular-nums">{fmtPhone(m.phone) || "전화번호 없음"}</div>
                     </div>
                     <Badge variant="secondary" className={STATUS_TONE[m.status as keyof typeof STATUS_TONE]}>{STATUS[m.status as keyof typeof STATUS]}</Badge>
@@ -180,7 +179,7 @@ async function MemberList({ searchParams }: PageProps<"/admin/members">) {
                     <TableRow key={m.id} className="relative has-checked:bg-muted">
                       {canWrite && <TableCell><SelectCheck id={m.id} label={m.name} locked={locked(m)} /></TableCell>}
                       <TableCell>
-                        <TabLink href={`/admin/members/${m.id}`} className="row-link">{m.name}</TabLink>
+                        <Link href={`/admin/members/${m.id}`} className="row-link">{m.name}</Link>
                       </TableCell>
                       <TableCell className="hidden text-muted-foreground tabular-nums sm:table-cell">{fmtPhone(m.phone)}</TableCell>
                       <TableCell>

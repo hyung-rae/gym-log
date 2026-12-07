@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { PageSkeleton as Loading } from "@/app/skeletons";
 import Link from "next/link";
-import { TabLink } from "@/app/admin/tabs";
 import { notFound } from "next/navigation";
 import { ErrorNote } from "@/app/error-note";
 import { MemberSearch } from "@/app/member-search";
@@ -208,9 +207,9 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
                 </span>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <TabLink href={`/admin/members/${b.member_id}`} className="min-w-0 truncate font-medium hover:underline">
+                    <Link href={`/admin/members/${b.member_id}`} className="min-w-0 truncate font-medium hover:underline">
                       {b.members.name}
-                    </TabLink>
+                    </Link>
                     {/* 정지·만료 회원의 예약은 남기고 표시만 (PRD §8 결정 3). 참석 체크 시 출석은 기록되지 않는다 */}
                     {b.members.status !== "active" && (
                       <Badge variant="secondary" className={`shrink-0 ${STATUS_TONE[b.members.status]}`} title="참석 체크해도 출석은 기록되지 않습니다">

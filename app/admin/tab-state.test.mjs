@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { closeTab, openTab, parseTabs, syncTab, EMPTY } from "./tab-state.ts";
+import { addTab, closeTab, crossDetail, openTab, parseTabs, syncTab, EMPTY } from "./tab-state.ts";
 
 const s = (hrefs, active = "a") => ({ tabs: hrefs.map((href, i) => ({ id: "abc"[i], href })), active, titles: {} });
 
@@ -62,4 +62,26 @@ test("새 탭은 현재 탭 오른쪽에, 같은 경로 탭이 있으면 그 탭
   const again = openTab(r, "/admin/members/7", "m");
   assert.equal(again.tabs.length, 4);
   assert.equal(again.active, "n");
+});
+
+test("뒤에 열기(Cmd 클릭)는 현재 탭에 머물고, 같은 경로 탭이 있으면 아무것도 안 한다", () => {
+  const base = s(["/admin", "/admin/members"], "a");
+  const r = openTab(base, "/admin/members/7", "n", true);
+  assert.deepEqual(r.tabs.map((t) => t.href), ["/admin", "/admin/members/7", "/admin/members"]);
+  assert.equal(r.active, "a");
+  assert.equal(openTab(base, "/admin/members", "n", true), base);
+});
+
+test("+ 버튼은 같은 경로가 있어도 현재 탭 오른쪽에 새로 연다", () => {
+  const r = addTab(s(["/admin", "/admin/members"], "a"), "/admin", "n");
+  assert.deepEqual(r.tabs.map((t) => t.id), ["a", "n", "b"]);
+  assert.equal(r.active, "n");
+});
+
+test("상세에서 다른 종류의 상세로 갈 때만 새 탭", () => {
+  assert.equal(crossDetail("/admin/classes/1", "/admin/members/7"), true);
+  assert.equal(crossDetail("/admin/classes/1", "/admin/classes/2"), false); // 이전·다음 회차
+  assert.equal(crossDetail("/admin/members", "/admin/members/7"), false); // 목록→상세
+  assert.equal(crossDetail("/admin", "/admin/classes/1"), false); // 대시보드→상세
+  assert.equal(crossDetail("/admin/members/7", "/admin/classes"), false); // 상세→목록
 });

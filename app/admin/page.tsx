@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { TabLink } from "@/app/admin/tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/app/page-header";
@@ -88,7 +87,7 @@ export default async function Dashboard() {
               const pct = c.capacity ? Math.min(100, (booked / c.capacity) * 100) : 0;
               return (
                 <li key={c.id}>
-                  <TabLink
+                  <Link
                     href={`/admin/classes/${c.id}`}
                     className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted/50"
                   >
@@ -114,7 +113,7 @@ export default async function Dashboard() {
                         </div>
                       ) : null}
                     </div>
-                  </TabLink>
+                  </Link>
                 </li>
               );
             })}

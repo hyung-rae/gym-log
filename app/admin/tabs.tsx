@@ -1,17 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore, type ComponentProps } from "react";
 import { ALL_NAV, isActive } from "./nav";
 import { buttonVariants } from "@/components/ui/button";
 import { icon } from "@/app/icons";
 import { Spinner } from "@/app/submit-button";
-import { EMPTY, closeTab, openTab, parseTabs, syncTab, type Tab, type TabState } from "./tab-state";
+import { EMPTY, addTab, closeTab, crossDetail, openTab, parseTabs, syncTab, type Tab, type TabState } from "./tab-state";
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 
-// 노션식 화면 탭. 탭 = 경로 하나. 사이드바·본문 링크는 현재 탭 안에서 이동하고, 목록→상세 링크(TabLink)는 새 탭으로. 탭 전환은 router.push.
+// 노션식 화면 탭. 탭 = 경로 하나. 여는 규칙은 docs/wiki/ui-guidelines.md "화면 탭 열기 규칙": TabBar가 /admin 링크 클릭을 보고 정한다. 탭 전환은 router.push.
 // 탭 목록은 이 브라우저의 localStorage에 기억한다.
 // shortcut: 경로만 기억해 ?q= 검색어는 탭 전환 시 사라진다. 필요해지면 useSearchParams까지 저장.
 const KEY = "gym-log:admin-tabs"; // /admin 이동 전 탭(/, /members…)은 버린다
@@ -73,11 +72,35 @@ export function TabBar() {
     router.push(t.href);
   };
   const add = () => {
-    const s = load();
-    const t = { id: newId(), href: "/admin" };
-    save({ ...s, tabs: [...s.tabs, t] });
-    open(t);
+    save(addTab(load(), "/admin", newId()));
+    router.push("/admin");
   };
+
+  // 링크 클릭 → 탭 규칙. 캡처 단계라 Link가 이동하기 전에 탭을 정한다. 평소 클릭은 Link에 맡긴다(현재 탭)
+  useEffect(() => {
+    const handle = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.altKey || e.button > 1 || !(e.target instanceof Element)) return;
+      if (!window.matchMedia("(min-width: 64rem)").matches) return; // 탭 줄은 lg(64rem)부터 보인다
+      const a = e.target.closest("a");
+      if (!a || a.target || a.hasAttribute("download")) return;
+      const url = new URL(a.href);
+      if (url.origin !== location.origin || !url.pathname.startsWith("/admin")) return;
+      const cmd = e.button === 1 || e.metaKey || e.ctrlKey;
+      if (cmd) {
+        e.preventDefault(); // 브라우저 새 탭 대신 화면 탭. Shift까지 누르면 그 탭으로 간다
+        save(openTab(load(), url.pathname, newId(), !e.shiftKey));
+        if (e.shiftKey) router.push(url.pathname + url.search);
+      } else if (!e.shiftKey && crossDetail(location.pathname, url.pathname)) {
+        save(openTab(load(), url.pathname, newId()));
+      }
+    };
+    document.addEventListener("click", handle, true);
+    document.addEventListener("auxclick", handle, true);
+    return () => {
+      document.removeEventListener("click", handle, true);
+      document.removeEventListener("auxclick", handle, true);
+    };
+  }, [router]);
   const close = (id: string) => {
     const { state: next, go } = closeTab(load(), id, newId());
     save(next);
@@ -111,7 +134,7 @@ export function TabBar() {
             const selected = t.id === active;
             const menu = menuOf(t.href);
             const label = titles[t.href] ?? menu?.label ?? "새 탭";
-            // 탭을 눌렀거나 TabLink로 막 연 탭: 주소가 아직 따라오지 않았으면 불러오는 중
+            // 탭을 눌렀거나 링크로 막 연 탭: 주소가 아직 따라오지 않았으면 불러오는 중
             const loading = selected && t.href !== pathname;
             return (
               <SortableTab
@@ -183,26 +206,6 @@ function SortableTab({ id, className, ...props }: ComponentProps<"div"> & { id: 
       {...listeners}
       style={{ transform: transform ? `translate3d(${transform.x}px, 0, 0)` : undefined, transition }}
       className={`${className} ${isDragging ? "relative z-10 cursor-grabbing" : "cursor-grab"}`}
-    />
-  );
-}
-
-// 목록→상세 링크: 데스크톱(탭 줄이 보일 때)은 새 탭으로 연다 (같은 경로 탭이 있으면 그 탭으로).
-// 모바일(탭 줄 없음)·Cmd/Ctrl/Shift·가운데 클릭은 보통 링크
-export function TabLink({ href, onClick, ...props }: ComponentProps<typeof Link> & { href: string }) {
-  const router = useRouter();
-  return (
-    <Link
-      href={href}
-      {...props}
-      onClick={(e) => {
-        onClick?.(e);
-        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        if (!window.matchMedia("(min-width: 64rem)").matches) return; // TabBar는 lg(64rem)부터 보인다
-        e.preventDefault();
-        save(openTab(load(), href.split("?")[0], newId()));
-        router.push(href);
-      }}
     />
   );
 }
