@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ErrorNote } from "@/app/error-note";
+import { Hint } from "@/app/hint";
 import { MobileScreen } from "@/app/mobile-screen";
 import { SubmitButton } from "@/app/submit-button";
 import { signIn } from "./actions";
@@ -15,11 +16,12 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
       </div>
       <ErrorNote searchParams={searchParams} />
       <form action={signIn} className="flex flex-1 flex-col gap-3">
-        <label className="label">
-          이메일 또는 아이디
-          <Input name="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required />
-          <span className="font-normal text-muted-foreground">직원은 대표에게 받은 아이디를 입력합니다</span>
-        </label>
+        <div className="label">
+          <span className="flex items-center gap-1">
+            이메일 또는 아이디 <Hint label="이메일 또는 아이디">직원은 대표에게 받은 아이디를 입력합니다</Hint>
+          </span>
+          <Input name="email" aria-label="이메일 또는 아이디" autoComplete="username" autoCapitalize="none" spellCheck={false} required />
+        </div>
         <label className="label">
           비밀번호
           <Input name="password" type="password" autoComplete="current-password" minLength={6} required />

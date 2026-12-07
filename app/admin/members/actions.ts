@@ -32,7 +32,8 @@ export async function addMemberByCode(fd: FormData) {
   done(`/admin/members/${data!.member_id}`, "member_created");
 }
 
-// 추가 전 확인 (회원 추가 팝업의 [확인]): 카카오 닉네임 · 번호 뒷자리. 코드는 쓰지 않는다
+// 추가 전 확인 (회원 추가 팝업: 코드 8자리를 다 넣거나 [확인]): 카카오 닉네임 · 번호 뒷자리. 코드는 쓰지 않는다.
+// name은 이름 칸에 기본으로 채울 값 (카카오 닉네임, 없으면 null)
 export async function lookupMemberCode(code: string) {
   const { supabase } = await requireGym();
   const { data, error } = await supabase
@@ -40,7 +41,7 @@ export async function lookupMemberCode(code: string) {
     .single<{ result: string; nickname: string | null; phone_tail: string | null }>();
   if (error) return { ok: false as const, text: MESSAGES[error.code] ?? "처리 중 오류가 발생했습니다." };
   if (data.result !== "ok") return { ok: false as const, text: MESSAGES[data.result] };
-  return { ok: true as const, text: `${data.nickname ?? "이름 없음"} · 010-****-${data.phone_tail}` };
+  return { ok: true as const, text: `${data.nickname ?? "이름 없음"} · 010-****-${data.phone_tail}`, name: data.nickname };
 }
 
 // 성공 시에도 done()으로 이동: 이전 ?error= 를 URL에서 지운다
@@ -68,14 +69,13 @@ export async function deleteMembers(fd: FormData) {
 }
 
 // 이용권은 상품에서만 발급한다 (기획안 #plan-pass): 상품 · 시작일만 넣으면 DB(membership_from_product)가
-// 종료일 · 횟수를 상품에서 채운다. 이름을 비우면 상품 이름. 날짜 검증(2/31 등)은 DB date 형변환(22008)
+// 이름 · 종료일 · 횟수를 상품에서 채운다 (발급 폼에 이름 칸은 없다: 바꾸려면 발급 뒤 수정). 날짜 검증(2/31 등)은 DB date 형변환(22008)
 export async function createMembership(memberId: string, fd: FormData) {
   const { supabase, gymId } = await requireGym();
   const { error } = await supabase.from("memberships").insert({
     gym_id: gymId,
     member_id: memberId,
     product_id: text(fd, "product_id"),
-    name: text(fd, "name"),
     starts_on: text(fd, "starts_on"),
     memo: text(fd, "memo"),
   });
@@ -83,8 +83,12 @@ export async function createMembership(memberId: string, fd: FormData) {
   done(`/admin/members/${memberId}`, "pass_created");
 }
 
-// 발급 뒤에는 이름 · 날짜 · 메모만 고친다 (상품 · 횟수는 DB 권한이 없다)
-const passFields = (fd: FormData) => ({ name: text(fd, "name"), starts_on: text(fd, "starts_on"), ends_on: text(fd, "ends_on"), memo: text(fd, "memo") });
+// 발급 뒤에는 이름 · 날짜 · 메모 · 횟수(서비스 횟수)를 고친다 (상품은 DB 권한이 없다).
+// 횟수는 값이 올 때만 바꾼다: 횟수 제한 없는 이용권은 칸이 없고, 비워 보내도 제한이 풀리지 않는다
+const passFields = (fd: FormData) => {
+  const total_count = text(fd, "total_count");
+  return { name: text(fd, "name"), starts_on: text(fd, "starts_on"), ends_on: text(fd, "ends_on"), memo: text(fd, "memo"), ...(total_count ? { total_count } : {}) };
+};
 
 // member_id 조건: bind된 memberId가 실제 이용권 주인과 다르면 아무것도 바뀌지 않는다
 export async function updateMembership(memberId: string, id: string, fd: FormData) {

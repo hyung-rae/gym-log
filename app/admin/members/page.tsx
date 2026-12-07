@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageSkeleton as Loading } from "@/app/skeletons";
 import Link from "next/link";
 import { ErrorNote } from "@/app/error-note";
+import { Hint } from "@/app/hint";
 import { FormDialog } from "@/app/form-dialog";
 import { SelectAll, SelectCheck, ViewSwitch } from "@/app/view-switch";
 import { Badge } from "@/components/ui/badge";
@@ -84,11 +85,12 @@ async function MemberList({ searchParams }: PageProps<"/admin/members">) {
         {canWrite && (
         <FormDialog label="회원 추가" title="회원 추가" action={addMemberByCode} submitLabel="추가" openParam="new" error={<ErrorNote searchParams={searchParams} />}>
           <MemberCodeCheck />
-          <label className="label">
-            이름
-            <span className="font-normal text-muted-foreground">실명. 휴대폰 번호는 회원이 앱에 입력한 번호가 들어갑니다.</span>
-            <Input name="name" required />
-          </label>
+          <div className="label">
+            <span className="flex items-center gap-1">
+              이름 <Hint label="이름">실명. 회원 코드를 넣으면 카카오 이름이 채워지니 실명과 다르면 고쳐 주세요. 휴대폰 번호는 회원이 앱에 입력한 번호가 들어갑니다.</Hint>
+            </span>
+            <Input name="name" aria-label="이름" required />
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <label className="label">
               생년월일

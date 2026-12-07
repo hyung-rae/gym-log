@@ -2,22 +2,23 @@ import { Suspense } from "react";
 import { PageSkeleton as Loading } from "@/app/skeletons";
 import { ErrorNote } from "@/app/error-note";
 import { PageHeader } from "@/app/page-header";
-import { SubmitButton } from "@/app/submit-button";
 import { FormDialog } from "@/app/form-dialog";
 import { Hint } from "@/app/hint";
+import { MoreMenu } from "@/app/more-menu";
 import { MultiSelect } from "@/app/multi-select";
-import { Select } from "@/app/select";
 import { ViewSwitch } from "@/app/view-switch";
 import { InlineName } from "@/app/admin/inline-name";
-import { CARD_ACTIONS } from "@/app/admin/people";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireGym } from "@/lib/gym";
 import { passTerms } from "@/lib/membership";
+import { icon, paths } from "@/app/icons";
+import { CARD_LIST, ItemCard } from "@/app/admin/item-card";
 import { fmt } from "@/lib/time";
 import { createProduct, deleteProduct, renameProduct, setArchived, updateProduct } from "./actions";
+import { TermFields } from "./term-fields";
 
 const WEEKDAY = ["", "월", "화", "수", "목", "금", "토", "일"];
 
@@ -52,27 +53,48 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
   const issued = (p: (typeof products)[number]) => p.memberships[0]?.count ?? 0;
   const classCount = (p: (typeof products)[number]) => p.class_pass_products[0]?.count ?? 0;
 
-  const actions = (p: (typeof products)[number]) => (
-    <div className="flex justify-end gap-1">
-      <FormDialog label="수정" variant="ghost" title={`‘${p.name}’ 수정`} submitLabel="저장" action={updateProduct.bind(null, p.id)} error={<ErrorNote searchParams={searchParams} />}>
+  // 판매 상태는 배지, 바꾸기(판매 중지 · 다시 판매)와 수정 · 삭제는 "⋯" 메뉴. 수정 팝업은 메뉴가 보내는 이벤트로 열린다
+  const sale = (p: (typeof products)[number]) =>
+    p.archived_at ? <Badge variant="secondary">판매 중지</Badge> : <Badge variant="secondary" className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">판매 중</Badge>;
+  const usedBy = (p: (typeof products)[number]) => (classCount(p) ? `수업 ${classCount(p)}개에서 사용` : "연결된 수업 없음");
+  const menu = (p: (typeof products)[number]) => (
+    <>
+      <MoreMenu
+        label={p.name}
+        items={[
+          { label: "수정", event: `product-edit:${p.id}` },
+          // 판매 중지: 새로 발급만 막는다. 이미 준 이용권 · 수업 연결은 그대로
+          { label: p.archived_at ? "다시 판매" : "판매 중지", action: setArchived.bind(null, p.id, !p.archived_at) },
+          // 발급한 적 있는 상품은 DB도 삭제를 거부한다(23503): 메뉴에 두지 않는다
+          ...(issued(p) ? [] : [{ label: "삭제", action: deleteProduct.bind(null, p.id), confirm: `‘${p.name}’ 상품을 삭제할까요? 이 상품을 쓰도록 한 수업 연결도 함께 사라집니다.`, danger: true }]),
+        ]}
+      />
+      <FormDialog label="수정" openEvent={`product-edit:${p.id}`} title={`‘${p.name}’ 수정`} submitLabel="저장" action={updateProduct.bind(null, p.id)} error={<ErrorNote searchParams={searchParams} />}>
         {issued(p) > 0 && <p className="text-sm text-muted-foreground">이미 발급한 이용권 {issued(p)}건은 그대로입니다. 새로 발급하는 이용권부터 바뀝니다.</p>}
         <TermFields p={p} />
       </FormDialog>
-      <form action={setArchived.bind(null, p.id, !p.archived_at)}>
-        <SubmitButton variant="ghost">{p.archived_at ? "다시 판매" : "판매 중지"}</SubmitButton>
-      </form>
-      {/* 발급한 적 있는 상품은 DB도 삭제를 거부한다(23503) */}
-      {!issued(p) && (
-        <form action={deleteProduct.bind(null, p.id)}>
-          <SubmitButton variant="ghost" className="hover:text-destructive" confirm={`‘${p.name}’ 상품을 삭제할까요? 이 상품을 쓰도록 한 수업 연결도 함께 사라집니다.`}>
-            삭제
-          </SubmitButton>
-        </form>
-      )}
-    </div>
+    </>
   );
-  const state = (p: (typeof products)[number]) =>
-    p.archived_at ? <Badge variant="secondary">판매 중지</Badge> : <Badge variant="secondary" className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">판매 중</Badge>;
+
+  // 카드(ItemCard): 티켓 + 이름 · 조건 + 판매 배지 + ⋯ / 쓰는 수업. 판매 중지 상품은 아래에 따로 모으고 바탕을 흐리게
+  const cardList = (list: typeof products) => (
+    <ul className={CARD_LIST}>
+      {list.map((p) => (
+        <li key={p.id}>
+          <ItemCard
+            avatar={icon(paths.pass, "size-5")}
+            title={<InlineName action={renameProduct.bind(null, p.id)} name={p.name} label={p.name} />}
+            subtitle={passTerms(p)}
+            status={sale(p)}
+            menu={menu(p)}
+            muted={!!p.archived_at}
+          >
+            <span>{usedBy(p)}</span>
+          </ItemCard>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <div className="space-y-4">
@@ -100,23 +122,15 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
           id="products"
           toolbar={<h2 className="font-semibold">상품 {products.length}개</h2>}
           cards={
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {products.map((p) => (
-                <li key={p.id}>
-                  <Card size="sm" className="h-full">
-                    <CardContent className="flex h-full flex-col gap-1">
-                      <div className="flex items-center gap-2">
-                        <InlineName action={renameProduct.bind(null, p.id)} name={p.name} label={p.name} />
-                        <span className="ml-auto shrink-0">{state(p)}</span>
-                      </div>
-                      <p className="text-sm">{passTerms(p)}</p>
-                      <p className="text-xs text-muted-foreground tabular-nums">발급 {issued(p)}건 · 쓰는 수업 {classCount(p)}개</p>
-                      <div className={`${CARD_ACTIONS} col-start-auto mt-auto`}>{actions(p)}</div>
-                    </CardContent>
-                  </Card>
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-3">
+              {cardList(products.filter((p) => !p.archived_at))}
+              {products.some((p) => p.archived_at) && (
+                <>
+                  <h3 className="pt-2 text-sm font-medium text-muted-foreground">판매 중지 {products.filter((p) => p.archived_at).length}개</h3>
+                  {cardList(products.filter((p) => p.archived_at))}
+                </>
+              )}
+            </div>
           }
           table={
             <div className="rounded-xl border bg-card">
@@ -125,19 +139,19 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
                   <TableRow>
                     <TableHead>이름</TableHead>
                     <TableHead>조건</TableHead>
-                    <TableHead className="hidden sm:table-cell">발급 · 쓰는 수업</TableHead>
+                    <TableHead className="hidden sm:table-cell">쓰는 수업</TableHead>
                     <TableHead>상태</TableHead>
                     <TableHead><span className="sr-only">관리</span></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {products.map((p) => (
-                    <TableRow key={p.id}>
+                    <TableRow key={p.id} className={p.archived_at ? "bg-muted/60 text-muted-foreground" : undefined}>
                       <TableCell className="min-w-40"><InlineName action={renameProduct.bind(null, p.id)} name={p.name} label={p.name} /></TableCell>
-                      <TableCell className="whitespace-nowrap">{passTerms(p)}</TableCell>
-                      <TableCell className="hidden whitespace-nowrap text-muted-foreground tabular-nums sm:table-cell">{issued(p)}건 · {classCount(p)}개</TableCell>
-                      <TableCell>{state(p)}</TableCell>
-                      <TableCell className="w-0">{actions(p)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">{passTerms(p)}</TableCell>
+                      <TableCell className="hidden whitespace-nowrap text-muted-foreground tabular-nums sm:table-cell">{usedBy(p)}</TableCell>
+                      <TableCell>{sale(p)}</TableCell>
+                      <TableCell className="w-0">{menu(p)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -151,29 +165,6 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
         </p>
       )}
     </div>
-  );
-}
-
-// 기간 · 횟수 칸 (추가 · 수정 같음)
-type Terms = { duration_months: number | null; duration_days: number | null; total_count: number | null };
-function TermFields({ p }: { p?: Terms }) {
-  return (
-    <>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="label">
-          기간
-          <Input name="duration" type="number" min={1} max={3650} required defaultValue={p ? (p.duration_months ?? p.duration_days ?? 1) : 1} />
-        </label>
-        <label className="label">
-          단위
-          <Select name="unit" defaultValue={p?.duration_days ? "days" : "months"} options={[{ value: "months", label: "개월" }, { value: "days", label: "일" }]} />
-        </label>
-      </div>
-      <label className="label">
-        총 횟수 <span className="font-normal text-muted-foreground">비우면 기간 안에 횟수 제한 없이 씁니다</span>
-        <Input name="total_count" type="number" min={1} max={1000} placeholder="제한 없음" defaultValue={p?.total_count ?? undefined} />
-      </label>
-    </>
   );
 }
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { ErrorNote } from "@/app/error-note";
+import { Hint } from "@/app/hint";
 import { MobileScreen } from "@/app/mobile-screen";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -122,11 +123,12 @@ function CodeStep({ email, resent, searchParams }: { email: string; resent: bool
       <form action={verifyCode} className={FORM}>
         <input type="hidden" name="email" value={email} />
         <input type="hidden" name="resend" value="1" />
-        <label className="label">
-          인증 코드
-          <Input className="text-center font-mono tracking-widest" name="token" inputMode="numeric" autoComplete="one-time-code" maxLength={10} placeholder="123456" autoFocus required />
-          <span className="font-normal text-muted-foreground">메일이 안 보이면 스팸함도 확인해 주세요. 이 기기에서 메일을 열었다면 메일의 링크를 눌러도 됩니다.</span>
-        </label>
+        <div className="label">
+          <span className="flex items-center gap-1">
+            인증 코드 <Hint label="인증 코드">메일이 안 보이면 스팸함도 확인해 주세요. 이 기기에서 메일을 열었다면 메일의 링크를 눌러도 됩니다.</Hint>
+          </span>
+          <Input className="text-center font-mono tracking-widest" name="token" aria-label="인증 코드" inputMode="numeric" autoComplete="one-time-code" maxLength={10} placeholder="123456" autoFocus required />
+        </div>
         <SubmitButton className="mt-auto w-full">인증하기</SubmitButton>
         <div className="grid grid-cols-2 gap-2">
           <SubmitButton formAction={sendCode} formNoValidate variant="secondary">
@@ -162,11 +164,12 @@ function PasswordStep({ email, gym, searchParams }: { email: string; gym: GymInf
         </div>
         {/* 비밀번호 관리자가 이메일과 짝지어 저장하도록 */}
         <input type="email" name="username" value={email} autoComplete="username" readOnly hidden />
-        <label className="label">
-          비밀번호
-          <Input name="password" type="password" autoComplete="new-password" minLength={6} aria-describedby="pw-hint" autoFocus required />
-          <span id="pw-hint" className="font-normal text-muted-foreground">6자 이상</span>
-        </label>
+        <div className="label">
+          <span className="flex items-center gap-1">
+            비밀번호 <Hint label="비밀번호">6자 이상</Hint>
+          </span>
+          <Input name="password" aria-label="비밀번호" type="password" autoComplete="new-password" minLength={6} autoFocus required />
+        </div>
         <label className="label">
           비밀번호 확인
           <Input name="password_confirm" type="password" autoComplete="new-password" minLength={6} required />

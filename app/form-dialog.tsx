@@ -19,6 +19,7 @@ export function FormDialog({
   error,
   openParam,
   variant,
+  openEvent,
   children,
 }: {
   label: string;
@@ -28,6 +29,7 @@ export function FormDialog({
   error?: React.ReactNode;
   openParam?: string; // 이 쿼리(?new 등)로 들어오면 바로 연다
   variant?: "ghost"; // 목록 행의 수정 버튼(+ 아이콘 없음)
+  openEvent?: string; // 주면 여는 버튼 없이, 이 이름의 window 이벤트가 오면 연다 ("⋯" 메뉴 MoreMenu의 수정)
   children: React.ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -55,6 +57,12 @@ export function FormDialog({
     window.history.replaceState(null, "", url);
     open();
   }, [openParam]);
+
+  useEffect(() => {
+    if (!openEvent) return;
+    window.addEventListener(openEvent, open);
+    return () => window.removeEventListener(openEvent, open);
+  }, [openEvent]);
 
   // 실패 redirect(?error=)는 검색어가 바뀌어 페이지가 다시 마운트되므로 팝업이 닫히고 입력값이 사라진다.
   // 제출할 때 값을 잠깐 두었다가, 다시 마운트됐을 때 ?error면 팝업을 다시 열고 값을 되돌린다.
@@ -85,6 +93,7 @@ export function FormDialog({
 
   return (
     <>
+      {!openEvent && (
       <Button type="button" variant={variant} onClick={open}>
         {!variant && (
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="size-3.5" aria-hidden>
@@ -93,6 +102,7 @@ export function FormDialog({
         )}
         {label}
       </Button>
+      )}
 
       <dialog
         ref={dialog}

@@ -1,4 +1,5 @@
 import { DatePicker } from "@/app/date-picker";
+import { Hint } from "@/app/hint";
 import { MoreSummary } from "@/app/more-summary";
 import { FormCheck } from "@/app/form-check";
 import { Select } from "@/app/select";
@@ -14,6 +15,7 @@ import { passState, passTerms, usageLine, type Pass } from "@/lib/membership";
 import { fmt } from "@/lib/time";
 import { createMembership, deleteMembership, endHold, startHold, updateMembership } from "../actions";
 import { fmtDay, PASS_TONE } from "../status";
+import { PassDates } from "./pass-dates";
 
 export type Hold = { id: string; starts_on: string; ends_on: string | null }; // ends_on: 해제일, null = 홀딩 중
 export type PassRow = Pass & {
@@ -82,14 +84,12 @@ export function PassSection({
             상품
             <Select name="product_id" defaultValue={products[0].id} options={products.map((p) => ({ value: p.id, label: `${p.name} (${passTerms(p)})` }))} />
           </label>
-          <label className="label">
-            시작일 <span>종료일 · 횟수는 상품대로 정해집니다</span>
+          <div className="label" role="group" aria-label="시작일">
+            <span className="flex items-center gap-1">
+              시작일 <Hint label="시작일">종료일 · 횟수는 상품대로 정해집니다</Hint>
+            </span>
             <DatePicker name="starts_on" defaultValue={today} required />
-          </label>
-          <label className="label">
-            이름 <span>비우면 상품 이름</span>
-            <Input name="name" />
-          </label>
+          </div>
           <label className="label">
             메모
             <Textarea name="memo" rows={2} />
@@ -98,18 +98,21 @@ export function PassSection({
         )}
         </CardAction>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
       {hold && !canWrite ? (
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">{fmtDay(hold.starts_on)}부터 홀딩 중입니다.</p>
       ) : hold ? (
         <form action={endHold.bind(null, memberId)} className="flex flex-wrap items-end gap-2 rounded-md bg-amber-50 p-3 text-sm dark:bg-amber-950">
           <p className="mr-auto self-center text-amber-800 dark:text-amber-200">
-            {fmtDay(hold.starts_on)}부터 홀딩 중입니다. 해제하면 멈춘 일수만큼 종료일이 미뤄집니다.
+            {fmtDay(hold.starts_on)}부터 홀딩 중입니다. 해제하면 멈춘 일수만큼 쓰던 이용권 모두의 종료일이 미뤄집니다.
           </p>
-          <label className="label">
-            해제일 <span className="text-xs text-muted-foreground">이날부터 다시 이용</span>
+          {/* 도움말 버튼이 label 안에 있으면 버튼이 라벨 대상이 되므로 div + 그룹 이름 */}
+          <div className="label" role="group" aria-label="해제일">
+            <span className="flex items-center gap-1">
+              해제일 <Hint label="해제일">이날부터 다시 이용</Hint>
+            </span>
             <DatePicker name="on" min={hold.starts_on} max={today} defaultValue={today} required />
-          </label>
+          </div>
           <SubmitButton>홀딩 해제</SubmitButton>
         </form>
       ) : (
@@ -117,10 +120,12 @@ export function PassSection({
           <details className="text-sm">
             <MoreSummary className="text-muted-foreground">홀딩 시작</MoreSummary>
             <form action={startHold.bind(null, memberId)} className="flex flex-wrap items-end gap-2 pt-2">
-              <label className="label">
-                시작일 <span className="text-xs text-muted-foreground">이날부터 이용 안 함</span>
+              <div className="label" role="group" aria-label="시작일">
+                <span className="flex items-center gap-1">
+                  시작일 <Hint label="시작일">이날부터 이용 안 함</Hint>
+                </span>
                 <DatePicker name="on" max={today} defaultValue={today} required />
-              </label>
+              </div>
               <SubmitButton variant="outline" confirm="홀딩하는 동안 회원 상태가 정지로 바뀌어 출석할 수 없습니다. 계속할까요?">
                 홀딩 시작
               </SubmitButton>
@@ -135,11 +140,11 @@ export function PassSection({
           const list = uses.get(p.id) ?? [];
           const line = usage(p, list);
           return (
-            <li key={p.id}>
+            <li key={p.id} className="py-3 first:pt-0 last:pb-0">
               <details>
-                <MoreSummary className="gap-3 py-1.5">{rowSummary(p, state)}</MoreSummary>
+                <MoreSummary className="gap-3">{rowSummary(p, state)}</MoreSummary>
                 {/* 사용 내역: 어느 수업에 썼나 (기획안 #plan-use 6) */}
-                <ul className="space-y-0.5 pb-2 text-xs text-muted-foreground tabular-nums">
+                <ul className="space-y-0.5 py-2 text-xs text-muted-foreground tabular-nums">
                   {list.map((u) => (
                     <li key={u.class_id} className={u.counted ? undefined : "line-through"}>
                       {fmt(u.starts_at, { dateStyle: "short", timeStyle: "short" })} {u.title}
@@ -149,27 +154,27 @@ export function PassSection({
                   {!list.length && <li>이 이용권으로 잡은 예약이 없습니다.</li>}
                 </ul>
                 {canWrite && (
-                <form action={updateMembership.bind(null, memberId, p.id)} className="grid gap-3 pb-3 pt-1 sm:grid-cols-2">
+                <form action={updateMembership.bind(null, memberId, p.id)} className="grid gap-3 pb-2 pt-1 sm:grid-cols-3">
                   <FormCheck rule="pass" />
                   <label className="label">
                     이름
                     <Input name="name" defaultValue={p.name} required />
                   </label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <label className="label">
-                      시작일
-                      <DatePicker name="starts_on" defaultValue={p.starts_on} required />
-                    </label>
-                    <label className="label">
-                      종료일
-                      <DatePicker name="ends_on" defaultValue={p.ends_on} required />
-                    </label>
-                  </div>
-                  <label className="label sm:col-span-2">
+                  <PassDates starts_on={p.starts_on} ends_on={p.ends_on} />
+                  {/* 서비스 횟수: 10회 → 12회처럼 늘려 준다. 횟수 제한 없는 이용권에는 칸이 없다 */}
+                  {p.total_count != null && (
+                    <div className="label">
+                      <span className="flex items-center gap-1">
+                        횟수 <Hint label="횟수">서비스로 더 주려면 늘려 주세요. 지금까지 {list.filter((u) => u.counted).length}회 사용</Hint>
+                      </span>
+                      <Input name="total_count" aria-label="횟수" type="number" min={1} max={1000} defaultValue={p.total_count} required />
+                    </div>
+                  )}
+                  <label className={`label ${p.total_count != null ? "sm:col-span-2" : "sm:col-span-3"}`}>
                     메모
                     <Textarea name="memo" rows={2} defaultValue={p.memo ?? ""} />
                   </label>
-                  <div className="flex gap-2 sm:col-span-2">
+                  <div className="flex gap-2 sm:col-span-3">
                     <SubmitButton>저장</SubmitButton>
                     <SubmitButton
                       variant="destructive"
@@ -184,17 +189,22 @@ export function PassSection({
                 </form>
                 )}
               </details>
-              {line && <p className="pb-1.5 text-xs text-muted-foreground tabular-nums">{line}</p>}
-              {p.memo && <p className="pb-1.5 text-xs text-muted-foreground">{p.memo}</p>}
-              {p.membership_holds.map((h) => (
-                <p key={h.id} className="pb-1.5 text-xs text-muted-foreground tabular-nums">
-                  홀딩 {fmtDay(h.starts_on)} ~ {h.ends_on ? `${fmtDay(h.ends_on)} 해제 (${holdDays(h)}일 연장)` : "홀딩 중"}
-                </p>
-              ))}
+              {/* 이용권에 딸린 줄(횟수 · 메모 · 홀딩 이력)은 제목 줄에 붙이고, 이용권 사이는 넓게 */}
+              {(line || p.memo || !!p.membership_holds.length) && (
+                <div className="mt-1 space-y-0.5 text-xs text-muted-foreground tabular-nums">
+                  {line && <p>{line}</p>}
+                  {p.memo && <p>{p.memo}</p>}
+                  {p.membership_holds.map((h) => (
+                    <p key={h.id}>
+                      홀딩 {fmtDay(h.starts_on)} ~ {h.ends_on ? `${fmtDay(h.ends_on)} 해제 (${holdDays(h)}일 연장)` : "홀딩 중"}
+                    </p>
+                  ))}
+                </div>
+              )}
             </li>
           );
         })}
-        {!passes.length && <li className="py-2 text-muted-foreground">이용권이 없습니다.{canWrite && " ‘이용권 추가’로 상품에서 발급해 주세요."}</li>}
+        {!passes.length && <li className="text-muted-foreground">이용권이 없습니다.{canWrite && " ‘이용권 추가’로 상품에서 발급해 주세요."}</li>}
       </ul>
       </CardContent>
     </Card>

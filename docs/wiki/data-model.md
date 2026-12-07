@@ -20,9 +20,10 @@ gyms ─┬─< gym_staff >── auth.users
 | `members` | 회원 | `name` 필수, `status in ('active','paused','inactive')`, `unique (gym_id, id)`, `unique (gym_id, phone)` (phone은 숫자만), `user_id`(카카오 회원 계정, **not null**, `unique (gym_id, user_id)`, 계정 삭제는 restrict. 회원 기록은 `add_member_by_code`로만 생기고 직원은 `user_id`·`gym_id`·`phone`을 바꾸지 못한다), `phone`(추가할 때 계정 번호 `auth.users.phone`을 `010…`으로 복사), `birth_date`(1900-01-01 이후, 선택)·`gender`(`male`/`female`/null) |
 | `member_codes` | 회원 코드 (2026-12-07, `20261207100000`) | PK `code`(8자리, 0/O/1/I 제외), `user_id`(카카오 회원, unique), 10분·1회용. 회원이 만들고 대표가 회원 추가에 쓰면 지워진다. RPC로만. (이전 `member_link_codes`는 없앰) |
 | `pass_products` | 이용권 상품 (2026-12-07, `20261207150000`) | 대표가 만든다. `name`(1~40자), 기간 `duration_months` 또는 `duration_days` 중 하나 필수, `total_count`(총 횟수) 선택(주 횟수는 2026-12-07에 없앰, `20261207200000`), `archived_at`(판매 중지). 직원은 읽기만. 발급된 상품은 지울 수 없다(23503) |
-| `memberships` | 회원 이용권 = 상품에서 발급 | `product_id` 필수(FK `(gym_id, product_id) → pass_products`). 발급할 때 `membership_from_product`가 상품의 이름(비우면)·`total_count`를 복사하고 종료일을 비우면 기간으로 계산한다(판매 중지 상품은 `PAS01`). `starts_on ≤ ends_on`, FK `(gym_id, member_id) → members` cascade, 내용 컬럼(`name`, 날짜, `memo`)만 수정 가능(상품·횟수는 발급 뒤 고정). 상태는 저장하지 않고 `lib/membership.ts`에서 계산 |
+| `memberships` | 회원 이용권 = 상품에서 발급 | `product_id` 필수(FK `(gym_id, product_id) → pass_products`). 발급할 때 `membership_from_product`가 상품의 이름(비우면)·`total_count`를 복사하고 종료일을 비우면 기간으로 계산한다(판매 중지 상품은 `PAS01`). `starts_on ≤ ends_on`, FK `(gym_id, member_id) → members` cascade, 내용 컬럼(`name`, 날짜, `memo`)과 `total_count`(서비스 횟수, 2026-12-07 `20261207240000`)만 수정 가능(상품은 발급 뒤 고정). 상태는 저장하지 않고 `lib/membership.ts`에서 계산 |
 | `membership_holds` | 홀딩 기록 | FK `(gym_id, membership_id) → memberships` cascade, `ends_on`(해제일) null = 홀딩 중, 이용권마다 열린 홀딩 1개. 직원만 읽기, 쓰기는 `start_hold`·`end_hold` RPC로만 |
 | `member_overview` (뷰) | 회원 목록·대시보드 | `security_invoker`(RLS 그대로). 회원 + `last_visit_at`, `no_visit_30d`, `has_valid_pass`, `pass_ends_on`, `passes`(JSON, 화면 배지용). 읽기만 |
+| `class_series_ending` (뷰) | 곧 끝나는 반복 수업 알림 (대시보드 · 수업 화면) | `security_invoker`(RLS 그대로). 반복 수업(`series_id`)마다 휴강 아닌 마지막 회차 한 줄(`last_class_id`, `title`, `last_starts_at`). 그 뒤에 같은 이름의 수업이 있으면 빠지고, 개인 수업(PT)은 없다. 기간은 화면이 거른다. 읽기만 |
 | `attendances` | 입장 출석 | FK `(gym_id, member_id) → members` cascade, 활성 회원만 insert 가능 |
 | `classes` | 수업 일정 | `starts_at` 필수, `duration_min > 0`, `capacity > 0` 또는 null(무제한), `canceled_at` null = 정상 / 값 = 휴강, `series_id` 같은 값 = 같은 반복 수업(부모 테이블 없음). `kind` `group`(그룹) / `private`(개인 수업 = PT, 정원 1·강사 필수 `CLS12`). `instructor_id` → `gym_staff (gym_id, user_id)`, 직원만(대표 · 키오스크 아님, `CLS11`, `20261207190000`), 강사를 지우면 null. `instructor`(글자)는 이제 지워진 강사 이름 기록용 |
 | `class_pass_products` | 수업이 쓸 수 있는 이용권 상품 | PK `(class_id, product_id)`, 두 복합 FK cascade. 반복 수업은 RPC가 모든 회차에 넣는다 |
@@ -50,7 +51,7 @@ gyms ─┬─< gym_staff >── auth.users
 | `can_write(gym_id)` | 함수 (security definer) | 그 체육관의 owner인가. 업무 테이블 쓰기 정책과 직원용 RPC(`is_member_staff` 경유)가 쓴다 |
 | `kiosk_request_pairing()` | security definer RPC | 익명 기기만. 10분짜리 연결 코드 `(code, expires_at)` 발급(이전 코드 교체). 이미 연결된 기기면 `KSK06` |
 | `approve_kiosk(code, name)` | security definer RPC | owner만. 코드의 기기를 이름과 함께 키오스크로 연결. 결과 코드를 **반환**(틀린 시도 기록이 롤백되지 않게): `ok`, 없음·만료 `KSK07`, 1시간 10회 초과 `KSK08`. 빈 이름은 `23514` |
-| `rename_gym_staff(user_id, name)` | security definer RPC | owner만. 직원·키오스크 이름 변경 |
+| `rename_gym_staff(user_id, name)` | security definer RPC | owner만. 직원·키오스크 이름과 대표 본인 이름 변경 (다른 대표는 못 바꿈, `20261207220000`). 1~40자 |
 | `mark_password_changed()` | security definer RPC | 본인 `gym_staff.password_changed_at = now()` (직원이 비밀번호를 바꾼 뒤) |
 | `is_anonymous_account()` | 내부 함수 | JWT `is_anonymous`. 키오스크 기기 계정 판별 (`create_gym` 거부, `kiosk_request_pairing`은 이것만 허용) |
 | `gym_staff_list()` / `remove_gym_staff(user_id)` | security definer RPC | owner만. 대표·직원·키오스크 목록(이메일·이름·마지막 출석·비밀번호 변경 시각) / 해제(owner는 해제 안 됨). 직원 계정 삭제는 서버 액션이 관리자 API로 auth 사용자를 지운다(cascade) |
@@ -67,7 +68,7 @@ gyms ─┬─< gym_staff >── auth.users
 | `kiosk_find(last4)` / `kiosk_check_in(member_id)` | security definer RPC | 키오스크 계정만. 4자리 숫자가 아니면 `KSK01`, 다른 체육관 회원 `KSK02` |
 | `attend_to_checkin()` | 트리거 (security definer) | 참석 체크 시 그날 출석이 없으면 수업 시각으로 출석 생성. 강사(직원)가 켜도 출석이 생기도록 definer (`20261207150000`) |
 | `membership_from_product()` | 트리거 (security definer) | 이용권 발급 때 상품 값 복사 · 종료일 계산. 다른 체육관 상품 `23503`, 판매 중지 `PAS01` |
-| `check_class_instructor()` | 트리거 | 강사는 그 체육관 직원(`CLS11`, 대표는 `20261207190000`부터 제외), 개인 수업은 강사 필수(`CLS12`). 강사 삭제·체육관 삭제 cascade는 건너뜀 |
+| `check_class_instructor()` | 트리거 | 강사는 그 체육관 대표 · 직원(`CLS11`, `20261207190000`이 대표를 뺐다가 `20261207220000`이 되돌림), 개인 수업은 강사 필수(`CLS12`). 강사 삭제·체육관 삭제 cascade는 건너뜀 |
 | `keep_instructor_name()` | 트리거 (`gym_staff` 삭제 전) | 지워지는 강사의 수업에 이름을 `classes.instructor` 글자로 남긴다 |
 | `is_class_instructor(class_id)` | 함수 (security definer) | 내가 그 수업의 강사인가. 예약·상품 연결 RLS용 |
 | `checkin_to_attend()` · `attend_booked_classes(gym, member, at)` | 트리거 · 내부 함수 | 출석 시각이 `[시작 30분 전, 끝)`인 휴강 아닌 예약 수업을 참석으로. `kiosk_check_in`의 `already`도 같은 함수를 부른다 |
@@ -78,10 +79,10 @@ gyms ─┬─< gym_staff >── auth.users
 | `pass_use_count(membership_id, week_start?)` | 함수 (invoker, authenticated) | 이용권 사용 횟수 = 그 이용권 예약 중 돌려주지 않았고(`waived`) 휴강 아닌 수업. 시작 전 취소는 행이 지워져 빠지고, 노쇼는 남는다. `week_start`(월요일)를 주면 그 주(KST) 수업만 |
 | `pick_pass(class_id, member_id)` → `(membership_id, reason)` | 함수 (invoker, authenticated) | 수업 날짜(KST)에 유효하고 수업이 받는 상품(`class_pass_products`)인 이용권 중 총 횟수가 남은 것, 종료일 가까운 것부터. reason `ok`·`none`·`used_up`. 예약 트리거·`member_book`·`member_classes`가 쓰고, 대표·강사 화면의 넘침 경고에도 쓴다 |
 | `booking_pass()` | 트리거 (definer) | 예약 insert 전에 그 회원의 이용권 행을 `for no key update`로 잠그고(같은 회원 동시 예약 직렬화, 잠금 순서 수업 → 이용권) `membership_id`를 자동으로 채운다. 직접 준 이용권이 그 회원 것이 아니면 `23503`. 대표·강사 예약은 넘쳐도 되고 쓸 이용권이 없으면 null(차감 없음) |
-| `gym_instructors()` | security definer RPC | 같은 체육관 직원 (user_id, 표시 이름), 대표 · 직원이 부른다. 수업 강사 고르기 · 시간표 강사 필터용 (`20261207170000`, 대표 제외는 `20261207190000`) |
+| `gym_instructors()` | security definer RPC | 같은 체육관 대표 · 직원 (user_id, 표시 이름, 대표가 먼저. `20261207220000`), 대표 · 직원이 부른다. 수업 강사 고르기 · 시간표 강사 필터용 (`20261207170000`) |
 | `class_instructor_name()` · `staff_rename_classes()` | 트리거 (definer) | `classes.instructor`(글자)를 강사 표시 이름(`staff_display_name`: 직원 이름 → 계정 이름 → 이메일 앞부분)으로 맞춘다. 강사를 비우면 null, 강사 없이 넣은 글자는 그대로, 직원 이름을 바꾸면 따라간다. 강사 직원 삭제(FK set null)는 건너뛰어 이름이 남는다("강사 지정 필요") |
 | `has_valid_pass(member_id)` | 함수 (invoker) | 오늘(KST)을 포함하는 이용권이 있는가. `member_overview`가 목록 필터와 `kiosk_check_in`의 `MEM03`에 쓴다 (회원 예약은 `pick_pass`). invoker라 RLS 범위 안에서만 보인다(키오스크·회원 계정이 직접 부르면 항상 false) |
-| `start_hold(member_id, on)` / `end_hold(member_id, on)` | security definer RPC | owner만 (`is_member_staff` → `can_write`). 시작: 그날 유효한 이용권에 홀딩 기록 + `status = paused` (`HLD01` 유효 이용권 없음, `HLD02` 이미 홀딩, `HLD03` 활성 아님, `HLD04` 미래). 해제: 미룬 일수(해제일 − 시작일)만큼 홀딩한 이용권 종료일과, 홀딩 시작 뒤에 시작하는 이용권(재등록)의 시작·종료일을 미루고 `status = active` (`HLD05` 홀딩 아님, `HLD06` 해제일 범위). `on` null = 오늘 |
+| `start_hold(member_id, on)` / `end_hold(member_id, on)` | security definer RPC | owner만 (`is_member_staff` → `can_write`). 시작: 그날 유효한 **이용권 모두**에 홀딩 기록(이용권마다 1건, 2026-12-07 `20261207230000`: 전에는 먼저 시작한 하나만이라 헬스 + PT를 같이 쓰면 나머지가 멈춘 일수를 잃었다) + `status = paused` (`HLD01` 유효 이용권 없음, `HLD02` 이미 홀딩, `HLD03` 활성 아님, `HLD04` 미래). 해제: 미룬 일수(해제일 − 시작일)만큼 홀딩한 이용권 종료일과, 홀딩 시작 뒤에 시작하는 이용권(재등록)의 시작·종료일을 미루고 `status = active` (`HLD05` 홀딩 아님, `HLD06` 해제일 범위). `on` null = 오늘 |
 | `guard_hold_status()` | 트리거 | 홀딩 중인 회원의 `status`를 직접 바꾸는 것 차단 (`HLD07`). 해제는 `end_hold`로만 |
 | `pass_ends_on(member_id)` | 함수 (invoker) | 이용 종료일: 오늘 이후 끝나는 이용권 중 가장 늦은 종료일 |
 | `kst_today()` | 함수 | 오늘 날짜(KST) |

@@ -1,4 +1,5 @@
 import { AddressField } from "@/app/address-field";
+import { Hint } from "@/app/hint";
 import { Input } from "@/components/ui/input";
 import { fmtPhone } from "@/lib/form";
 import type { GymInfo } from "@/lib/gym-info";
@@ -11,11 +12,12 @@ export function GymFields({ gym, autoFocus }: { gym?: Partial<GymInfo> | null; a
         체육관 이름
         <Input name="gym_name" defaultValue={gym?.name} autoComplete="organization" maxLength={50} placeholder="예: 강남 피트니스" autoFocus={autoFocus} required />
       </label>
-      <label className="label">
-        대표 번호
-        <Input name="gym_phone" defaultValue={fmtPhone(gym?.phone ?? null)} type="tel" inputMode="tel" autoComplete="tel" pattern="[0-9 \-]{8,14}" maxLength={14} placeholder="예: 02-123-4567" aria-describedby="phone-hint" required />
-        <span id="phone-hint" className="font-normal text-muted-foreground">매장 전화나 대표 휴대폰 번호</span>
-      </label>
+      <div className="label">
+        <span className="flex items-center gap-1">
+          대표 번호 <Hint label="대표 번호">매장 전화나 대표 휴대폰 번호</Hint>
+        </span>
+        <Input name="gym_phone" aria-label="대표 번호" defaultValue={fmtPhone(gym?.phone ?? null)} type="tel" inputMode="tel" autoComplete="tel" pattern="[0-9 \-]{8,14}" maxLength={14} placeholder="예: 02-123-4567" required />
+      </div>
       <AddressField address={gym?.address} detail={gym?.detail} />
     </>
   );

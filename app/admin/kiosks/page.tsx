@@ -2,11 +2,13 @@ import { Suspense } from "react";
 import { PageSkeleton as Loading } from "@/app/skeletons";
 import { ErrorNote } from "@/app/error-note";
 import { PageHeader } from "@/app/page-header";
-import { SubmitButton } from "@/app/submit-button";
 import { FormDialog } from "@/app/form-dialog";
 import { SelectAll, SelectCheck, ViewSwitch } from "@/app/view-switch";
 import { InlineName } from "@/app/admin/inline-name";
-import { CARD_ACTIONS, CARD_GRID, type Row } from "@/app/admin/people";
+import { CARD_LIST, ItemCard } from "@/app/admin/item-card";
+import { type Row } from "@/app/admin/people";
+import { icon, paths } from "@/app/icons";
+import { MoreMenu } from "@/app/more-menu";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -54,22 +56,18 @@ async function Kiosks({ searchParams }: PageProps<"/admin/kiosks">) {
           toolbar={<h2 className="font-semibold">기기 {kiosks.length}대</h2>}
           select={{ ids: kiosks.map((k) => k.user_id), action: removeKiosks, noun: "키오스크 기기", unit: "대", verb: "해제" }}
           cards={
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className={CARD_LIST}>
               {kiosks.map((k) => (
                 <li key={k.user_id}>
-                  <Card size="sm" className="h-full has-checked:ring-2 has-checked:ring-primary">
-                    <CardContent className={CARD_GRID}>
-                      <SelectCheck id={k.user_id} label={label(k)} />
-                      <InlineName action={renameKiosk.bind(null, k.user_id)} name={k.name ?? ""} label={label(k)} />
-                      <div className="col-start-2 space-y-0.5 text-xs text-muted-foreground tabular-nums">
-                        <p>{fmt(k.created_at, { dateStyle: "medium" })} 연결</p>
-                        <p>{lastSeen(k)}</p>
-                      </div>
-                      <div className={CARD_ACTIONS}>
-                        <KioskActions k={k} />
-                      </div>
-                    </CardContent>
-                  </Card>
+                  <ItemCard
+                    check={<SelectCheck id={k.user_id} label={label(k)} />}
+                    avatar={icon(paths.kiosk, "size-5")}
+                    title={<InlineName action={renameKiosk.bind(null, k.user_id)} name={k.name ?? ""} label={label(k)} />}
+                    subtitle={`${fmt(k.created_at, { dateStyle: "medium" })} 연결`}
+                    menu={<KioskMenu k={k} />}
+                  >
+                    <span className="truncate">{k.last_seen_at ? `마지막 출석 ${lastSeen(k)}` : lastSeen(k)}</span>
+                  </ItemCard>
                 </li>
               ))}
             </ul>
@@ -93,10 +91,10 @@ async function Kiosks({ searchParams }: PageProps<"/admin/kiosks">) {
                       <TableCell className="min-w-40"><InlineName action={renameKiosk.bind(null, k.user_id)} name={k.name ?? ""} label={label(k)} /></TableCell>
                       <TableCell className="hidden whitespace-nowrap text-muted-foreground tabular-nums sm:table-cell">{fmt(k.created_at, { dateStyle: "medium" })}</TableCell>
                       <TableCell className="whitespace-nowrap text-muted-foreground tabular-nums">
-                        {k.last_seen_at ? fmt(k.last_seen_at, { dateStyle: "short", timeStyle: "short" }) : "아직 없음"}
+                        {lastSeen(k)}
                       </TableCell>
-                      <TableCell className="w-0 align-top">
-                        <KioskActions k={k} />
+                      <TableCell className="w-0">
+                        <KioskMenu k={k} />
                       </TableCell>
                     </TableRow>
                   ))}
@@ -116,22 +114,23 @@ async function Kiosks({ searchParams }: PageProps<"/admin/kiosks">) {
 }
 
 const label = (k: Row) => k.name ?? "이름 없는 기기"; // 이름을 받기 전(예전 초대 코드)에 연결된 기기
-// 이 기기에서 회원이 마지막으로 출석 체크한 시각 (기기가 실제로 쓰이는지 보는 용도)
-const lastSeen = (k: Row) => (k.last_seen_at ? `마지막 출석 ${fmt(k.last_seen_at, { dateStyle: "short", timeStyle: "short" })}` : "아직 이 기기로 받은 출석이 없습니다");
+// 이 기기에서 회원이 마지막으로 출석 체크한 시각 (기기가 실제로 쓰이는지 보는 용도). 카드 · 표가 같은 글자
+const lastSeen = (k: Row) => (k.last_seen_at ? fmt(k.last_seen_at, { dateStyle: "short", timeStyle: "short" }) : "아직 받은 출석 없음");
 
-// 카드 아래와 표 마지막 열에 같은 모양으로 둔다: 오른쪽 해제 (이름은 이름 자리에서 바로 고친다)
-function KioskActions({ k }: { k: Row }) {
+// 카드와 표 마지막 열의 "⋯": 해제 (이름은 이름 자리에서 바로 고친다)
+function KioskMenu({ k }: { k: Row }) {
   return (
-    <div className="mt-auto flex justify-end">
-      <form action={removeKiosk.bind(null, k.user_id)}>
-        <SubmitButton
-          variant="ghost" className="hover:text-destructive"
-          confirm={`‘${label(k)}’ 기기를 해제할까요? 이 태블릿은 더 이상 출석을 받을 수 없고, 다시 쓰려면 새로 연결해야 합니다.`}
-        >
-          해제
-        </SubmitButton>
-      </form>
-    </div>
+    <MoreMenu
+      label={label(k)}
+      items={[
+        {
+          label: "해제",
+          action: removeKiosk.bind(null, k.user_id),
+          confirm: `‘${label(k)}’ 기기를 해제할까요? 이 태블릿은 더 이상 출석을 받을 수 없고, 다시 쓰려면 새로 연결해야 합니다.`,
+          danger: true,
+        },
+      ]}
+    />
   );
 }
 

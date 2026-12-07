@@ -100,6 +100,8 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 | 주의·일시중지 | amber | 정지 회원 |
 | 위험·실패·마감 | red / `destructive` | 삭제, 에러, 정원 마감 |
 
+- **화면 위 주의 안내**(직원이 조치해야 하는 일: 강사 지정 필요, 곧 끝나는 반복 수업): `PageHeader`·`ErrorNote` 아래에 `<p className="rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">` 한 줄. 무엇이 몇 개인지 + 할 일을 적고, 대상은 `font-medium underline underline-offset-4` 링크. 닫기 버튼은 없다(조치하면 사라진다).
+
 - 토큰으로 안 되는 특수한 곳만 `neutral-*`을 쓰고, 그때는 `dark:` 짝을 함께 쓴다. 의미색도 `dark:` 짝 필수.
 - 모양: shadcn 기본을 따른다. 버튼·입력 `rounded-md`, 카드 `rounded-xl`, 배지 둥근 알약(Badge 기본). 알약 버튼·`rounded-2xl` 면은 쓰지 않는다.
 - 그림자: Card의 `shadow-xs ring-1`, 팝업·스낵바·선택된 탭(`shadow-card`)만. 새 그림자를 만들지 않는다.
@@ -120,12 +122,12 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 | `Button asChild` + `Link` | 버튼 모양 링크. 트리거처럼 `Button`을 못 쓰는 곳은 `buttonVariants({ variant })` |
 | `SubmitButton` | 폼 제출. `Button`을 감싸 같은 `variant`/`size`를 받는다 (7절) |
 | `Input` / `Textarea` | 텍스트 입력. 선택·날짜는 아래 컴포넌트를 쓴다 |
-| `.label` (CSS) | `<label className="label">라벨 <Input …/></label>` 처럼 입력을 감싸는 세로형 라벨. 힌트는 `<span className="font-normal text-muted-foreground">` (행간은 `.label > span`이 `leading-normal`로). 힌트가 길어 라벨을 두 줄로 만들면(이용권 상품 추가의 "예약할 수 있는 반복 수업") 라벨 옆 `Hint`(`app/hint.tsx`, (?) 툴팁: 마우스는 올리면, 터치는 누르면, 팝업 안에서도 보임)로 옮긴다. 버튼이 `<label>` 안에 있으면 라벨 대상이 버튼이 되므로 그 칸은 `<div className="label">` + 입력에 `aria-label` |
+| `.label` (CSS) | `<label className="label">라벨 <Input …/></label>` 처럼 입력을 감싸는 세로형 라벨. **라벨의 부연설명은 글줄로 두지 않고 라벨 옆 `Hint`**(`app/hint.tsx`, (?) 툴팁: 마우스는 올리면, 터치는 누르면, 팝업 안에서도 보임)에 넣는다(2026-12-07 결정: 폼을 짧게). 모양은 `<span className="flex items-center gap-1">라벨 <Hint label="라벨">설명</Hint></span>` (툴팁이 있는 라벨과 없는 라벨의 높이가 같다: 나란한 칸의 입력이 어긋나지 않는다). 버튼이 `<label>` 안에 있으면 라벨 대상이 버튼이 되므로 그 칸은 `<div className="label">` + 입력에 `aria-label`(달력처럼 `aria-label`을 못 받는 부품은 `role="group" aria-label`). 칸끼리의 관계를 설명해야 하면 툴팁 대신 폼 아래 **요약 문장**(`<p aria-live="polite" className="rounded-md bg-muted p-3 text-sm text-muted-foreground">`, 입력을 따라 바뀜. 예: 이용권 상품 `app/admin/products/term-fields.tsx`) |
 | `Card` + `CardHeader`·`CardTitle`·`CardDescription`·`CardAction`·`CardContent` | 내용 묶음. 목록 카드는 `size="sm"` |
 | `Badge` + 톤 | 상태 표시. 회원 상태는 `STATUS_TONE` ([`members/status.ts`](../../app/admin/members/status.ts)) |
 | `Table` … `TableCell` / `.row-link` | 목록 표 (아래 6절) |
 | `Skeleton` | 로딩 자리표시 |
-| `Select`·`Popover` | `app/select.tsx`·`app/multi-select.tsx`·`app/date-picker.tsx`·`app/hint.tsx` 안에서만 쓴다 (7절). 예외: 회원 사이드바 체육관 전환 드롭다운(`MemberGyms`)은 링크 목록이라 `Popover` |
+| `Select`·`Popover` | `app/select.tsx`·`app/multi-select.tsx`·`app/date-picker.tsx`·`app/hint.tsx`·`app/more-menu.tsx` 안에서만 쓴다 (7절). 예외: 회원 사이드바 체육관 전환 드롭다운(`MemberGyms`)은 링크 목록이라 `Popover` |
 
 새 공통 패턴이 3곳 이상에서 반복되면 그때 컴포넌트나 `globals.css` 클래스로 올린다.
 
@@ -137,10 +139,20 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
   ```
   - 표 셀 여백은 `components/ui/table.tsx`가 정한다(2026-12-07): 머리 `h-11 px-4`, 셀 `px-4 py-3`. 화면에서 셀마다 패딩을 덧붙이지 않는다.
   - 전환 버튼은 toolbar 줄 오른쪽. 고른 보기는 `id`별로 이 브라우저에 기억한다(localStorage). 한 화면에 목록이 여럿이면 같은 `id`를 주어 함께 바뀌게 한다. 목록 제목은 toolbar로(직원 `id="staff"`, 키오스크 `id="kiosks"`).
-  - 행마다 수정·삭제가 있는 목록(직원, 키오스크)은 같은 액션 컴포넌트를 카드 아래(`mt-auto`)와 표 마지막 열(`<div className="min-w-60">`)에 둔다(행 동작만, 이름 수정은 이름 자리에서). 이 목록은 상세 화면이 없어 `.row-link`·hover 그림자를 쓰지 않는다. 카드는 썸네일 없이 `grid-cols-[auto_1fr]` 두 열(`CARD_GRID`, `app/admin/people.ts`): 1열 체크, 2열 이름(직원은 오른쪽 비밀번호 배지) → `text-xs` 정보 줄(키오스크: 연결일·마지막 출석, 직원: 아이디·추가일) → 맨 아래 동작 줄. 정보 줄은 이름 글자 선에 맞추고, 동작 줄은 `-mx-2.5`로 고스트 버튼 글자를 이름 선·카드 오른쪽 끝에 맞춘다. 두 목록 모두 골라서 일괄 처리(키오스크 해제, 직원은 아이디 계정만 삭제 `deleteStaffs`, 이메일로 합류한 예전 직원은 체크가 잠긴다). 기기·아이디 직원 이름은 `InlineName`(`app/admin/inline-name.tsx`)으로 그 자리에서 고친다: 글자처럼 보이는 입력칸(호버·포커스 때만 테두리, 아이콘 없음), Enter·바깥 클릭 저장, Esc 되돌리기, 비우거나 그대로면 저장 안 함. 그래서 키오스크 행의 액션은 오른쪽 해제 하나, 직원은 왼쪽 `<details>` 비밀번호 재설정 + 오른쪽 삭제. 이메일로 합류한 예전 직원은 이름을 고치지 않는다(본인 계정).
+  - **관리 카드 `ItemCard`**(`app/admin/item-card.tsx`, 2026-12-07): 상세 화면이 없는 관리 목록(이용권 상품 · 직원 · 키오스크, 앞으로 생기는 같은 종류)의 카드는 모두 이 틀을 쓴다. 목록은 `<ul className={CARD_LIST}>`.
+    - **회원 카드와 같은 짜임**(2026-12-08): 글자를 기본으로 쓰고 아이콘은 머리 하나만.
+    - **1줄**: `check`(일괄 처리하는 목록만 `SelectCheck`) · `avatar`(둥근 `size-10 bg-accent` 안에 첫 글자나 종류 아이콘 하나: 직원 = 이름 첫 글자, 상품 = 티켓, 키오스크 = 태블릿) · `title`(그 자리에서 고치는 `InlineName`, 못 고치면 글자) + `subtitle`(`text-xs` 보조 한 줄: 상품 조건 "10회 · 유효기간 3개월", 직원 아이디, 키오스크 연결일) · 오른쪽에 `status`(상태 `Badge` 하나: 상품 "판매 중"(초록) / "판매 중지"(`secondary`)) · `menu`(`MoreMenu` "⋯").
+    - **2줄**(`children`, `text-xs text-muted-foreground`, 양 끝 정렬): 왼쪽에 배지나 글자 하나, 오른쪽에 글자 하나(직원: 비밀번호 배지 / "추가일", 상품: "수업 N개에서 사용", 키오스크: "마지막 출석 …").
+    - **행동 버튼 줄도 스위치도 없다**(2026-12-08): 행동은 모두 "⋯" 메뉴(수정 · 판매 중지 / 다시 판매 · 비밀번호 재설정 · 삭제 · 해제). 상태를 바꾸는 항목은 지금 상태의 반대를 글자로 쓴다. 입력이 필요한 행동은 메뉴가 `FormDialog openEvent`를 연다. 위험한 행동은 `danger` + `confirm`.
+    - 꺼진 · 중지된 항목은 `muted`(바탕 · 글자 흐리게)로, 필요하면 "판매 중지 N개"처럼 제목 아래 따로 모은다.
+    - 고른 카드 테두리(`ring-2 ring-primary`)는 `check` 자리의 체크박스만 본다(`has-[[data-check]_:checked]`). 카드 안 팝업의 선택 상자(숨은 `option`)에 켜지면 안 된다.
+    - 표 보기도 같은 부품 · 같은 글자: 이름 열(`InlineName`) → 카드의 `subtitle` · 2줄 글자를 흐린 열(`text-muted-foreground`)로 → "상태" 열에 같은 배지 → 마지막 열(`w-0`)에 같은 `menu`. 카드와 표가 같은 값을 다른 말로 쓰지 않게 글자는 함수 하나로 만든다(`usedBy` · `lastSeen`). 이 목록은 상세 화면이 없어 `.row-link`·hover 그림자를 쓰지 않는다.
+    - 상세 화면이 있는 목록(회원)은 카드 전체가 링크라 이 틀을 쓰지 않는다: 아바타 + 이름 링크(`.row-link`) + 배지.
+    - 직원 · 키오스크는 골라서 일괄 처리(키오스크 해제, 직원은 아이디 계정만 삭제 `deleteStaffs`, 이메일로 합류한 예전 직원은 체크가 잠기고 이름도 고치지 않는다: 본인 계정). 메뉴는 키오스크 "해제", 직원 "비밀번호 재설정"(팝업) · "삭제"(이메일 직원은 "해제").
+    - 이름은 `InlineName`(`app/admin/inline-name.tsx`)으로 그 자리에서 고친다: 글자처럼 보이는 입력칸(호버·포커스 때만 테두리, 아이콘 없음), Enter·바깥 클릭 저장, Esc 되돌리기, 비우거나 그대로면 저장 안 함.
   - **골라서 일괄 삭제**(회원, 수업 예정·지난, 쓰기 권한(`canWrite`)일 때만): `ViewSwitch`에 `select={{ ids, action, noun: "회원", unit: "명" }}`(`ids`는 지울 수 있는 행만, `action`은 FormData `id`들을 받아 `.delete().in("id", …)` 하는 서버 액션). 카드는 맨 앞에, 표는 첫 열에 `SelectCheck`, 전체 선택 `SelectAll`은 카드 보기에서 toolbar 왼쪽(자동), 표 보기에서 머리 행 첫 칸(`<TableHead className="w-0">`). 체크박스는 네이티브 `accent-primary`, 터치 44px 영역. 고른 카드는 `has-checked:ring-2 has-checked:ring-primary`, 행은 `has-checked:bg-muted`. 하나라도 고르면 toolbar 자리가 선택 바(`N명 선택` · ghost "선택 해제" · 오른쪽 destructive "삭제" + `confirm`)로 바뀐다. DB가 막는 행(기록 있는 회원, 예약 있는 수업)은 `locked="…삭제할 수 없습니다"`로 체크박스를 끄고 이유를 `title`·`aria-label`에 쓴다. 한 문장으로 지우므로 막힌 행이 섞이면 아무것도 지우지 않고 에러를 보인다.
   - 카드: `<li className="card relative flex flex-col gap-3 transition-shadow hover:shadow-card">` + 제목 링크에 `.row-link`(카드 전체 클릭). 표와 같은 정보를 보이고, 빈 목록·“N개까지만” 안내는 `ViewSwitch` 밖에 한 번만 둔다.
-- **표는 `Table`** (`components/ui/table`, 가로 스크롤 래퍼 포함). 테두리 면이 필요하면 `<div className="rounded-xl border bg-card">`로 감싼다. 카드 안에 들어가는 짧은 목록(예약자, 오늘 출석)은 전환 없이 `ul.divide-y`.
+- **표는 `Table`** (`components/ui/table`, 가로 스크롤 래퍼 포함). 테두리 면이 필요하면 `<div className="rounded-xl border bg-card">`로 감싼다. 카드 안에 들어가는 짧은 목록(예약자, 오늘 출석)은 전환 없이 `ul.divide-y`. 항목이 여러 줄(제목 줄 + 딸린 보조 줄)이면 항목은 `py-3 first:pt-0 last:pb-0`, 보조 줄은 제목 줄 바로 아래 `mt-1 space-y-0.5 text-xs text-muted-foreground`로 묶어 항목 안은 좁게 · 항목 사이는 넓게(예: 회원 상세 이용권).
 - 상세로 가는 목록은 첫 열 링크에 `.row-link` → 행 전체가 클릭된다. 행 안에 다른 버튼이 있으면 `row-link`를 쓰지 않는다(버튼이 가려짐).
 - **화면 탭 열기 규칙 (노션식, 2026-12-07)**. 링크는 모두 보통 `Link`로 쓰고, 탭 처리는 `TabBar`가 `/admin` 링크 클릭을 보고 한다(`tabs.tsx`, 판단은 `tab-state.ts`). 데스크톱(탭 줄이 보이는 `lg` 이상)만 해당하고, 모바일은 보통 링크다.
   1. 평소 클릭은 **현재 탭 안에서** 이동한다 (목록→상세, 사이드바, 같은 화면 안 이동 모두). 목록으로 돌아가는 건 탭 줄의 뒤로(←). 경로 줄(브레드크럼)은 두지 않는다.
@@ -174,7 +186,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
   - 네이티브 `<dialog>`(`showModal`)로 화면 가운데 열린다: 폭 448px(모바일은 좌우 16px 여백), shadcn Dialog 모양(`bg-background rounded-lg border shadow-lg`), 화면 전체에 어두운 막. 내용이 길면 팝업 안에서 스크롤된다.
   - 취소·등록 버튼, Esc·배경 클릭 닫기, 포커스 가두기·닫은 뒤 버튼으로 복귀, 첫 입력 포커스, 성공 시 닫기, 실패 시 입력값 유지와 에러 표시는 컴포넌트가 처리한다.
   - 실패(`?error=`)로 돌아오면 페이지가 다시 마운트되어 팝업이 닫힌다. 그래서 제출할 때 입력값을 `sessionStorage`(`form-dialog:제목`, 30초)에 두었다가 다시 열고 되돌린다. 비밀번호 칸은 저장하지 않아 다시 입력해야 하고, `Select`·`DatePicker`(숨은 input)는 처음 값으로 돌아간다. 같은 화면에 `FormDialog`가 여럿이면 `title`을 서로 다르게 둔다.
-  - 상세 화면이 없는 목록의 행 수정(이용권 상품의 기간 · 횟수)은 같은 `FormDialog`에 `variant="ghost"`(+ 아이콘 없는 고스트 "수정" 버튼)로 행 동작 줄에 둔다. 칸은 추가 팝업과 같은 컴포넌트를 `defaultValue`로 채워 쓰고, 제목은 `‘이름’ 수정`.
+  - 상세 화면이 없는 목록의 행 수정(이용권 상품의 유효기간 · 횟수)은 같은 `FormDialog`를 `openEvent`로 두고 "⋯" 메뉴(`MoreMenu`)의 "수정"으로 연다(10절). 글자 버튼이 맞는 곳은 `variant="ghost"`(+ 아이콘 없는 고스트 "수정" 버튼). 칸은 추가 팝업과 같은 컴포넌트를 `defaultValue`로 채워 쓰고, 제목은 `‘이름’ 수정`.
   - 다른 화면에서 바로 등록 팝업을 열려면 링크에 `?new`(= `openParam`)를 붙인다. 예: 대시보드 `/admin/members?new`.
 - **상세 화면 틀(수업·회원 같음)**: `PageHeader`(제목 + 상태 배지, 설명 줄 = 일시·강사 / 번호·등록일, 오른쪽 주 행동 + 삭제는 지울 수 있을 때만 `destructive`) → 숫자 카드 3칸(`grid-cols-3`, 폰에서도 한 줄, `Card size="sm"` 라벨 `text-xs` + 값 `text-base sm:text-2xl` + 단위·보조 `text-xs`) → `lg:grid-cols-3` 두 단: 왼쪽 2칸 현장 업무(수업: 예약자 / 회원: 이용권 → 수업 → 출석 기록), 오른쪽 1칸 `aside`(반복 수업, 수정 폼 `lg:grid-cols-1`). 모바일은 왼쪽 단이 먼저.
 - 기존 항목 수정은 상세 화면 안에서: 카드 안 `grid gap-3 sm:grid-cols-2` 폼, 상세 화면의 주 수정 폼(수업·회원 정보 수정)은 접지 않고 펼쳐 두고, 칸 사이를 `gap-y-5`로 넉넉히 띄운다(제목과는 `mt-4`). 행마다 있는 수정(회원권 행)이나 가끔 쓰는 동작(홀딩 시작)만 `<details>`로 접는다. 접는 영역의 머리는 `<summary>` 대신 `MoreSummary`(`app/more-summary.tsx`): 기본 화살표 없이 오른쪽 끝 더보기(⋯), 열리면 ⋯ 바탕이 채워진다. 버튼 모양 토글(직원 목록의 비밀번호 재설정)은 예외.
@@ -216,6 +228,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 - 기존 아이콘은 인라인 SVG(`app/icons.tsx` 등: `viewBox="0 0 24 24"`, `fill="none" stroke="currentColor" strokeWidth={1.8}`, 둥근 선 끝). 새 아이콘은 shadcn과 같은 `lucide-react`를 써도 된다.
 - 크기: 사이드바·버튼 안 `size-4`, 모바일 하단 탭 `size-5`, 탭 닫기 등 아주 작은 곳 `size-3`.
 - 장식용 아이콘은 `aria-hidden`. **아이콘만 있는 버튼은 `aria-label` + `title` 필수.**
+- **카드 · 행의 행동은 "⋯" 메뉴**(2026-12-08, 스위치는 없앴다): `MoreMenu`(`app/more-menu.tsx`: `ghost` 아이콘 버튼 + 글자 메뉴, 위험한 항목은 `danger` + `confirm`). 켜고 끄는 상태(판매 중 / 판매 중지)는 배지로 보여 주고 바꾸기는 메뉴 항목("판매 중지" / "다시 판매")으로 한다. 메뉴의 "수정"은 `event` 이름으로 `FormDialog openEvent`를 연다(팝업은 메뉴 밖에 둔다).
 
 ## 11. 접근성 최소 기준
 
@@ -246,9 +259,9 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 
 - **카카오 로그인 버튼만 예외**: 카카오 디자인 가이드 색(바탕 `#FEE500`, 글자 `rgba(0,0,0,.85)`, 말풍선 심벌)을 `style`로 지정한다 (`app/m/kakao-button.tsx`의 `KakaoButton`, 문구는 "카카오로 시작하기" 하나: 처음이면 가입). 다른 곳에서 hex 색을 쓰지 않는다.
 - 다른 회원의 이름·명단은 보이지 않는다. 회원에게는 숫자(남은 자리 등)만.
-- **내 정보는 세 계정이 같은 부품**(`app/my-info.tsx`): `MyInfo`(가운데 `max-w-3xl` 한 열 안 `max-w-2xl`, 대표·직원 틀도 회원 틀과 같은 자리. 제목 → 프로필 카드: `Avatar size-14` + 이름 + 계정 배지 + 로그인 수단 한 줄 + 오른쪽 `outline sm` 로그아웃 → 섹션들) 안에 `InfoSection`(`CardTitle` + 설명 + `action`) · `InfoField`(읽기 전용 칸: 라벨 위 + `bg-muted` 칸 안 값, 폼 입력과 같은 모양. 구분선·좌우 정렬 줄 대신 `grid gap-4 sm:grid-cols-2`로 쌓는다). 순서는 로그인·보안 → 소속(대표·직원은 "체육관") → 계정별 추가. `InfoSection`의 `action`은 제목 줄 오른쪽 버튼(`CardAction`). 대표·직원 `/admin/me`(로그인·보안은 `InfoField` 이메일·아이디 + "비밀번호" 줄의 버튼 모양 `<details>` 토글 `바꾸기/닫기` → 펼치면 `bg-muted/50` 면 안 2열 폼, 힌트와 `sm` 제출 버튼은 한 줄. 초기 비밀번호를 쓰는 직원은 펼친 채로, 예전 `/admin/password`는 여기로 보낸다), 회원 `/m/me`(카카오·번호 `InfoField` 2열, 내 체육관은 구분선 대신 `grid gap-2` 테두리 타일 링크(`rounded-lg border` + 상태 배지 + `ChevronRight`), 없으면 `bg-muted/50` 안내 칸, 내 회원 코드는 화면에 늘 띄우지 않고 `outline` "회원 코드 보기" → 팝업 안 `bg-muted` 면에 `font-mono text-4xl` 4자씩 띄움 + `m:ss 남음` 1초 카운트다운(열려 있는 동안만 코드를 받는다), `app/m/(app)/me/member-code.tsx`).
+- **내 정보는 세 계정이 같은 부품**(`app/my-info.tsx`): `MyInfo`(가운데 `max-w-3xl` 한 열 안 `max-w-2xl`, 대표·직원 틀도 회원 틀과 같은 자리. 제목 → 프로필 카드: `Avatar size-14` + 이름 + 계정 배지 + 로그인 수단 한 줄 + 오른쪽 `outline sm` 로그아웃 → 섹션들) 안에 `InfoSection`(`CardTitle` + 설명 + `action`) · `InfoField`(읽기 전용 칸: 라벨 위 + `bg-muted` 칸 안 값, 폼 입력과 같은 모양. 구분선·좌우 정렬 줄 대신 `grid gap-4 sm:grid-cols-2`로 쌓는다). 순서는 로그인·보안 → 소속(대표·직원은 "체육관") → 계정별 추가. `InfoSection`의 `action`은 제목 줄 오른쪽 버튼(`CardAction`). 대표·직원 `/admin/me`(로그인·보안은 `InfoField` 이메일·아이디 + 대표만 "이름" 입력과 `outline` 저장 한 줄(수업 강사 이름, 아래 `text-xs` 힌트) + "비밀번호" 줄의 버튼 모양 `<details>` 토글 `바꾸기/닫기` → 펼치면 `bg-muted/50` 면 안 2열 폼, 힌트와 `sm` 제출 버튼은 한 줄. 초기 비밀번호를 쓰는 직원은 펼친 채로, 예전 `/admin/password`는 여기로 보낸다), 회원 `/m/me`(카카오·번호 `InfoField` 2열, 내 체육관은 구분선 대신 `grid gap-2` 테두리 타일 링크(`rounded-lg border` + 상태 배지 + `ChevronRight`), 없으면 `bg-muted/50` 안내 칸, 내 회원 코드는 화면에 늘 띄우지 않고 `outline` "회원 코드 보기" → 팝업 안 `bg-muted` 면에 `font-mono text-4xl` 4자씩 띄움 + `m:ss 남음` 1초 카운트다운(열려 있는 동안만 코드를 받는다), `app/m/(app)/me/member-code.tsx`).
 - 휴대폰 번호(`/m/phone`): 셸 밖 `MobileScreen`(제목 `text-xl font-bold` 질문형, 아래 전체 폭 저장), `type="tel"` `inputMode="numeric"`. 지금은 문구에 "인증"을 쓰지 않는다(POC).
-- 관리 화면 "회원 추가" 팝업의 회원 코드 칸은 `app/admin/members/member-code-check.tsx`: 입력 + `outline` [확인] 한 줄, 결과는 아래 한 줄(맞으면 emerald, 틀리면 `text-destructive`). 카카오 사진은 `<img>` 한 장(원격 이미지 설정을 두지 않는다).
+- 관리 화면 "회원 추가" 팝업의 회원 코드 칸은 `app/admin/members/member-code-check.tsx`: 입력 + `outline` [확인] 한 줄, 결과는 아래 한 줄(맞으면 emerald, 틀리면 `text-destructive`). 8자리를 다 넣으면 [확인]을 누르지 않아도 확인하고, 맞으면 이름 칸이 비었거나 자동으로 채운 값일 때만 카카오 닉네임으로 채운다. 카카오 사진은 `<img>` 한 장(원격 이미지 설정을 두지 않는다).
 
 ## 15. 랜딩 (`/`)
 

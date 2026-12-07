@@ -26,15 +26,19 @@ export function passState(passes: Pass[], today: string): { state: PassState; en
   return { state: passes.length ? "expired" : "none", endsOn: null };
 }
 
-// 이용권 상품 · 발급된 이용권의 조건 한 줄: "3개월 · 10회"
-export type PassTerms = { duration_months?: number | null; duration_days?: number | null; total_count: number | null };
-export const passTerms = (p: PassTerms) =>
-  [
-    p.duration_months ? `${p.duration_months}개월` : p.duration_days ? `${p.duration_days}일` : null,
-    p.total_count && `${p.total_count}회`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+// 이용권 상품의 조건. 기간은 시작일부터의 유효기간이고, 횟수를 비우면 그 안에서 제한 없이 쓴다 (수업 PRD §10)
+export type PassTerms = { duration_months: number | null; duration_days: number | null; total_count: number | null };
+// "3개월" · "30일"
+export const passDuration = (p: PassTerms) => (p.duration_months ? `${p.duration_months}개월` : `${p.duration_days}일`);
+// "10회" · "횟수 제한 없음"
+export const passCount = (p: PassTerms) => (p.total_count ? `${p.total_count}회` : "횟수 제한 없음");
+// 카드 · 표 · 발급할 상품 목록 한 줄: "10회 · 유효기간 3개월"
+export const passTerms = (p: PassTerms) => `${passCount(p)} · 유효기간 ${passDuration(p)}`;
+// 상품 폼의 요약 문장 (입력하는 동안 바뀐다)
+export const passSentence = (p: PassTerms) =>
+  p.total_count
+    ? `시작일부터 ${passDuration(p)} 안에 ${p.total_count}회 쓸 수 있습니다. 유효기간이 지나면 남은 횟수는 쓸 수 없습니다.`
+    : `시작일부터 ${passDuration(p)} 동안 횟수 제한 없이 쓸 수 있습니다.`;
 
 // 횟수 한 줄 (회원 상세 · 회원 내 기록 · 회원 시간표): "10회 중 3회 사용 · 남은 7회", 총 횟수가 없으면 "3회 사용"
 export type PassUsage = { total_count: number | null; used: number };

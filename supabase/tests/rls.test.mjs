@@ -231,6 +231,27 @@ test("반복 수업: 잘못된 조건·100개 초과·다른 체육관은 거부
   assert.equal((await as(A, "select * from classes where title = '거부됨'")).length, 0);
 });
 
+test("곧 끝나는 반복 수업 뷰: 시리즈의 휴강 아닌 마지막 회차, 같은 이름으로 이어서 등록하면 빠진다", async () => {
+  // 2027-03-01(월)부터 매주 월 3회, 10:00 KST = 01:00Z
+  const sid = await series(A, "create_class_series", {
+    p_gym_id: gymA, p_title: "끝나가는요가", p_instructor_id: null, p_starts_on: "2027-03-01", p_start_time: "10:00", p_weekdays: [1], p_count: 3,
+  });
+  const rows = await seriesRows(sid);
+  const ending = (u = A) => as(u, "select last_class_id, title, last_starts_at from class_series_ending where series_id = $1", [sid]);
+  assert.deepEqual(await ending(), [{ last_class_id: rows[2].id, title: "끝나가는요가", last_starts_at: new Date("2027-03-15T01:00:00Z") }]);
+  // 마지막 회차를 휴강하면 그 앞 회차가 마지막
+  await sys("update classes set canceled_at = now() where id = $1", [rows[2].id]);
+  assert.equal((await ending())[0].last_class_id, rows[1].id);
+  // 다른 체육관 · 비로그인은 못 본다
+  assert.equal((await ending(B)).length, 0);
+  await assert.rejects(as(null, "select * from class_series_ending"), /permission denied/);
+  // 다른 이름의 뒤 수업은 상관없고, 같은 이름으로 뒤에 등록하면 알림에서 빠진다
+  await as(A, "insert into classes (gym_id, title, starts_at) values ($1, '다른수업', '2027-04-01T01:00:00Z')", [gymA]);
+  assert.equal((await ending()).length, 1);
+  await as(A, "insert into classes (gym_id, title, starts_at) values ($1, '끝나가는요가', '2027-03-22T01:00:00Z')", [gymA]);
+  assert.equal((await ending()).length, 0);
+});
+
 test("반복 수업: 이후 모두 수정은 날짜를 유지하고 시각·내용만 바꾸며, 실패하면 전부 취소된다", async () => {
   const C = "00000000-0000-0000-0000-0000000000f6"; // gymA 직원(강사)
   await db.query("insert into auth.users (id) values ($1)", [C]);
@@ -427,7 +448,7 @@ test("회원 생년월일·성별: 선택 입력, 정해진 값만 저장", asyn
   await assert.rejects(sys(ins, [gymA, "생일오류", "1899-12-31", null]), { code: "23514" });
 });
 
-test("홀딩: 시작하면 정지, 해제하면 멈춘 일수만큼 이용권과 이어지는 재등록 이용권이 밀린다", async () => {
+test("홀딩: 시작하면 정지, 해제하면 멈춘 일수만큼 유효했던 이용권 모두와 이어지는 재등록 이용권이 밀린다", async () => {
   const today = (await db.query("select public.kst_today()::text as d")).rows[0].d;
   const day = (n) => new Date(Date.parse(today) + n * 86_400_000).toISOString().slice(0, 10);
   const m = (await sysOne("insert into members (gym_id, name) values ($1, '홀딩회원') returning id", [gymA])).id;
@@ -439,6 +460,7 @@ test("홀딩: 시작하면 정지, 해제하면 멈춘 일수만큼 이용권과
     (await sysOne("insert into memberships (gym_id, member_id, name, starts_on, ends_on) values ($1, $2, '권', $3, $4) returning id", [gymA, m, day(a), day(b)])).id;
   const cur = await addPass(-10, 20);
   const next = await addPass(21, 50); // 미리 재등록
+  const also = await addPass(-6, -2); // 같이 쓰던 이용권 (헬스 + PT): 홀딩 중에 끝나도 멈춘 일수만큼 늘어난다 (20261207230000)
   const passes = async () => (await as(A, "select id, starts_on::text s, ends_on::text e from memberships where member_id = $1", [m])).reduce((o, r) => ({ ...o, [r.id]: [r.s, r.e] }), {});
 
   await assert.rejects(start(A, day(1)), { code: "HLD04" }); // 미래 시작 불가
@@ -456,13 +478,15 @@ test("홀딩: 시작하면 정지, 해제하면 멈춘 일수만큼 이용권과
 
   assert.equal((await end(A)).days, 4);
   assert.equal((await one(A, "select status from members where id = $1", [m])).status, "active");
-  assert.deepEqual(await passes(), { [cur]: [day(-10), day(24)], [next]: [day(25), day(54)] });
+  assert.deepEqual(await passes(), { [cur]: [day(-10), day(24)], [next]: [day(25), day(54)], [also]: [day(-6), day(2)] });
   await assert.rejects(end(A), { code: "HLD05" });
+  assert.deepEqual((await as(A, "select starts_on::text s, ends_on::text e from membership_holds where membership_id = $1", [also])).map((h) => [h.s, h.e]), [[day(-4), day(0)]]);
+  assert.equal((await as(A, "select 1 from membership_holds where membership_id = $1", [next])).length, 0); // 재등록 이용권은 홀딩 기록 없이 밀리기만
 
   // 같은 날 시작·해제 = 0일 (실수로 누른 홀딩 취소), 이력은 이용권별로 남는다
   await start(A);
   assert.equal((await end(A)).days, 0);
-  assert.deepEqual(await passes(), { [cur]: [day(-10), day(24)], [next]: [day(25), day(54)] });
+  assert.deepEqual(await passes(), { [cur]: [day(-10), day(24)], [next]: [day(25), day(54)], [also]: [day(-6), day(2)] });
   const holds = await as(A, "select starts_on::text s, ends_on::text e from membership_holds where membership_id = $1 order by starts_on", [cur]);
   assert.deepEqual(holds.map((h) => [h.s, h.e]), [[day(-4), day(0)], [day(0), day(0)]]);
 
@@ -534,7 +558,7 @@ test("체육관 정보는 그 체육관 대표만 고친다 (직원·키오스�
 });
 
 test("키오스크는 업무 테이블을 읽거나 쓸 수 없고, 직원은 읽기만 한다", async () => {
-  for (const t of ["members", "attendances", "classes", "class_bookings", "memberships", "member_overview"])
+  for (const t of ["members", "attendances", "classes", "class_bookings", "memberships", "member_overview", "class_series_ending"])
     assert.equal((await as(K, `select * from ${t}`)).length, 0, t);
   await assert.rejects(as(K, "insert into members (gym_id, name) values ($1, '몰래')", [gymA]), { code: "42501" });
   await assert.rejects(as(K, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, memberA]), /row-level security/);
@@ -903,7 +927,7 @@ test("키오스크 연결(B안): 익명 기기가 코드를 띄우고 대표가 
   await db.query("delete from invite_attempts where user_id = $1", [A]);
   assert.equal(await approve(A, fresh.code, "2층"), "ok");
 
-  // 이름 변경은 대표만, 빈 이름 거부, 대표 행은 바뀌지 않는다
+  // 이름 변경은 대표만, 빈 이름 거부, 대표는 자기 이름도 바꾼다 (20261207220000)
   await as(A, "select public.rename_gym_staff($1, ' 정문 ')", [D3]);
   await as(A, "select public.rename_gym_staff($1, '대표 이름 바꾸기')", [A]);
   await assert.rejects(as(S, "select public.rename_gym_staff($1, '몰래')", [D3]), { code: "42501" });
@@ -911,7 +935,7 @@ test("키오스크 연결(B안): 익명 기기가 코드를 띄우고 대표가 
   const list = await as(A, "select user_id, role, name, last_seen_at from public.gym_staff_list()");
   assert.deepEqual(
     list.filter((r) => [A, D3].includes(r.user_id)).map((r) => [r.role, r.name, r.last_seen_at]),
-    [["owner", null, null], ["kiosk", "정문", null]],
+    [["owner", "대표 이름 바꾸기", null], ["kiosk", "정문", null]],
   );
 
   // 출석하면 그 기기의 마지막 출석 시각이 남는다
@@ -1024,10 +1048,14 @@ test("이용권 상품: 발급하면 값이 복사되고 종료일이 계산된�
   const D = await product(A, gymA, "duration_days, total_count) values ($1, 'PT 10회', 10, 10");
   assert.deepEqual(await issue(D, "2026-12-07"), { name: "PT 10회", e: "2026-12-16", total_count: 10 });
 
-  // 상품을 고쳐도 이미 준 이용권은 그대로, 발급 뒤 횟수·상품은 못 바꾼다
+  // 상품을 고쳐도 이미 준 이용권은 그대로. 발급 뒤 횟수는 대표만 고치고(서비스 횟수, 20261207240000) 상품은 못 바꾼다
   await as(A, "update pass_products set total_count = 20 where id = $1", [P]);
   assert.equal((await one(A, "select total_count from memberships where product_id = $1", [P])).total_count, 30);
-  await assert.rejects(as(A, "update memberships set total_count = 9 where product_id = $1", [P]), /permission denied/);
+  await as(T, "update memberships set total_count = 9 where product_id = $1", [P]); // 직원: RLS로 0행
+  assert.equal((await one(A, "select total_count from memberships where product_id = $1", [P])).total_count, 30);
+  await as(A, "update memberships set total_count = 32 where product_id = $1", [P]);
+  assert.equal((await one(A, "select total_count from memberships where product_id = $1", [P])).total_count, 32);
+  await assert.rejects(as(A, "update memberships set total_count = 0 where product_id = $1", [P]), { code: "23514" });
   await assert.rejects(as(A, "update memberships set product_id = $1 where product_id = $2", [D, P]), /permission denied/);
 
   // 발급된 상품은 지울 수 없고(판매 중지로), 판매 중지 상품은 새로 발급하지 않는다
@@ -1046,7 +1074,7 @@ test("이용권 상품: 발급하면 값이 복사되고 종료일이 계산된�
   await assert.rejects(product(T, gymA), /row-level security/);
 });
 
-test("수업 강사: 직원만(대표 · 키오스크 아님), 개인 수업은 강사 필수·정원 1, 직원은 자기가 강사인 수업만 쓴다", async () => {
+test("수업 강사: 대표 · 직원만(키오스크 아님), 개인 수업은 강사 필수·정원 1, 직원은 자기가 강사인 수업만 쓴다", async () => {
   const T = "00000000-0000-0000-0000-0000000000f2"; // gymA 직원(강사)
   const K3 = "00000000-0000-0000-0000-0000000000f3"; // gymA 키오스크
   await db.query("insert into auth.users (id, email) values ($1, 'coach@example.com'), ($2, null)", [T, K3]);
@@ -1056,7 +1084,7 @@ test("수업 강사: 직원만(대표 · 키오스크 아님), 개인 수업은 
 
   const mine = await cls(T, T); // 직원이 자기를 강사로 등록
   const owners = await cls(A, S); // 다른 직원이 강사인 수업
-  await assert.rejects(cls(A, A), { code: "CLS11" }); // 대표는 강사가 아니다
+  await cls(A, A); // 대표도 강사가 된다 (20261207220000)
   await assert.rejects(cls(T, S), /row-level security/); // 남을 강사로 등록 못 함
   await assert.rejects(cls(T, null), /row-level security/);
   await assert.rejects(cls(A, K3), { code: "CLS11" }); // 키오스크는 강사가 아니다
@@ -1186,7 +1214,7 @@ test("예약 규칙: 이용권 자동 선택 · 총 횟수 · 취소·휴강·�
   assert.equal((await one(K2, "select public.kiosk_check_in($1) as r", [me])).r, "checked_in");
 });
 
-test("강사 이름: 고르면 직원 이름 글자로, 비우면 지우고, 직원 이름을 바꾸면 따라간다. 강사 후보는 직원만", async () => {
+test("강사 이름: 고르면 직원 이름 글자로, 비우면 지우고, 직원 이름을 바꾸면 따라간다. 강사 후보는 대표 · 직원, 대표는 자기 이름을 정한다", async () => {
   const T = "00000000-0000-0000-0000-0000000000f5"; // gymA 직원(강사)
   await db.query("insert into auth.users (id, email) values ($1, 'coach2@staff.gymlog.invalid')", [T]);
   await db.query("insert into gym_staff (gym_id, user_id, role, name) values ($1, $2, 'staff', '박코치')", [gymA, T]);
@@ -1199,6 +1227,14 @@ test("강사 이름: 고르면 직원 이름 글자로, 비우면 지우고, 직
   assert.equal(await name(), null);
   const list = await as(T, "select * from public.gym_instructors()");
   assert.ok(list.some((i) => i.user_id === T && i.name === "박트레이너"));
-  assert.ok(list.every((i) => i.user_id !== K && i.user_id !== A)); // 키오스크 · 대표 제외
+  assert.equal(list[0].user_id, A); // 대표가 먼저
+  assert.ok(list.every((i) => i.user_id !== K)); // 키오스크 제외
+  // 대표가 자기 이름을 정하면 강사 후보 · 수업의 강사 이름이 따라간다. 직원은 못 바꾼다
+  await as(A, "update classes set instructor_id = $1 where id = $2", [A, c]);
+  await as(A, "select public.rename_gym_staff($1, ' 김관장 ')", [A]);
+  assert.equal(await name(), "김관장");
+  assert.equal((await as(A, "select * from public.gym_instructors()"))[0].name, "김관장");
+  await assert.rejects(as(T, "select public.rename_gym_staff($1, '몰래')", [A]), { code: "42501" });
+  await as(A, "update classes set instructor_id = null where id = $1", [c]);
   assert.equal((await as(M1, "select * from public.gym_instructors()")).length, 0); // 회원 계정
 });
