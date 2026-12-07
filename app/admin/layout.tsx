@@ -49,8 +49,8 @@ async function Gym() {
 
 // 프로필 칩: 직원은 이름, 대표는 이름이 없으면 이메일 앞부분
 async function profile(): Promise<Profile> {
-  const { role, name, email } = await requireGym();
-  return { href: ME_HREF, name: name || staffId(email) || email.split("@")[0], kind: role === "owner" ? "대표" : "직원" };
+  const { name, email } = await requireGym();
+  return { href: ME_HREF, name: name || staffId(email) || email.split("@")[0] };
 }
 
 // 공통 틀(app/shell.tsx) + 대표·직원 메뉴 + 화면 탭 줄. 목록→상세는 새 탭(TabLink)

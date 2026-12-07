@@ -28,7 +28,7 @@
 | 화면 탭 | 사이드바 오른쪽 본문 영역 맨 위 탭 줄: 뒤로·앞으로 + 탭. 모든 탭이 같은 모양이고 색으로만 구분한다: 선택 `bg-background border shadow-xs`, 비선택 `bg-muted text-muted-foreground` (`tabs.tsx` `TabBar`). 제목 앞에 그 메뉴 아이콘(사이드바와 같은 것), 여는 중(선택 탭 주소가 아직 안 바뀜)에는 그 자리에 스피너. 탭이 많으면 좁아져서 4.5rem 미만은 아이콘만 남는다 | 없음 |
 | 내비게이션 | 왼쪽 **짙은 회색 떠 있는 사이드바**: 바탕에서 띄운(`my-2 ml-2`) `rounded-2xl bg-sidebar shadow-lg` 240px, 접으면 64px 아이콘 레일 (`sidebar.tsx`). 항목은 `nav.tsx` `SIDE_ITEM`(흐린 흰 글자, 호버·현재 메뉴 `bg-sidebar-accent`, 현재 메뉴는 `aria-current`로). 접기 버튼은 lucide `PanelLeftClose`/`PanelLeftOpen` | 하단 탭 4개 (`nav.tsx` `variant="tab"`). 회원은 시간표 · 내 예약 · 내 기록 · 내 정보 (`app/m/member-nav.tsx`) |
 | 서비스·체육관 | 사이드바 맨 위 `Gym Log` + 그 아래 로그인 계정의 체육관 (`GymChip`). 회원이 여러 체육관이면 체육관 목록이 전환 링크 | 상단 바 `Gym Log / 체육관` |
-| 내 정보 · 로그아웃 | 사이드바 맨 아래 프로필 칩(`ProfileChip`: 사진·이름·`대표/직원/회원 · 내 정보`, 내 정보 화면이면 켜짐) + 로그아웃 아이콘 버튼 | 상단 바 오른쪽 프로필 사진 버튼 (회원은 하단 탭에도) |
+| 내 정보 · 로그아웃 | 사이드바 맨 아래 프로필 칩(`ProfileChip`: 사진·이름 한 줄, 로그아웃 아이콘 버튼과 같은 높이 `h-9`(터치 `h-11`), 내 정보 화면이면 켜짐) + 로그아웃 아이콘 버튼 | 상단 바 오른쪽 프로필 사진 버튼 (회원은 하단 탭에도) |
 | 본문 | `bg-background` 위 `Card`·`Table`, `max-w-6xl`(회원 `max-w-3xl`), 좌우 `px-12`. 화면 탭 줄은 대표·직원만 | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
 
 - **메뉴 추가**는 [`nav.tsx`](../../app/admin/nav.tsx)의 `NAV`에 `{ href, label, icon }` 한 줄. 사이드바·하단 탭·탭 기본 이름이 모두 여기서 나온다. 하단 탭은 4칸이라 5번째 메뉴부터는 모바일 구조를 먼저 정한다.
@@ -233,7 +233,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
 
 - **카카오 로그인 버튼만 예외**: 카카오 디자인 가이드 색(바탕 `#FEE500`, 글자 `rgba(0,0,0,.85)`, 말풍선 심벌)을 `style`로 지정한다 (`app/m/kakao-button.tsx`의 `KakaoButton`, 문구는 "카카오로 시작하기" 하나: 처음이면 가입). 다른 곳에서 hex 색을 쓰지 않는다.
 - 다른 회원의 이름·명단은 보이지 않는다. 회원에게는 숫자(남은 자리 등)만.
-- **내 정보는 세 계정이 같은 부품**(`app/my-info.tsx`): `MyInfo`(제목 → 프로필 카드: `Avatar size-14` + 이름 + 계정 배지 + 로그인 수단 한 줄 → 섹션들 → `outline` 로그아웃) 안에 `InfoSection`(`CardTitle` + 설명) · `InfoRow`(이름 — 값 줄). 순서는 로그인·보안 → 소속 → 계정별 추가. 대표·직원 `/admin/me`(비밀번호 변경, 예전 `/admin/password`는 여기로 보낸다), 회원 `/m/me`(카카오·번호, 내 체육관 `ul.divide-y` 행 링크, 내 회원 코드 `font-mono text-2xl` 4자씩 띄움 `bg-muted` 면, `app/m/(app)/me/member-code.tsx`).
+- **내 정보는 세 계정이 같은 부품**(`app/my-info.tsx`): `MyInfo`(가운데 `max-w-3xl` 한 열 안 `max-w-2xl`, 대표·직원 틀도 회원 틀과 같은 자리. 제목 → 프로필 카드: `Avatar size-14` + 이름 + 계정 배지 + 로그인 수단 한 줄 + 오른쪽 `outline sm` 로그아웃 → 섹션들) 안에 `InfoSection`(`CardTitle` + 설명) · `InfoRow`(이름 — 값 줄). 순서는 로그인·보안 → 소속 → 계정별 추가. 대표·직원 `/admin/me`(로그인·보안은 구분선 없이 `InfoRow` 이메일·아이디 한 줄 + "비밀번호" 줄의 버튼 모양 `<details>` 토글 `바꾸기/닫기` → 펼치면 `bg-muted/50` 면 안 2열 폼, 힌트와 `sm` 제출 버튼은 한 줄. 초기 비밀번호를 쓰는 직원은 펼친 채로, 예전 `/admin/password`는 여기로 보낸다), 회원 `/m/me`(카카오·번호, 내 체육관 `ul.divide-y` 행 링크, 내 회원 코드 `font-mono text-2xl` 4자씩 띄움 `bg-muted` 면, `app/m/(app)/me/member-code.tsx`).
 - 휴대폰 번호(`/m/phone`): 셸 밖 `MobileScreen`(제목 `text-xl font-bold` 질문형, 아래 전체 폭 저장), `type="tel"` `inputMode="numeric"`. 지금은 문구에 "인증"을 쓰지 않는다(POC).
 - 관리 화면 "회원 추가" 팝업의 회원 코드 칸은 `app/admin/members/member-code-check.tsx`: 입력 + `outline` [확인] 한 줄, 결과는 아래 한 줄(맞으면 emerald, 틀리면 `text-destructive`). 카카오 사진은 `<img>` 한 장(원격 이미지 설정을 두지 않는다).
 

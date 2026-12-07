@@ -11,7 +11,7 @@ import { memberSignOut } from "@/app/m/actions";
 import { memberHref } from "@/app/m/path";
 import { MemberCode } from "./member-code";
 
-// 회원 내 정보 (대표·직원 /admin/me와 같은 틀): 프로필 → 로그인·보안 → 소속(내 체육관) → 내 회원 코드 → 로그아웃.
+// 회원 내 정보 (대표·직원 /admin/me와 같은 틀): 프로필(+ 로그아웃) → 로그인·보안 → 소속(내 체육관) → 내 회원 코드.
 // 연결된 체육관이 없으면 로그인 후 여기로 온다 (/m → /m/me)
 async function Me({ searchParams }: PageProps<"/m/me">) {
   const { claims, memberships } = await requireMember();

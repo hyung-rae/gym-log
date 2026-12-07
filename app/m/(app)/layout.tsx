@@ -16,7 +16,7 @@ async function gyms(): Promise<MemberGym[]> {
 async function profile(): Promise<Profile> {
   const { claims } = await requireMember();
   const { nickname, avatar } = kakaoProfile(claims);
-  return { href: "/m/me", name: nickname ?? "회원", kind: "회원", avatar };
+  return { href: "/m/me", name: nickname ?? "회원", avatar };
 }
 
 async function Gyms({ list }: { list: Promise<MemberGym[]> }) {

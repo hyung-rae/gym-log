@@ -42,7 +42,7 @@ export function AppShell({
           gym={gym}
           footer={
             <div className="flex items-center gap-1 border-t border-sidebar-border pt-2 group-data-[collapsed]:flex-col">
-              <Suspense fallback={<Skeleton className="h-11 flex-1 bg-sidebar-accent" />}>
+              <Suspense fallback={<Skeleton className="h-9 flex-1 bg-sidebar-accent pointer-coarse:h-11" />}>
                 <SideProfile me={me} />
               </Suspense>
               <form action={signOut}>
