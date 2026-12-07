@@ -71,8 +71,8 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
   const ends = new Date(Date.parse(c.starts_at) + c.duration_min * 60_000).toISOString();
   const stats = [
     { label: "예약", value: bookings.length, unit: c.capacity ? `/ ${c.capacity}명` : "명" },
-    { label: "참석", value: bookings.length ? attendedCount : "—", unit: bookings.length ? `/ ${bookings.length}명` : "" },
-    { label: "남은 자리", value: remaining ?? "—", unit: remaining === null ? "정원 없음" : "자리" },
+    { label: "참석", value: attendedCount, unit: `/ ${bookings.length}명` }, // 출석하면 자동으로 켜진다 (20261207120000)
+    { label: "남은 자리", value: remaining ?? "제한 없음", unit: remaining === null ? "" : "자리" },
   ];
 
   return (
@@ -163,9 +163,9 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
         ))}
       </div>
 
-      {/* 데스크톱: 왼쪽 예약자(현장 업무), 오른쪽 반복·수정. 모바일은 예약자가 먼저 */}
-      <div className={`grid gap-4 lg:items-start ${canWrite || following ? "lg:grid-cols-[minmax(0,1fr)_20rem]" : ""}`}>
-        <Card>
+      {/* 데스크톱: 위 숫자 카드 3칸에 열을 맞춰 왼쪽 2칸 예약자(현장 업무), 오른쪽 1칸 반복·수정. 모바일은 예약자가 먼저 */}
+      <div className={`grid gap-4 lg:items-start lg:gap-x-3 ${canWrite || following ? "lg:grid-cols-3" : ""}`}>
+        <Card className={canWrite || following ? "min-w-0 lg:col-span-2" : undefined}>
           <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold">예약자</h2>
@@ -292,8 +292,7 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
           {canWrite && (
           <Card>
           <CardContent>
-          <details>
-            <summary className="cursor-pointer font-medium">수업 수정</summary>
+            <h2 className="text-base font-semibold">수업 수정</h2>
             <form action={updateClass.bind(null, id)} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
               <ClassFields c={c} />
               {following && (
@@ -312,7 +311,6 @@ async function ClassDetail({ params, searchParams }: PageProps<"/admin/classes/[
               )}
               <SubmitButton className="sm:col-span-2 lg:col-span-1">저장</SubmitButton>
             </form>
-          </details>
           </CardContent>
           </Card>
           )}

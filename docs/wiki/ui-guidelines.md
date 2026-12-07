@@ -25,7 +25,7 @@
 
 | 영역 | 데스크톱 (`lg` 1024px+) | 모바일 |
 |---|---|---|
-| 화면 탭 | 사이드바 오른쪽 본문 영역 맨 위 탭 줄: 뒤로·앞으로 + 탭. 모든 탭이 같은 모양이고 색으로만 구분한다: 선택 `bg-background border shadow-xs`, 비선택 `bg-muted text-muted-foreground` (`tabs.tsx` `TabBar`) | 없음 |
+| 화면 탭 | 사이드바 오른쪽 본문 영역 맨 위 탭 줄: 뒤로·앞으로 + 탭. 모든 탭이 같은 모양이고 색으로만 구분한다: 선택 `bg-background border shadow-xs`, 비선택 `bg-muted text-muted-foreground` (`tabs.tsx` `TabBar`). 제목 앞에 그 메뉴 아이콘(사이드바와 같은 것), 여는 중(선택 탭 주소가 아직 안 바뀜)에는 그 자리에 스피너. 탭이 많으면 좁아져서 4.5rem 미만은 아이콘만 남는다 | 없음 |
 | 내비게이션 | 왼쪽 **짙은 회색 떠 있는 사이드바**: 바탕에서 띄운(`my-2 ml-2`) `rounded-2xl bg-sidebar shadow-lg` 240px, 접으면 64px 아이콘 레일 (`sidebar.tsx`). 항목은 `nav.tsx` `SIDE_ITEM`(흐린 흰 글자, 호버·현재 메뉴 `bg-sidebar-accent`, 현재 메뉴는 `aria-current`로). 접기 버튼은 lucide `PanelLeftClose`/`PanelLeftOpen` | 하단 탭 4개 (`nav.tsx` `variant="tab"`) |
 | 서비스·체육관 | 사이드바 맨 위 `Gym Log` + 그 아래 로그인 계정의 체육관 | 상단 바 `Gym Log / 체육관` |
 | 본문 | `bg-background` 위 `Card`·`Table`, `max-w-6xl`, 좌우 `px-12` | 좌우 `px-4`, 하단 탭에 가리지 않게 `pb-20` |
@@ -66,7 +66,7 @@
 | 보조 정보, 라벨, 표 헤더, 배지 | `text-xs` (12px) + `text-muted-foreground` |
 | 페이지 제목 | `text-2xl font-semibold tracking-tight` (`PageHeader`가 처리) |
 | 대시보드 숫자 지표 | `text-2xl font-semibold tabular-nums` |
-| 섹션 제목 (`h2`) | `text-base font-semibold` |
+| 섹션 제목 (`h2`, `CardTitle`) | `text-base font-semibold` |
 
 - 굵기는 `font-medium`(강조), `font-semibold`(섹션 제목)까지. `font-bold`는 페이지 제목·로고·아바타 글자만.
 - 숫자·시간·전화번호는 `tabular-nums`.
@@ -164,7 +164,7 @@ shadcn 토큰(`globals.css`의 `:root` / 다크 `@media (prefers-color-scheme: d
   - 취소·등록 버튼, Esc·배경 클릭 닫기, 포커스 가두기·닫은 뒤 버튼으로 복귀, 첫 입력 포커스, 성공 시 닫기, 실패 시 입력값 유지와 에러 표시는 컴포넌트가 처리한다.
   - 실패(`?error=`)로 돌아오면 페이지가 다시 마운트되어 팝업이 닫힌다. 그래서 제출할 때 입력값을 `sessionStorage`(`form-dialog:제목`, 30초)에 두었다가 다시 열고 되돌린다. 비밀번호 칸은 저장하지 않아 다시 입력해야 하고, `Select`·`DatePicker`(숨은 input)는 처음 값으로 돌아간다. 같은 화면에 `FormDialog`가 여럿이면 `title`을 서로 다르게 둔다.
   - 다른 화면에서 바로 등록 팝업을 열려면 링크에 `?new`(= `openParam`)를 붙인다. 예: 대시보드 `/admin/members?new`.
-- 기존 항목 수정은 상세 화면 안에서: 카드 안 `grid gap-3 sm:grid-cols-2` 폼, 자주 안 쓰는 수정은 `<details className="card">`로 접어 둔다.
+- 기존 항목 수정은 상세 화면 안에서: 카드 안 `grid gap-3 sm:grid-cols-2` 폼, 상세 화면의 주 수정 폼(수업 수정 등)은 접지 않고 펼쳐 둔다. 행마다 있는 수정(회원권 행)이나 가끔 쓰는 동작(홀딩 시작)만 `<details>`로 접는다. 접는 영역의 머리는 `<summary>` 대신 `MoreSummary`(`app/more-summary.tsx`): 기본 화살표 없이 오른쪽 끝 더보기(⋯), 열리면 ⋯ 바탕이 채워진다. 버튼 모양 토글(직원 목록의 이름 변경·수정)은 예외.
 - 버튼은 `SubmitButton` ([`app/submit-button.tsx`](../../app/submit-button.tsx)): 전송 중 비활성, `confirm="…"`으로 확인 창.
 - 회원을 골라 행동하는 UI(출석, 예약, 앞으로 이용권 배정 등)는 드롭다운이 아니라 **`MemberSearch`** ([`app/member-search.tsx`](../../app/member-search.tsx)).
 - **선택 상자는 `<select>` 대신 `Select`** ([`app/select.tsx`](../../app/select.tsx), Radix Select): `<Select name="gender" defaultValue="" options={[{ value: "", label: "선택 안 함" }, …]} />`. 값 `""`도 쓸 수 있다.

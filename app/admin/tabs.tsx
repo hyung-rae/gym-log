@@ -6,6 +6,7 @@ import { useEffect, useSyncExternalStore, type ComponentProps } from "react";
 import { ALL_NAV, isActive } from "./nav";
 import { buttonVariants } from "@/components/ui/button";
 import { icon } from "@/app/icons";
+import { Spinner } from "@/app/submit-button";
 import { EMPTY, closeTab, openTab, parseTabs, syncTab, type Tab, type TabState } from "./tab-state";
 
 // 노션식 화면 탭. 탭 = 경로 하나. 사이드바·본문 링크는 현재 탭 안에서 이동하고, 목록→상세 링크(TabLink)는 새 탭으로. 탭 전환은 router.push.
@@ -43,7 +44,7 @@ const subscribe = (l: () => void) => {
   };
 };
 const newId = () => Math.random().toString(36).slice(2, 10);
-const fallbackTitle = (href: string) => ALL_NAV.find((n) => isActive(href, n.href))?.label ?? "새 탭";
+const menuOf = (href: string) => ALL_NAV.find((n) => isActive(href, n.href));
 
 // 페이지가 자기 탭 제목을 알린다 (PageHeader가 렌더)
 export function TabTitle({ title }: { title: string }) {
@@ -96,32 +97,39 @@ export function TabBar() {
       </button>
       {tabs.map((t) => {
         const selected = t.id === active;
-        const label = titles[t.href] ?? fallbackTitle(t.href);
+        const menu = menuOf(t.href);
+        const label = titles[t.href] ?? menu?.label ?? "새 탭";
+        // 탭을 눌렀거나 TabLink로 막 연 탭: 주소가 아직 따라오지 않았으면 불러오는 중
+        const loading = selected && t.href !== pathname;
         return (
           <div
             key={t.id}
             onAuxClick={(e) => e.button === 1 && close(t.id)}
-            className={`group/tab flex h-8 max-w-48 min-w-24 shrink-0 items-center rounded-md text-sm ${
+            className={`group/tab @container flex h-8 w-48 items-center rounded-md text-sm ${
               selected
-                ? "border bg-background font-medium text-foreground shadow-xs"
-                : "border border-transparent bg-muted text-muted-foreground hover:text-foreground"
+                ? "min-w-20 border bg-background font-medium text-foreground shadow-xs"
+                : "min-w-9 border border-transparent bg-muted text-muted-foreground hover:text-foreground"
             }`}
           >
             <button
               type="button"
               role="tab"
               aria-selected={selected}
+              aria-busy={loading || undefined}
               onClick={() => open(t)}
               title={label}
-              className="h-full min-w-0 flex-1 truncate pl-3 text-left"
+              aria-label={label}
+              className="flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 text-left @[4.5rem]:justify-start @[4.5rem]:pl-2.5"
             >
-              {label}
+              {loading ? <Spinner className="size-4 shrink-0" /> : menu && icon(menu.icon)}
+              <span className="hidden truncate @[4.5rem]:inline">{label}</span>
             </button>
+            {/* 좁아진 탭(4.5rem 미만)은 아이콘만 남기고 닫기 버튼도 숨긴다 (가운데 클릭이나 선택 후 닫기) */}
             <button
               type="button"
               onClick={() => close(t.id)}
               aria-label={`${label} 탭 닫기`}
-              className={`mr-1 grid size-5 shrink-0 place-items-center rounded hover:bg-accent focus-visible:opacity-100 ${
+              className={`mr-1 hidden size-5 shrink-0 place-items-center rounded hover:bg-accent focus-visible:opacity-100 @[4.5rem]:grid ${
                 selected ? "" : "opacity-0 group-hover/tab:opacity-100"
               }`}
             >

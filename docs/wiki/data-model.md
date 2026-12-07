@@ -62,6 +62,7 @@ gyms ─┬─< gym_staff >── auth.users
 | `guard_member_user_id()` | 트리거 | `members.user_id`를 직접 insert/update로 바꾸거나 연결된 회원의 `gym_id`를 바꾸는 것 차단 (`42501`) |
 | `kiosk_find(last4)` / `kiosk_check_in(member_id)` | security definer RPC | 키오스크 계정만. 4자리 숫자가 아니면 `KSK01`, 다른 체육관 회원 `KSK02` |
 | `attend_to_checkin()` | 트리거 | 참석 체크 시 그날 출석이 없으면 수업 시각으로 출석 생성 |
+| `checkin_to_attend()` · `attend_booked_classes(gym, member, at)` | 트리거 · 내부 함수 | 출석 시각이 `[시작 30분 전, 끝)`인 휴강 아닌 예약 수업을 참석으로. `kiosk_check_in`의 `already`도 같은 함수를 부른다 |
 | `create_class_series(...)` | RPC (invoker) | 요일(ISO 1~7)·종료일 또는 횟수로 회차를 KST 시각에 펼쳐 생성, 최대 100개. 조건 오류 `CLS05`, 초과 `CLS06` |
 | `update_class_series(class_id, ...)` | RPC (invoker) | 기준 회차 포함 이후 회차 일괄 수정. 날짜는 회차별 유지·시각만 변경, 날짜 변경 시 `CLS07` |
 | `set_class_series_canceled(class_id, canceled)` | RPC (invoker) | 기준 회차 포함 이후 회차 일괄 휴강/되돌리기. 이미 같은 상태인 회차는 그대로. 반복 수업이 아니면 `CLS08` |

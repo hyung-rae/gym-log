@@ -1,4 +1,5 @@
 import { DatePicker } from "@/app/date-picker";
+import { MoreSummary } from "@/app/more-summary";
 import { Select } from "@/app/select";
 import { FormDialog } from "@/app/form-dialog";
 import { SubmitButton } from "@/app/submit-button";
@@ -99,7 +100,7 @@ export function PassSection({
       ) : (
         canWrite && canHold && (
           <details className="text-sm">
-            <summary className="cursor-pointer text-muted-foreground">홀딩 시작</summary>
+            <MoreSummary className="text-muted-foreground">홀딩 시작</MoreSummary>
             <form action={startHold.bind(null, memberId)} className="flex flex-wrap items-end gap-2 pt-2">
               <label className="label">
                 시작일 <span className="text-xs text-muted-foreground">이날부터 이용 안 함</span>
@@ -122,7 +123,7 @@ export function PassSection({
                 <div className="flex items-center gap-3 py-1.5">{rowSummary(p, state)}</div>
               ) : (
               <details>
-                <summary className="flex cursor-pointer items-center gap-3 py-1.5">{rowSummary(p, state)}</summary>
+                <MoreSummary className="gap-3 py-1.5">{rowSummary(p, state)}</MoreSummary>
                 <form action={updateMembership.bind(null, memberId, p.id)} className="grid gap-3 pb-3 pt-1 sm:grid-cols-2">
                   <label className="label">
                     이름

@@ -914,3 +914,40 @@ test("앱이 부르는 RPC는 마지막으로 만든 뒤 authenticated에 grant�
   }
 });
 
+test("출석하면 [시작 30분 전, 끝) 안의 예약 수업이 참석으로 바뀐다 (휴강 제외, 키오스크 재출석 포함)", async () => {
+  const q = async (sql, params) => (await db.query(sql, params)).rows; // 관리자 권한 (RLS 없이)
+  const newMember = async (name) => (await q("insert into members (gym_id, name) values ($1, $2) returning id", [gymA, name]))[0].id;
+  const newClass = async (offsetMin) =>
+    (await one(A, "insert into classes (gym_id, title, starts_at, duration_min) values ($1, '출석연동', now() + make_interval(mins => $2), 50) returning id", [gymA, offsetMin])).id;
+  const book = (cls, m) => as(A, "insert into class_bookings (gym_id, class_id, member_id) values ($1, $2, $3)", [gymA, cls, m]);
+  const attended = async (cls, m) => (await q("select attended from class_bookings where class_id = $1 and member_id = $2", [cls, m]))[0].attended;
+
+  const m = await newMember("연동1");
+  const running = await newClass(-10); // 진행 중
+  const soon = await newClass(20); // 20분 뒤 시작
+  const later = await newClass(120); // 2시간 뒤
+  const canceled = await newClass(5);
+  for (const c of [running, soon, later, canceled]) await book(c, m);
+  await q("update classes set canceled_at = now() where id = $1", [canceled]); // 휴강은 예약 뒤에 (휴강 수업은 예약 불가)
+  await as(A, "insert into attendances (gym_id, member_id) values ($1, $2)", [gymA, m]);
+  assert.deepEqual(
+    [await attended(running, m), await attended(soon, m), await attended(later, m), await attended(canceled, m)],
+    [true, true, false, false],
+  );
+  assert.equal((await q("select 1 from attendances where member_id = $1", [m])).length, 1); // 참석→출석이 되돌아 2건 만들지 않는다
+
+  // 오늘 아침에 이미 출석한 회원이 수업 직전 키오스크를 다시 누르면 already + 참석
+  const m2 = await newMember("연동2");
+  await q("insert into memberships (gym_id, member_id, name, starts_on, ends_on) select $1, $2, '권', d - 1, d + 30 from (select (now() at time zone 'Asia/Seoul')::date d) t", [gymA, m2]);
+  await q("insert into attendances (gym_id, member_id, checked_in_at) values ($1, $2, greatest(now() - interval '3 hours', ((now() at time zone 'Asia/Seoul')::date)::timestamp at time zone 'Asia/Seoul'))", [gymA, m2]);
+  const evening = await newClass(15);
+  await book(evening, m2);
+  const K2 = "00000000-0000-0000-0000-0000000000c1"; // 앞 테스트에서 K는 해제됐다
+  await db.query("insert into auth.users (id) values ($1)", [K2]);
+  await db.query("insert into gym_staff (gym_id, user_id, role) values ($1, $2, 'kiosk')", [gymA, K2]);
+  assert.equal((await one(K2, "select public.kiosk_check_in($1) as r", [m2])).r, "already");
+  assert.equal(await attended(evening, m2), true);
+
+  // 내부 함수는 직접 부를 수 없다
+  await assert.rejects(as(A, "select public.attend_booked_classes($1, $2, now())", [gymA, m]), /permission denied/);
+});
